@@ -18,6 +18,7 @@ Chạy thử:  python mo_hinh_toc_do.py      (in tốc độ TB theo giờ, số
 import datetime as dt
 import glob
 import os
+import sys
 
 import numpy as np
 import pandas as pd
@@ -64,11 +65,17 @@ class MoHinhTocDo:
         tong_t = {}                          # (loại, giờ) -> [Σ dài, Σ dài / r]
         dem_c = np.zeros((24, n), dtype=np.float32)
         nghich_c = np.zeros((24, n), dtype=np.float32)
+        if os.path.join(GOC, 'xu_ly') not in sys.path:
+            sys.path.insert(0, os.path.join(GOC, 'xu_ly'))
+        from loi_nguon import bat_bo_loi, trong_khoang_da_biet
+        bo_loi = bat_bo_loi()        # QĐ-039: bỏ lượt chụp nguồn trả sai (31/10) khỏi hồ sơ khi bật BO_LOI_NGUON=1
         for tep in sorted(glob.glob(os.path.join(BAC, 'tomtom_canh', '*.parquet'))):
             if bo_ngay is not None and os.path.splitext(os.path.basename(tep))[0] == bo_ngay:
                 continue
             s = pd.read_parquet(tep, columns=['khung', 'chi_so', 'muc', 'phu'])
             s = s[s['phu'] > 0]
+            if bo_loi:
+                s = s[~trong_khoang_da_biet(s['khung'])]
             r = np.maximum(s['muc'].to_numpy() / 100, R_SAN)
             gi, ci = s['khung'].dt.hour.to_numpy(), s['chi_so'].to_numpy()
             np.add.at(dem_c, (gi, ci), 1)

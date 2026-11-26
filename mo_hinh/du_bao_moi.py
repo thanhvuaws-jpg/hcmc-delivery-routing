@@ -34,6 +34,7 @@ CUOI_CU = pd.Timestamp('2026-11-12 22:30')
 CAU_HINH = {'15': ('absolute_error', 'r'), '30': ('absolute_error', 'r'), '60': ('absolute_error', 'ho_so')}
 KY_VONG = {'15': 5.323, '30': 5.954, '60': 6.047}
 KY_VONG_CU = {'15': 5.475, '30': 6.167, '60': 6.292}
+LO_DU_BAO = 2_000_000                   # số dòng mỗi lô khi dự báo
 
 
 def goc(bang, d, h, X=None, cau_hinh=None):
@@ -76,8 +77,15 @@ def main():
     b = bang.kiem[bang.kiem['r'].notna()]
     ra = pd.DataFrame({'khung': b['khung'].to_numpy(), 'doan': b['doan'].to_numpy(), 'r': b['r'].to_numpy()})
     for h, y in NHAN.items():
-        Xb = bang.X(b, int(h))
-        ra[f'du_{h}'] = np.clip(goc(bang, b, h, Xb, cau_hinh) + mh[h].predict(Xb), 0, 1).astype(np.float32)
+        # Dự báo theo LÔ dòng: mỗi dòng dự báo độc lập nên số không đổi. Dựng X một lần cho cả phần kiểm thì
+        # 26/11/2026 (12,46 triệu dòng) tràn RAM 16 GB.
+        du = np.empty(len(b), np.float32)
+        for i in range(0, len(b), LO_DU_BAO):
+            bi = b.iloc[i:i + LO_DU_BAO]
+            Xb = bang.X(bi, int(h))
+            du[i:i + len(bi)] = np.clip(goc(bang, bi, h, Xb, cau_hinh) + mh[h].predict(Xb), 0, 1)
+            del Xb
+        ra[f'du_{h}'] = du
         ra[y] = b[y].to_numpy()
     cuoi = pd.Timestamp(bang.khung[-1])
     tien_to = 'du_bao_gbm_v0_' if cu else 'du_bao_gbm_ls_'

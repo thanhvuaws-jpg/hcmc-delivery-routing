@@ -54,6 +54,14 @@
   #dd-ket { margin-left: auto; }
   #dd-tong { font-size: 13px; margin: 6px 0; }
   #dd-tong b { font-size: 15px; }
+
+  /* Hỏi mật khẩu API (QĐ-036) */
+  #dang-nhap { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgb(28 28 26 / .45); padding: 16px; }
+  #dang-nhap form { background: #fff; border-radius: 8px; padding: 18px 20px; width: min(340px, 100%); box-shadow: 0 4px 20px rgb(0 0 0 / .3); }
+  #dang-nhap h2 { margin-top: 0; color: #1c1c1a; font-size: 15px; }
+  #dang-nhap input { width: 100%; margin: 8px 0; }
+  #dang-nhap button { width: 100%; padding: 8px; font-weight: 600; background: #1f5fbf; color: #fff; border: 0; border-radius: 4px; }
+  #dang-nhap-loi { color: #b3261e; font-size: 13px; min-height: 18px; }
   @media (max-width: 760px) {
     #khung { flex-direction: column-reverse; }
     #ben { width: 100%; height: 50%; border-right: 0; border-top: 1px solid #d9d8d3; }
@@ -144,6 +152,16 @@
   </div>
 </div>
 
+<div id="dang-nhap" hidden>
+  <form id="dang-nhap-form" autocomplete="off">
+    <h2>Nhập mật khẩu</h2>
+    <p class="chu-nho">Dữ liệu giao thông chỉ dành cho nhóm thử nghiệm. Mật khẩu chỉ giữ trong phiên trình duyệt này.</p>
+    <input id="dang-nhap-mk" type="password" required>
+    <div id="dang-nhap-loi"></div>
+    <button type="submit">Vào</button>
+  </form>
+</div>
+
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 const TEN = { ngan_nhat: 'Ngắn nhất', nhanh_nhat: 'Nhanh nhất', toi_uu: 'Tối ưu' };
@@ -173,9 +191,31 @@ function trangThai(chu, loi) {
   $('trang-thai').className = loi ? 'loi' : '';
 }
 
+// API ở chỗ khác (web tĩnh trên CloudFront, API trên VPS, QĐ-017): đặt <meta name="api-goc" content="https://...">.
+// Bỏ trống = cùng chỗ với trang (chạy ở máy).
+const API_GOC = ((document.querySelector('meta[name="api-goc"]') || {}).content || '').replace(/\/$/, '');
+const KHOA_MK = 'mat_khau_api';
+function docMatKhau() { try { return sessionStorage.getItem(KHOA_MK) || ''; } catch (e) { return ''; } }
+function ghiMatKhau(mk) { try { mk ? sessionStorage.setItem(KHOA_MK, mk) : sessionStorage.removeItem(KHOA_MK); } catch (e) { /* trình duyệt chặn lưu */ } }
+let matKhauTam = '';                           // dùng khi trình duyệt không cho lưu sessionStorage
+
+function hoiMatKhau(loi) {
+  $('dang-nhap-loi').textContent = loi || '';
+  $('dang-nhap').hidden = false;
+  $('dang-nhap-mk').focus();
+}
+
 async function goi(url, than) {
-  const r = await fetch(url, than ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(than) } : undefined);
-  const j = await r.json();
+  const tieuDe = than ? { 'Content-Type': 'application/json' } : {};
+  const mk = docMatKhau() || matKhauTam;
+  if (mk) tieuDe['Authorization'] = 'Bearer ' + mk;
+  const r = await fetch(API_GOC + url, than ? { method: 'POST', headers: tieuDe, body: JSON.stringify(than) } : { headers: tieuDe });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) {
+    ghiMatKhau(''); matKhauTam = '';
+    hoiMatKhau(mk ? 'Sai mật khẩu.' : '');
+    throw new Error('Cần mật khẩu để dùng dữ liệu.');
+  }
   if (!r.ok) throw new Error(j.loi || j.detail || ('Loi ' + r.status));
   return j;
 }
@@ -721,8 +761,20 @@ function datMoiNhat() {
   $('gio').value = window.moiNhat.slice(11, 16);
 }
 
-(async function khoiDong() {
+$('dang-nhap-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const mk = $('dang-nhap-mk').value;
+  if (!mk) return;
+  ghiMatKhau(mk); matKhauTam = mk;
+  $('dang-nhap').hidden = true;
+  $('dang-nhap-mk').value = '';
+  trangThai('');
+  if (!window.daKhoiDong) khoiDong().catch(e => trangThai(e.message, true));
+});
+
+async function khoiDong() {
   const tt = await goi('/api/thong-tin');
+  window.daKhoiDong = true;
   window.moiNhat = tt.moi_nhat;
   $('du-bao-ghi').textContent = tt.khoang_du_bao
     ? 'Dự báo GBM + hồ sơ, chỉ có ở khoảng mô hình chưa học (' + tt.khoang_du_bao[0].slice(5, 16) + ' → ' +
@@ -745,7 +797,8 @@ function datMoiNhat() {
   new ResizeObserver(can).observe($('map'));
   can();
   if (!$('ghi-chu').textContent) $('ghi-chu').textContent = 'Khung đứt nét là vùng có dữ liệu. "Dự kiến" chỉ dùng số đo tới lúc đi; "Thực tế" chạy lại theo tốc độ TomTom đo sau đó.';
-})().catch(e => trangThai(e.message, true));
+}
+khoiDong().catch(e => trangThai(e.message, true));
 </script>
 </body>
 </html>

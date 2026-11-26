@@ -4,6 +4,8 @@
 #  - Chỉ TẢI tệp mới / khác từ S3, không xóa gì ở máy, không ghi gì lên S3 (profile chỉ đọc thuctap-doc).
 #  - Tên bucket đọc từ .env (dòng S3_BUCKET=...), không ghi ở đây vì repo công khai.
 #  - Đừng chạy khi đang chấm tuyến (danh_gia/): các script đó đọc tầng bạc giữa chừng.
+#  - Từ lần train giữa kỳ ~03/12 (QĐ-039, QĐ-040) chạy kèm BO_LOI_NGUON=1 để tầng vàng / hồ sơ bỏ khoảng nguồn trả sai
+#    (xu_ly/loi_nguon.py):  BO_LOI_NGUON=1 bash he_thong/cap_nhat_du_lieu.sh   — trước đó để tắt (số cũ còn tái lập được).
 set -e
 export MSYS_NO_PATHCONV=1 PYTHONIOENCODING=utf-8
 cd "$(dirname "$0")/.."

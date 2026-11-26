@@ -81,6 +81,18 @@
 - TomTom gần như không có dữ liệu ở hẻm/residential: đường nhỏ phải dùng tốc độ ước lượng (theo loại đường × khung giờ), ghi rõ trong báo cáo.
 - (Từ 30/10/2026 15:52 bộ thu ở máy ĐÃ TẮT — người dùng bấm Dừng thu; chỉ còn AWS. Bật lại: nút Bắt đầu thu trên bảng theo dõi.) Bộ thu ở máy chỉ chạy khi máy bật và đã đăng nhập. Máy ngủ/tắt = khoảng trống trong dữ liệu. Khi phân tích phải đánh dấu khoảng trống, không nội suy bừa.
 
+- **Nguồn có thể trả dữ liệu SAI mà vẫn đủ lượt** (20/11, QĐ-035): 31/10 06:15 → 22:50, TomTom trả "đường trống" cho cả thành phố (92–100% ô mức ≥ 97, km/h ~31). 288/288 lượt, Lambda không lỗi, mọi phép kiểm cũ đều qua.
+  - Dấu hiệu nhận ra: một mốc theo thứ (lịch sử, hồ sơ) sai bất thường đúng một loại ngày → soi ngày cùng thứ trong phần học.
+  - Từ 20/11, `kiem_du_lieu.py` bắt kiểu lỗi này (`xu_ly/loi_nguon.py`: lượt ban ngày ≥ 85% ô đường trống, ngày thường cao nhất 64%). Báo KHÔNG ĐẠT thì xem tận mắt; đúng là lỗi nguồn thì thêm vào `LOI_NGUON`.
+  - Khoảng này CHƯA được bỏ khỏi bạc / vàng / hồ sơ. **Bỏ ở lần train giữa kỳ ~03/12 (QĐ-039, đổi từ QĐ-035 A)**. Trước đó, so mốc cuối tuần thì dùng `kiem_tuan_moi.py --bo-loi-31-10`.
+  - Đã viết sẵn công tắc `BO_LOI_NGUON=1` (vàng + hồ sơ tìm đường / API), thử trên bản sao 26/11 đạt. Tầng vàng bật công tắc thì 31/10 chỉ còn ~1/3 số dòng: dòng không có lượt chụp nào và không có nhãn bị bỏ hẳn, KHÔNG phải lỗi. Đợt 03/12 chạy `BO_LOI_NGUON=1 bash he_thong/cap_nhat_du_lieu.sh` theo QĐ-040; khi công tắc bật thì tự kiểm của `du_bao_moi.py` (KY_VONG của mô hình cũ) sẽ báo KHÔNG KHỚP — đúng, vì hồ sơ đổi.
+  - **Nó hại cả MÔ HÌNH, không chỉ mốc** (26/11): đặc trưng `chung` > +0,033 chỉ có ở 31/10 trong phần học, nên GBM học "chung cao → sắp đường trống". Ngày lễ giữa tuần (24/11) chung +0,05…+0,16 → dự báo 30 phút MAE 10,07 (kẹp chung: 6,63). Xem `mo_hinh/soi_ngay_le_chung.py`.
+- **Ngày lễ giữa tuần trông như lỗi nguồn** (24/11/2026): ít sự cố kẹt, mức cao như Chủ nhật. Tra `nghi` trong `bac/lich.parquet` trước khi nghi nguồn, rồi mới chạy dò "đường trống" / so trùng với ngày khác.
+- **TomTom DÙNG LẠI mã sự cố kẹt xe cho chỗ hay kẹt** (20/11): 12.734 / 32.542 mã xuất hiện ở nhiều ngày, có mã 8 ngày. "lan_dau → lan_cuoi" trong `bac/su_co.parquet` và bảng tóm tắt của `bac_su_co.py` (trung vị 60 phút) KHÔNG phải thời gian một vụ kẹt. Muốn đo thời gian thì tách đợt: các lượt liên tiếp, hụt ≤ 1 lượt (`khai_pha/m6_su_co.phan_a`): trung vị 15 phút. Đặc trưng mô hình chỉ dùng "khung này có sự cố không", nên không bị ảnh hưởng.
+- Sự cố TomTom ở vùng thu chỉ có 3 loại: kẹt xe (6), đóng đường (8), công trình (9). Không có tai nạn / xe hỏng / ngập → đừng hứa phân tích "tai nạn làm kẹt".
+- Hạn mức sự cố của khóa TomTom mới KHÔNG phải tổng 2.500 lượt: từ 11/11 17:01 tới 20/11 15:20 đã gọi 2.574 lượt, lượt nào cũng có dữ liệu.
+- Kéo S3 giữa chừng thì khung 15 phút CUỐI ở tầng vàng mới có 1–2 / 3 lượt chụp. Dự báo "bây giờ" 15 phút ở khung đó chỉ ngang giữ nguyên (13/11 19:30: 7,99 so với 6,75 khi khung đủ lượt, mẫu 1 khung). Đánh giá dự báo "bây giờ" thì nhớ điều này.
+- Open-Meteo đôi khi không trả lời kịp (13/11 04:01 "SSL handshake timed out") → thiếu giờ thời tiết đó (13/11 thiếu 04h, 07h). Lượt dự báo giờ trước đã phủ, không cần sửa.
 - **Đường ĐÓNG ≠ kẹt xe.** TomTom ghi mức 0 kèm `road_closure` cho đường đang đóng. Ngày 30/10: 8.798 ô mức 0 có cờ đóng, 4.089 ô mức 0 không có cờ.
   - 3 "đoạn kẹt nhất" ban đầu của M1 (Cách Mạng Tháng Tám, Tố Hữu, Tân Kỳ Tân Quý, r = 0 suốt 90 phút) hóa ra là đường đóng.
   - Từ QĐ-010, bộ ghép tách mẫu đóng/mở: `muc` chỉ từ phần mở, `phu_dong` = phần đóng. Cạnh `phu = 0` (đóng hết) thì `muc` vô nghĩa. M1 vẫn bỏ mọi cạnh có phần đóng.
@@ -122,6 +134,12 @@
 - Không tìm cách lách. Giải thích cho người dùng và để họ quyết.
 
 ## Công cụ
+
+- **Dữ liệu ngoài mẫu lớn dần → dựng X một lần cho cả phần kiểm sẽ tràn RAM 16 GB** (26/11: 12,46 triệu dòng). `du_bao_moi.py` và `kiem_tuan_moi.py` đã dự báo theo lô (`LO_DU_BAO`). Script mới nào gọi `bang.X(...)` trên cả phần kiểm (vd `moc_so_sanh.py`) thì cũng phải chia lô. Đừng chạy script đọc nhiều ngày `tomtom_canh` song song với `cap_nhat_du_lieu.sh`.
+- **Figma gói Starter giới hạn số lần gọi MCP** (hết lượt 26/11 ~21:2x sau ~20 lần gọi trong một buổi). Gom việc: xem trước HTML trên trình duyệt trong app cho thật ổn rồi mới `html_to_figma`; đổi tên / dời bằng một `use_figma` cho mỗi trang; tối đa 3 trang / tệp.
+- `html_to_figma` với `cssSelector`: class con trùng tên selector (vd `.o` bên trong màn) cũng bị bắt thành khung riêng → đặt tên class con khác. Không truyền `nodeId` thì báo "trang mới" nhưng thực tế có lần vẫn đặt vào trang đầu: luôn tạo trang trước rồi truyền `nodeId` = id trang.
+- Tên đường OSM có chỗ gõ "Ð" (U+00D0) thay "Đ" (U+0110), vd "Hẻm 595 Nguyễn Ðình Chiểu": app phải thay khi hiển thị (`thiet_ke_app/dung_html.py: sach`).
+- Higgsfield MCP (26/11): phiên chỉ có công cụ đọc (`balance`, `models_list`, `show_generations`…), không có công cụ tạo; tài khoản free 0 credit. Đừng hứa "tạo ảnh bằng Higgsfield" khi chưa thấy công cụ tạo trong danh sách.
 
 - Cài gói Python từ PyPI bằng pip có thể bị trình phân quyền chặn. Ưu tiên tự viết phần nhỏ (như `mvt.py`), hoặc nhờ người dùng thêm quyền. (30/10/2026 ~17:46: `pip install gdown tables` chạy được.)
 - **Không mở pickle tải từ ngoài về** (`.pkl`, `torch.load(weights_only=False)` tệp lạ): mở pickle = chạy mã trong tệp. Bộ METR-LA: bỏ `adj_mx*.pkl` của repo DCRNN, dựng lại ma trận kề từ `distances_*.csv` (khớp số cạnh công bố 1.515 / 2.369). Tệp `.h5` của pandas cũng có thể chứa pickle (cột kiểu object) → soát bằng `tables.open_file` + `walk_nodes` trước (METR-LA/PEMS-BAY chỉ có mảng số/chuỗi).

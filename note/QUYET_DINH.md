@@ -1294,3 +1294,225 @@ Chạy lại `cham_tuyen_that.py` 14 ngày, mã định tuyến KHÔNG đổi, c
     - `full` trên đường hai chiều thì gán cả cạnh ngược;
     - chỗ có cầu: ưu tiên tầng theo hạng đường TomTom.
 - Báo cáo ghi: "Claude kiểm bằng mắt, 28/30, trong đó 2 đoạn khó". Người dùng xem lại 4 hình #08, #25, #27, #28 nếu muốn xác nhận.
+
+## QĐ-034 — Kiểm trên tuần dữ liệu MỚI (sau 13/11 19:30) mà chưa ai nhìn: dự báo + định tuyến — ĐĂNG KÝ TRƯỚC 20/11/2026 15:25
+
+- **Vì sao:** mọi lựa chọn mô hình (QĐ-026), cấu hình (QĐ-032), luật định tuyến (QĐ-031) đều chốt khi dữ liệu mới tới 13/11 19:30. Từ 13/11 19:45 tới 20/11 (kéo 20/11 15:21, đủ 288/288 lượt ô tốc độ và sự cố mỗi ngày, log Lambda không lỗi) là dữ liệu chưa ai nhìn, đúng loại "ngày giữ lại" của chạy thử ảo (KE_HOACH mục 1). Không sửa mã hay cấu hình nào trước khi chấm.
+- **Dự báo:**
+  - Mô hình đã lưu `gbm_ls_qd032_hoc_toi_20261108_1615.joblib` (học tới 08/11 16:15), không học lại. Mốc lịch sử theo thứ và hồ sơ ngày thường / cuối tuần cũng chỉ dựng từ phần học, nên cả ba cùng "cũ" như nhau.
+  - Ô chấm: khung từ 13/11 19:45 có nhãn (giờ đích ≤ khung cuối của dữ liệu). Báo MAE (điểm %) 15 / 30 / 60 phút của GBM + hồ sơ, lịch sử theo thứ, hồ sơ NT/CT, giữ nguyên; MAE theo ngày; F1 mức kẹt.
+  - **ĐẠT** khi GBM + hồ sơ thấp hơn lịch sử theo thứ ≥ 10% ở cả 3 tầm (tiêu chí kế hoạch). Báo kèm so hồ sơ (mốc mạnh, QĐ-028), không dùng làm tiêu chí.
+  - Dự đoán nói trước: so lịch sử vẫn đạt; so hồ sơ ở 60 phút có thể về gần 0.
+- **Định tuyến:**
+  - `danh_gia/cham_tuyen_that.py <ngày> --diem=zenodo --ho-so-bo-ngay` cho 6 ngày đủ 06:00–21:55: 14, 15, 16, 17, 18, 19/11 (thứ Bảy → thứ Năm). Mã như commit 11f0d3b (luật QĐ-031 bật). Bỏ 20/11 vì chưa hết ngày.
+  - **ĐẠT** khi gộp 6 ngày D không chậm hơn A ở ≥ 80% chuyến và nhanh hơn TB ≥ 5%. Báo từng ngày, từng khung giờ.
+- **Nếu trượt:** không đổi cấu hình dựa trên tuần này (nếu đổi thì tuần này không còn là tuần kiểm). Ghi nhận trung thực, đưa vào lần train cuối.
+- Kèm (không phải tiêu chí): MAE thật của dự báo "bây giờ" ở các khung cuối tệp 13/11 (18:45 → 19:30), việc còn dở từ 14/11.
+
+### Kết quả phần dự báo (chạy 20/11 15:58 → 16:00, `mo_hinh/kiem_tuan_moi.py`, log `mo_hinh/ket_qua/kiem_tuan_moi_2026-11-20.log`)
+
+- Dữ liệu dựng lại tới 20/11 15:15 (`he_thong/cap_nhat_du_lieu.sh` 15:26 → 15:58): kiểm dữ liệu 428/428 ĐẠT, pytest 68/68. `du_bao_moi.py` tự kiểm khớp: 3.451.767 ô trùng tệp 13/11, lệch 0; MAE tập kiểm tra đúng 5,323 / 5,954 / 6,047.
+- Tuần mới 13/11 19:45 → 20/11 15:15, khoảng 4,65 triệu ô mỗi tầm. Tự kiểm với tệp `du_bao_gbm_ls_2026-11-20.parquet` lệch ≤ 3e-8.
+
+| Tầm | Giữ nguyên | Lịch sử theo thứ | Hồ sơ NT/CT | GBM + hồ sơ | Thấp hơn lịch sử | Thấp hơn hồ sơ | Ngày đạt |
+|---|---|---|---|---|---|---|---|
+| 15 phút | 6,225 | 8,310 | 7,221 | **5,332** | **35,8%** | 26,2% | 8/8 |
+| 30 phút | 7,971 | 8,310 | 7,221 | **5,999** | **27,8%** | 16,9% | 8/8 |
+| 60 phút | 9,396 | 8,311 | 7,219 | **6,158** | **25,9%** | 14,7% | 8/8 |
+
+- **ĐẠT** tiêu chí đăng ký trước (≥ 10% ở cả 3 tầm). GBM gần như không xuống cấp so với tập kiểm tra (5,323 / 5,954 / 6,047 → 5,332 / 5,999 / 6,158, tức +0,2 / +0,8 / +1,8%) dù học tới 08/11. F1 mức kẹt: GBM 0,640 / 0,585 / 0,564, hồ sơ 0,511.
+- **Nhưng hai mốc bị lệch ở cuối tuần vì ngày 31/10 hỏng** (xem QĐ-035): thứ Bảy 14/11 mốc lịch sử 12,87, hồ sơ 10,46. Dựng lại hai mốc khi bỏ khoảng lỗi (`--bo-loi-31-10`, báo kèm, GBM giữ nguyên):
+  - lịch sử 7,567 / 7,566 / 7,563 → GBM thấp hơn **29,5 / 20,7 / 18,6%**, vẫn 8/8 ngày → kết luận ĐẠT giữ nguyên;
+  - hồ sơ 6,556 / 6,554 / 6,551 → GBM thấp hơn **18,7 / 8,5 / 6,0%**. Đây là số đúng để so (tuần kiểm tra cũ: 19,0 / 9,2 / 7,3%). Dự đoán nói trước "so hồ sơ 60 phút về gần 0" sai phía lạc quan: còn 6,0%, chỉ ngày thường thì 4,7% (6,029 so với 6,326).
+- Dự báo "bây giờ" ở các khung cuối tệp 13/11 (đúng như web hiện lúc đó): MAE 7,99 / 7,63 / 7,69, vẫn thấp hơn lịch sử (8,62 / 8,59 / 8,66) và hồ sơ (8,31 / 8,22 / 8,25). Ở 15 phút, nếu tính lại với khung cuối đã đủ lượt chụp thì 6,75: khung 15 phút cuối lúc đó mới có 1–2 trên 3 lượt nên r hiện tại chưa đủ, dự báo 15 phút chỉ ngang giữ nguyên (7,999). Mẫu nhỏ (1 khung, 7.102 ô; chiều 13/11 có mưa tới 5 mm/h), mới là dấu hiệu.
+- Giới hạn: 14–19/11 gần như khô (mưa lớn nhất 0,7 mm/h), nên tuần này không kiểm được khi mưa.
+
+### Kết quả phần định tuyến (chạy 20/11 16:01 → 16:59, 3 tiến trình, log `danh_gia/ket_qua/chay_qd034_{1,2,3}.log`, tổng hợp `danh_gia/kiem_tuan_moi_tuyen.py`)
+
+- 6 ngày 14 → 19/11, 5.400 chuyến (90 cặp điểm giao hàng thật × 10 khung giờ × 6 ngày), hồ sơ giờ bỏ chính ngày đang chấm.
+
+| So với A (ngắn nhất) | Không chậm hơn | Nhanh hơn TB (CI95 theo cặp điểm) | Wilcoxon p | Ngày đạt | Khung đạt | Rẽ trái / chuyến |
+|---|---|---|---|---|---|---|
+| C nhanh nhất | 94,6% | 12,34% (10,5 – 14,2) | 2e-16 | 6/6 | 20/20 | 3,79 |
+| **D tối ưu** | **90,3%** | **10,49% (8,7 – 12,4)** | 2e-16 | **6/6** | **20/20** | 2,43 |
+| E tính lại giữa đường | 93,3% | 11,66% (9,8 – 13,6) | 2e-16 | 6/6 | 20/20 | – |
+
+- **ĐẠT** tiêu chí đăng ký trước (≥ 80%, ≥ 5%), cả từng ngày lẫn từng khung. Khớp số 14 ngày cũ (D 91,4% / 10,75%, E 93,9% / 11,86%), nên luật QĐ-031 giữ được trên tuần chưa ai thấy.
+- Ngày yếu nhất vẫn là Chủ nhật (15/11: D nhanh hơn 7,70%), khi đường vắng thì tuyến ngắn nhất đã gần nhanh nhất. Khắt khe (cạnh không đo chậm hơn hồ sơ 30%): D không chậm hơn 86,3%.
+- Như các lần trước, C nhanh hơn D chút ít. D đổi lấy ít rẽ trái hơn (2,43 so với 3,79) và đi trên đường có số đo nhiều hơn (69,6% so với 63,5%).
+
+### Kèm 26/11/2026 (KHÔNG đăng ký trước): kéo dài tới 26/11 20:00 — 2 tuần mới, cùng mô hình, không học lại
+
+`mo_hinh/kiem_tuan_moi.py` (dự báo theo lô), log `mo_hinh/ket_qua/kiem_tuan_moi_2026-11-26.log`. Tự kiểm với `du_bao_gbm_ls_2026-11-26.parquet` lệch ≤ 3e-8. Khoảng 8,9 triệu ô mỗi tầm.
+
+| Tầm | Giữ nguyên | Lịch sử | Hồ sơ | GBM + hồ sơ | Thấp hơn lịch sử | Thấp hơn hồ sơ | Ngày đạt |
+|---|---|---|---|---|---|---|---|
+| 15 phút | 6,233 | 8,564 | 7,439 | **5,388** | 37,1% | 27,6% | 14/14 |
+| 30 phút | 7,946 | 8,565 | 7,440 | **6,361** | 25,7% | 14,5% | 13/14 |
+| 60 phút | 9,325 | 8,566 | 7,440 | **6,409** | 25,2% | 13,9% | 14/14 |
+
+- Vẫn ĐẠT tiêu chí (≥ 10% ở cả 3 tầm). Tuần 20–26/11 GBM ngày thường giữ ~5,9 ở 30 phút, chưa thấy xuống cấp dù học tới 08/11.
+- Ngày trượt duy nhất là 24/11 (lễ, thứ Ba), tầm 30 phút: GBM 10,07 > lịch sử 9,64. Lý do: đặc trưng `chung` học sai từ 31/10 (QĐ-039).
+- Thứ Bảy 21/11 hai mốc lại lệch nặng (lịch sử 12,73, hồ sơ 10,33), giống 14/11, cũng do 31/10.
+
+## QĐ-035 — 31/10/2026 06:15 → 22:50 TomTom trả "đường trống" cả thành phố: đánh dấu là lỗi nguồn; cách xử lý ở lần train cuối — ĐÃ CHỐT phương án A (người dùng 20/11/2026 18:19: "A đi") — **ĐỔI 26/11: bỏ ở lần train giữa kỳ ~03/12, xem QĐ-039**
+
+- **Chốt:** giữ nguyên dữ liệu và mọi số đã báo tới lần train cuối. Ở lần train cuối thì bỏ khoảng 31/10 06:15 → 22:50 như đề xuất bên dưới. Phương án B (bỏ ngay + train lại với dữ liệu tới 13/11, chấm tuần mới) không làm: số giữa kỳ sẽ đổi, mà theo đường cong học chỉ giúp cỡ 1–2%.
+
+- **Phát hiện** (20/11, khi soi mốc lịch sử thứ Bảy 14/11 sai gấp đôi ngày thường):
+  - 31/10 ban ngày, 92–100% ô có mức ≥ 97 ở mọi lượt; km/h trung bình ~31, đúng bằng tốc độ đường trống.
+  - Các ngày khác 29/10 → 20/11 cao nhất 64% (sáng CN 01/11 07:05); thứ Bảy 07/11 và 14/11 cùng giờ chỉ 13–37%.
+  - Bắt đầu khoảng 06:15 (06:10 còn 78%, 06:25 đã 99,8%), hết 22:55 (22:50 99,6%, 23:00 về 65%).
+  - Đủ 288/288 lượt, log Lambda không lỗi, mã bộ thu không đổi quanh đó → lỗi phía TomTom (không có dữ liệu sống, trả về tốc độ đường trống). Mọi phép kiểm cũ đều qua vì không phép nào nhìn nội dung "cả thành phố cùng trống".
+- **Ảnh hưởng đã đo:**
+  - Dự báo: phần học (29/10 → 08/11) có 1 ngày hỏng. Hai mốc cuối tuần lệch nặng (bảng trên). GBM không đổi số. Số tập kiểm tra của QĐ-026 / QĐ-032: mốc lịch sử theo thứ không dùng 31/10 (tập kiểm tra không có thứ Bảy); hồ sơ cuối tuần có dính, nhưng trong tập kiểm tra chỉ tối CN 08/11 dùng tới → lệch nhỏ, chưa đo.
+  - Định tuyến 14 ngày (QĐ-031): D không chậm hơn A 91,4% → bỏ 31/10 90,9%; nhanh hơn 10,75% → 10,77%. Kết luận không đổi. 31/10 là ngày "dễ" (98,3%), và nằm trong 7 ngày chọn luật.
+  - Hồ sơ `r_gio` (cạnh không đo khi định tuyến) và hồ sơ API thứ Bảy đang dính 31/10.
+- **Đã làm (không đổi số nào):** `xu_ly/loi_nguon.py` (danh sách LOI_NGUON + bộ phát hiện: lượt ban ngày có ≥ 85% ô đường trống); `kiem_du_lieu.py` thêm mục mỗi ngày: lượt vượt ngưỡng phải nằm trong khoảng đã biết → 451/451 ĐẠT, bắt đúng 168 lượt của 31/10, không ngày nào khác bị báo; 3 test (pytest 71/71).
+- **Đề xuất:** ở lần train cuối, coi khoảng này là THIẾU (r = NaN ở tầng vàng → không vào phần học, hồ sơ, mốc; bỏ khỏi hồ sơ `r_gio` và hồ sơ API; chấm tuyến bỏ ngày 31/10), như cách đã làm với khoảng mất sự cố 09–11/11. Không áp ngay, vì áp thì mọi số đã báo và mô hình đã lưu (đặc trưng hồ sơ) đổi giữa chừng.
+  - Phương án bỏ: (a) áp ngay và train lại: số giữa kỳ không còn so được với QĐ-026 / QĐ-032; (b) để nguyên: mốc cuối tuần sai, hồ sơ thứ Bảy sai.
+
+## QĐ-036 — API có mật khẩu, CORS, chặn đoán mật khẩu: bước đầu của "chỉnh chu" (QĐ-030 mục 2), làm ở máy, chưa lên VPS (20/11/2026)
+
+- **Vì sao:** QĐ-017 bắt buộc API có mật khẩu trước khi lên VPS (gói TomTom Evaluation không cho phát tán công khai). Người dùng chốt QĐ-035 xong hỏi "h làm j"; theo thứ tự QĐ-030, việc tiếp là chỉnh chu: API lên VPS có mật khẩu + web. Phần làm được ở máy, chưa đụng VPS, làm trước.
+- **Cách làm** (`he_thong/api/may_chu.py`):
+  - Biến môi trường `API_MAT_KHAU` (trên VPS để trong `.env`, không lên git). Có biến thì mọi `/api/...` cần `Authorization: Bearer <mật khẩu>` hoặc `X-Mat-Khau`. So bằng `hmac.compare_digest`. Sai → 401.
+  - Một máy sai 10 lần trong 10 phút → 429 tới hết cửa sổ, kể cả khi gửi đúng. Máy lấy theo `CF-Connecting-IP` (sau Cloudflare, Caddy chỉ nhận Cloudflare), không có thì lấy địa chỉ kết nối.
+  - Có mật khẩu thì tắt `/docs`, `/redoc`, `/openapi.json`.
+  - `API_NGUON_WEB`: danh sách origin cho CORS. CORS nằm ngoài cùng nên 401 / 429 vẫn có tiêu đề CORS, nhờ vậy web đọc được lỗi và hỏi mật khẩu.
+  - `--host=`: nghe ngoài 127.0.0.1 mà chưa có mật khẩu, hoặc mật khẩu dưới 12 ký tự → không chạy.
+  - Không đặt biến thì chạy ở máy y như cũ.
+- **Web** (`he_thong/web/index.html`):
+  - Gặp 401 thì hiện khung nhập mật khẩu tự làm (không dùng hộp thoại mặc định). Mật khẩu giữ trong `sessionStorage`, đóng trình duyệt là mất.
+  - `<meta name="api-goc">` để web tĩnh đặt chỗ khác gọi API trên VPS.
+- **Kiểm:**
+  - `kiem_thu/test_may_chu_mat_khau.py` 9 test, dùng dịch vụ giả, không nạp bản đồ: thiếu / sai / đúng (2 kiểu tiêu đề), trang "/" không cần, 429 và mở lại sau cửa sổ, tắt tài liệu, CORS đúng origin (kể cả trên 401), không đặt thì như cũ, chặn nghe ngoài máy. pytest 80/80.
+  - Trình duyệt (cổng 8772, mật khẩu thử sinh ngẫu nhiên ở thư mục tạm, không ghi vào dự án): 401 → khung hỏi; sai → "Sai mật khẩu."; đúng → nạp dữ liệu tới 20/11 15:20; tìm tuyến (POST), hình đoạn, lớp kẹt xe đều 200.
+- **Còn lại để lên VPS, cần người dùng:**
+  1. Cách đưa dữ liệu lên VPS:
+     - (a) máy nhà chạy `cap_nhat_du_lieu.sh` rồi đẩy tệp lên VPS: lần đầu khoảng 0,9 GB (bạc 658 MB, đồ thị 70 MB, dự báo 162 MB), sau đó khoảng 40 MB / ngày; dữ liệu mới tới đâu tùy lúc chạy;
+     - (b) đúng QĐ-017: VPS tự kéo S3 mỗi 5 phút, dựng tầng bạc lượt mới, dự báo mỗi 15 phút → mới thật sự "thời gian thực" nhưng làm lâu hơn và tốn RAM VPS hơn.
+  2. Tên miền con, thêm khối Caddy (QĐ-017: hỏi trước khi sửa Caddy).
+  3. Mật khẩu thật: người dùng tự đặt vào `.env` trên VPS.
+  4. Web tĩnh lên S3 + CloudFront (QĐ-017), hoặc tạm để API phục vụ luôn trang web.
+- **20/11/2026 18:3x, người dùng: "chưa đụng tới vps có đc ko mình làm chuyện khác"** → tạm gác việc lên VPS. Phần mật khẩu đã xong ở máy, giữ nguyên chờ tới lúc lên VPS.
+
+## QĐ-037 — Khai phá 20 ngày: kẹt theo thứ × giờ, đoạn kẹt nhất (M1 nhiều ngày), sự cố làm kẹt thêm bao nhiêu (M6 phần sự cố, M4 rút gọn) (20/11/2026)
+
+- **Người dùng chọn** (20/11): làm khai phá dữ liệu để có hình cho báo cáo trước, thiết kế app trên Figma sau. Không đụng VPS.
+- **Dữ liệu:** tầng vàng 30/10 → 19/11 (20 ngày đủ trọn), bỏ nguyên ngày 31/10 (QĐ-035). Phần sự cố bỏ thêm khoảng mất 09/11 23:26 → 11/11 16:56. Thang kẹt như mọi chỗ: kẹt r < 0,4, đông 0,4–0,75. Đây là thang TƯƠNG ĐỐI (so với lúc đường trống), KHÁC định nghĩa kẹt chính thức TP.HCM (< 5 km/h liên tục > 30 phút) → báo cáo phải ghi rõ.
+- **M1 nhiều ngày** (`khai_pha/m1_nhieu_ngay.py`, hình `m1n_thu_gio.png`, `m1n_ho_so.png`, `m1n_top_doan.png`, `m1n_ban_do.png`):
+  - Ngày thường, khung tệ nhất 17:45: 19,2% chiều dài đường đang kẹt, tốc độ TB còn 57% lúc đường trống. Cao điểm chiều (16:30–19h) 15,3% kẹt; sáng (7–9h) 8,9%; trưa 7,2%.
+  - Thứ Sáu kẹt nhất (6–21h: 9,2% chiều dài), tăng dần từ thứ Hai (7,1%). Thứ Bảy 6,7% (đỉnh muộn hơn, sáng vắng hơn). Chủ nhật 2,8%. Thấp nhất: T7 61% lúc 17:45, CN 65% lúc 18:15.
+  - 1.123 đoạn đường chính (≥ 300 m, đủ dữ liệu): 115 đoạn kẹt ≥ 20% thời gian ban ngày. Top 15 kẹt 58–79% thời gian 6–21h, ngày nào cũng kẹt (15/15 ngày có ≥ 30 phút), phần lớn là đoạn ngắn đổ vào nút giao lớn ở trung tâm: Phạm Ngọc Thạch 79%, Hai Bà Trưng 75%, Nguyễn Trãi 74%, Nguyễn Thị Minh Khai 71%, Võ Thị Sáu 70%…
+- **M6 sự cố** (`khai_pha/m6_su_co.py`, hình `m6_ket_xe.png`, `m6_su_kien.png`, bảng `m6_lap_lai.csv`):
+  - Nguồn TomTom ở vùng thu CHỈ có 3 loại: kẹt xe 31.454 mã, đóng đường 150, công trình 26. Không có tai nạn, xe hỏng, ngập → "sự cố làm kẹt thêm" chỉ trả lời được cho kẹt xe TomTom báo và công trình.
+  - **TomTom dùng lại mã cho chỗ hay kẹt**: 12.734 / 32.542 mã xuất hiện nhiều ngày (có mã 8 ngày). Đo theo ĐỢT liên tục (hụt ≤ 1 lượt): 82.628 đợt đủ đầu cuối, trung vị **15 phút**, 75% ≤ 30, 90% ≤ 60 phút. TomTom ước trễ trung vị 199 s trên hàng kẹt 467 m (468 s/km so với đường trống).
+  - Đợt kẹt mới bắt đầu nhiều nhất 17h ngày thường (~600 đợt / giờ), đỉnh sáng 7–11h (~300–350). Cuối tuần đỉnh 17–18h (~350).
+  - Nghiên cứu sự kiện (158.509 lần bắt đầu kẹt ở một đoạn, ban ngày): 60 → 30 phút trước r lệch thường lệ chỉ −0,4 điểm, 15 phút trước −1,5, lúc TomTom bắt đầu báo **−10,1 điểm**, sau 30 phút −5,0, sau 60 phút −4,2, sau 2 giờ vẫn −3,6 (mốc thường lệ bỏ các lúc có sự cố nên hơi lạc quan). Đổi ra thời gian: lúc đoạn đang có báo kẹt, đi 1 km chậm hơn thường lệ cùng giờ trung vị **60 s** (TB 121 s), chậm hơn đường trống 185 s. Thấp hơn số TomTom 468 s/km vì đo trên cả đoạn và cả khung 15 phút, không chỉ hàng xe.
+  - **84% thời gian kẹt ngày thường là kẹt LẶP LẠI** (cùng đoạn, cùng giờ, có ở ≥ 50% số ngày thường có dữ liệu). Chỉ ~16% là bất thường. Đường có nhiều (đoạn, giờ) lặp lại nhất: Lý Thường Kiệt, Âu Cơ, Trường Chinh, Nguyễn Trãi, Nguyễn Văn Trỗi, 3 Tháng 2.
+  - Công trình (26 vụ, 27 đoạn, 798 khung ban ngày): r 54,0% so với thường lệ 61,0% → chậm thêm 7 điểm (mẫu nhỏ). Đóng đường 150 vụ, trung vị kéo dài 3,2 ngày (đóng dài hạn, đã cấm khi tìm đường).
+- **Ý nghĩa cho đề tài:** kẹt chủ yếu lặp lại theo giờ → giải thích vì sao hồ sơ lịch sử là mốc mạnh và GBM chỉ hơn hồ sơ ít ở 60 phút; phần mô hình thêm được là ~16% kẹt bất thường và diễn biến 15–30 phút tới.
+- Chưa làm: mưa làm kẹt thêm bao nhiêu (chưa có trận ≥ 5 mm/h); đóng đường làm đường lân cận kẹt thêm (cần ghép lân cận).
+
+## QĐ-038 — Giao diện app làm trên Figma (không dùng Higgsfield): hướng "Lối Thông", số thật từ API; chủ đề Học viện Hàng không là bản XEM TRƯỚC (26/11/2026)
+
+- **Người dùng** (26/11 ~21:00): "giao diện làm trên figma đi". Higgsfield (MCP mới nối) bỏ: phiên chỉ có công cụ đọc, tài khoản free 0 credit; ảnh AI là ảnh phẳng, không sửa từng nút như Figma.
+- **Tệp Figma riêng** (khác tệp Sơn Son của đồ án), 3 trang (gói Starter tối đa 3): `01 · Nền tảng`, `02 · Màn hình`, `03 · Xem trước: chủ đề Học viện Hàng không`. Dựng bằng HTML → `html_to_figma`; mã ở `thiet_ke_app/` (README).
+- **Hướng đã vẽ** (đề xuất 20/11, khác hẳn đồ án):
+  - nền ngà #F4F1EA, mực #14213D, một màu nhấn xanh #1846C8;
+  - chữ Lexend (đồ án dùng Be Vietnam Pro / Baloo 2);
+  - ba màu kẹt / đông / thông CHỈ dùng cho tình trạng đường, luôn kèm chữ;
+  - tên app "Lối Thông" là TÊN TẠM.
+- **5 màn** đều dùng số thật: chuyến Chợ Bến Thành → ĐH Bách khoa lúc 17:45 thứ Tư 25/11, lấy từ `/tuyen`, `/dan-duong`, `/tinh-lai`, `/tinh-trang`, `/du-bao`.
+  - **01 Bản đồ kẹt xe:** 282 km đường chính trong khung nhìn; kẹt 31%, đông 56%, thông 13%.
+  - **02 Chọn tuyến:**
+    - Tối ưu 23,9 phút, 6,2 km, 1,2 km kẹt, 1 lần rẽ trái lớn, 18 hẻm;
+    - Nhanh nhất 23,1 phút, 3 lần rẽ trái lớn;
+    - Ngắn nhất 26,3 phút, 5,5 km.
+  - **03 Dẫn đường:** rẽ phải vào Hẻm 21 Nguyễn Thiện Thuật sau 50 m; có dải tình trạng phía trước.
+  - **04 Đổi tuyến:** lần đổi THẬT lúc 17:50, sau khi đi 539 m: 21,0 phút so với 21,7 phút, đỡ 42 giây.
+  - **05 Dự báo 30 phút:** khung 18:00–18:15, kẹt 31% → 26%, kèm sai số đã chấm 6,0 điểm %.
+- **Bản xem trước chủ đề trường** (người dùng 26/11: "thiên về trường… cho nó đẹp thôi… nếu ko ổn thì giữ bản hiện tại"):
+  - Màu lấy từ trang vau.edu.vn: xanh #002244, vàng đồng #B3995D, chữ Raleway.
+  - Chất liệu: trời đêm, đường băng, bảng giờ bay, thẻ lên máy bay.
+  - KHÔNG dùng logo của trường.
+  - 5 màn: T1 khởi động, T2 trang chủ có băng-rôn (kèm thời tiết 17:00 thật), T3 bảng chuyến đi, T4 thẻ chuyến đi, T5 giới thiệu (tên sinh viên / giảng viên để trống).
+  - Vàng đồng chỉ để trang trí, không vẽ lên lớp kẹt.
+  - **ĐÃ CHỐT (26/11 ~21:4x):** người dùng: "dùng bản trước đó đi… bản tr trông ko thích lắm" → dùng bản trang 02 (hướng chính). Chủ đề trường KHÔNG dùng; trang 03 vẫn còn trong tệp (chưa xóa, Figma hết lượt MCP), xóa hay để là tùy người dùng.
+- **Đổi tuyến giữa đường trong app:** đề xuất đếm ngược 8 giây rồi tự đổi, luôn có nút "Giữ đường cũ". Chưa chốt.
+- **Phương án đã bỏ:**
+  - ảnh AI (Higgsfield / Figma AI) cho cả màn hình;
+  - dùng lại bộ Sơn Son;
+  - nền bản đồ OSM tải từ mạng: máy chủ ảnh OSM từ chối, và không cần vì đã có đồ thị đường của đề tài.
+
+## QĐ-039 — Bỏ khoảng lỗi 31/10 ngay ở lần train giữa kỳ (~03/12/2026), không đợi lần train cuối; đổi tuyến giữa đường luôn hỏi trước (26/11/2026)
+
+- **Người dùng** (26/11 ~21:34): "bỏ 31/10 ở đợt train 03/12 đi". Thay phần "khi nào" của QĐ-035 A; cách bỏ giữ như đề xuất ở QĐ-035.
+- **Lý do đổi (bằng chứng mới, 26/11):** 31/10 không chỉ làm hỏng mốc so sánh mà còn hại MÔ HÌNH trên ngày lạ có thật.
+  - Ngày lễ 24/11 (Ngày Văn hóa Việt Nam, thứ Ba) dự báo 30 phút MAE 10,07, các ngày khác ~5,9. Còn kém cả giữ nguyên (7,51).
+  - Kẹp đặc trưng `chung` ở mức cao nhất ngoài 31/10 thì còn 6,63 (`mo_hinh/soi_ngay_le_chung.py`).
+  - Còn 01/01/2027 và Tết trước hạn nộp.
+  - Lần train 03/12 đằng nào cũng ra số mới, nên bỏ luôn lúc đó cho sạch.
+- **Làm ở lần train 03/12:**
+  1. khoảng 31/10 06:15 → 22:50 coi là THIẾU (r = NaN ở tầng vàng);
+  2. đặc trưng tham chiếu vào khoảng đó cũng để trống ("hôm qua" của 01/11, "tuần trước" của 07/11…);
+  3. bỏ khỏi phần học, hồ sơ, mốc, hồ sơ `r_gio` và hồ sơ API;
+  4. Graph WaveNet dùng mặt nạ, không cắt chuỗi;
+  5. chấm tuyến bỏ ngày 31/10;
+  6. sau train: chạy lại `mo_hinh/soi_ngay_le_chung.py` (hoặc chấm riêng 24/11) để xem ngày lễ đã đỡ chưa.
+- **Giữ lại để báo cáo so trước / sau:**
+  - mô hình đã lưu `gbm_ls_qd032_hoc_toi_20261108_1615.joblib`;
+  - các số QĐ-026 / QĐ-032 / QĐ-034 (có 31/10).
+- **Đổi tuyến giữa đường (QĐ-038):** người dùng "hỏi trc khi đổi" → app LUÔN hỏi, không tự đổi khi hết đếm ngược. Màn 04 trên Figma còn nút "Đổi đường · 8 giây" + dòng "tự đổi khi đếm xong": sửa khi Figma có lại lượt gọi MCP.
+- Phương án bỏ: để tới lần train cuối (QĐ-035 A cũ) — mô hình dùng tới giữa 01/2027 vẫn đoán sai ngày lễ như 24/11.
+- **Tên app: "Né Kẹt"** (người dùng chọn 26/11 ~21:4x, trong 4 tên Claude đề xuất: Né Kẹt / Lối Thông / Hẻm Xanh / Lướt Phố; người dùng dặn "hỏi trc khi đổi"). Thay tên tạm "Lối Thông" của QĐ-038.
+  - Đã sửa mã dựng (`thiet_ke_app/dung_html.py`): tên ở trang 01 và nút "Đổi đường" không đếm ngược ở màn 04.
+  - CHƯA đẩy lên Figma: gói Starter, ghế View, chỉ có 20 lượt gọi MCP / tháng, lệnh ghi cũng bị chặn. Tài liệu Figma không ghi ngày đặt lại; lần trước khóa 17/10 thì 26/11 dùng lại được.
+  - Tên tệp Figma vẫn là "Lối Thông — …": người dùng tự đổi trong Figma, hoặc đổi khi có lượt.
+
+## QĐ-040 — Lần train giữa kỳ (~03/12/2026): ĐĂNG KÝ TRƯỚC — ghi 26/11/2026 21:46, khi dữ liệu mới chỉ tới 26/11 20:00
+
+Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn phần bỏ 31/10, ghi kế hoạch chấm đợt 03/12 trước khi chạy). Mục đích: số chính cho báo cáo, chấm trên dữ liệu chưa ai nhìn, không chỉnh gì sau khi thấy số.
+
+- **Dữ liệu:**
+  - Kéo S3 sáng ~03/12, dựng lại bằng `BO_LOI_NGUON=1 bash he_thong/cap_nhat_du_lieu.sh` (QĐ-039: 31/10 06:15 → 22:50 coi là thiếu ở tầng vàng và hồ sơ).
+  - `kiem_du_lieu` và pytest phải ĐẠT hết, kể cả mục BO_LOI_NGUON. Không đạt thì sửa dữ liệu trước, không train.
+  - Bộ dò "đường trống" báo khoảng lỗi mới: xem tận mắt, thêm vào `LOI_NGUON` (bỏ luôn), ghi vào quyết định này TRƯỚC khi train.
+- **Chia theo thời gian** (dữ liệu tới 26/11 20:00 coi là "đã thấy"):
+  - **Học: 29/10 → 26/11 19:45** — 4 tuần, mỗi thứ 4–5 lần; thứ Bảy còn 3 vì bỏ 31/10; có ngày lễ 24/11.
+  - **Kiểm tra: 27/11 00:00 → khung cuối có nhãn** (~03/12) — chưa ai nhìn: thứ Sáu 27/11 → thứ Tư 02/12 trọn ngày, có trọn một cuối tuần 28–29/11.
+  - 26/11 20:00 → 23:45 bỏ làm khoảng hở.
+  - Học sâu lấy phần kiểm định (dừng sớm) từ CUỐI phần học như QĐ-026, không chạm tuần kiểm tra.
+- **Mô hình — KHÔNG chỉnh tham số:**
+  1. **GBM + hồ sơ**, cấu hình QĐ-032 (15 / 30 phút: tuyệt đối, học y − r; 60 phút: tuyệt đối, học y − hồ sơ giờ đích), học lại với HET_HOC mới;
+  2. **Graph WaveNet + hồ sơ + thêm kênh + che sự cố** như QĐ-026 (`hoc_sau_hcm.py --ho-so --them-kenh --che-su-co --het-hoc=…`);
+  3. hồ sơ và mốc chỉ dựng từ phần học.
+- **Đo:**
+  - MAE (điểm %) 15 / 30 / 60 phút cho: GBM + hồ sơ, Graph WaveNet, lịch sử theo thứ, hồ sơ NT/CT, giữ nguyên;
+  - MAE theo ngày; ngày thường / cuối tuần riêng; F1 mức kẹt.
+- **Tiêu chí ĐẠT** (như kế hoạch, QĐ-034):
+  - GBM + hồ sơ thấp hơn lịch sử theo thứ ≥ 10% ở cả 3 tầm.
+  - Học sâu báo riêng theo cùng tiêu chí.
+  - So hồ sơ (mốc mạnh) báo kèm, không dùng làm tiêu chí.
+- **Dự đoán nói trước:**
+  - Mốc lịch sử mạnh lên (mỗi thứ 4–5 ngày, không còn 31/10), nên khoảng cách so lịch sử ở 60 phút thu hẹp, có thể dưới 20% nhưng vẫn ≥ 10%.
+  - So hồ sơ ở 60 phút có thể chỉ còn vài %.
+- **Đo thêm (báo cáo câu hỏi 3, không phải tiêu chí):**
+  - ablation nhóm sự cố, nhóm thời tiết, nhóm lân cận, "tình trạng chung" bằng `mo_hinh/ablation.py`;
+  - ΔMAE theo ngày kèm khoảng tin cậy bootstrap theo ngày;
+  - Tuần kiểm tra mà khô (mưa < 5 mm/h) thì ghi "chưa kiểm được khi mưa".
+- **Định tuyến** (luật QĐ-031 giữ nguyên, không chọn lại):
+  - `cham_tuyen_that.py <ngày> --diem=zenodo --ho-so-bo-ngay` (với `BO_LOI_NGUON=1`) cho 27/11 → 02/12.
+  - **ĐẠT** khi gộp các ngày, D không chậm hơn A ≥ 80% chuyến và nhanh hơn TB ≥ 5% (như QĐ-034).
+- **So trước / sau** (báo kèm, cho chương kết quả):
+  - mô hình cũ `gbm_ls_qd032_hoc_toi_20261108_1615.joblib` (có 31/10, học 10 ngày) và mô hình mới chấm trên CÙNG tuần kiểm tra;
+  - chênh lệch là cộng dồn của "thêm 3 tuần" và "bỏ 31/10", không tách được. Muốn tách thì học thêm một bản không bỏ 31/10 (`BO_LOI_NGUON=0`), cùng HET_HOC.
+- **Ngày lễ:**
+  - 24/11 giờ nằm trong phần học, nên không chấm được "ngày lễ chưa thấy".
+  - Lần kiểm ngày lễ thật là 01/01/2027 (thứ Sáu) ở lần train cuối. Ghi sẵn để không quên.
+- **Nếu trượt:** không đổi cấu hình dựa trên tuần này. Ghi trung thực, đưa vào lần train cuối.
+- **Sau khi train:**
+  - cập nhật HET_HOC, KY_VONG của `du_bao_moi.py` và `kiem_tuan_moi.py` cho mô hình mới;
+  - `cap_nhat_du_lieu.sh` từ đó luôn chạy với `BO_LOI_NGUON=1`;
+  - dựng lại hồ sơ API.

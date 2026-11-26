@@ -20,8 +20,12 @@ Tầng vàng: bảng huấn luyện mô hình dự báo kẹt xe — mỗi dòng
   tĩnh: loai, dai, so_lan, trung_gian, poi_*, de_ngap_mua, de_ngap_trieu
 Nhãn: y_15, y_30, y_60 = r ở t+15, t+30, t+60 phút (NaN nếu khung đó không có dữ liệu).
 
-Đầu ra: du_lieu/vang/YYYY-MM-DD.parquet (+ _mo_ta.json: danh sách cột, ngày, mã đồ thị).
-Chạy:  python vang.py
+Khoảng nguồn trả SAI (xu_ly/loi_nguon.py, vd 31/10 06:15 → 22:50): khi bật BO_LOI_NGUON=1, các lượt chụp 5 phút trong
+khoảng đó coi là THIẾU (r, kmh = NaN) trước khi gộp khung 15 phút, nên mọi thứ suy ra từ r (độ trễ, nhãn, lân cận) cũng
+trống theo. Mặc định tắt (QĐ-039: bật từ lần train giữa kỳ ~03/12).
+
+Đầu ra: du_lieu/vang/YYYY-MM-DD.parquet (+ _mo_ta.json: danh sách cột, ngày, mã đồ thị, có bỏ khoảng lỗi không).
+Chạy:  python vang.py [--ra <thư mục>]      (--ra: ghi ra chỗ khác để thử, không đụng du_lieu/vang)
 """
 import glob
 import json
@@ -33,9 +37,13 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
+from loi_nguon import LOI_NGUON, bat_bo_loi, trong_khoang_da_biet
+
 GOC = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 BAC = os.path.join(GOC, 'du_lieu', 'bac')
 RA = os.path.join(GOC, 'du_lieu', 'vang')
+if '--ra' in sys.argv:
+    RA = os.path.abspath(sys.argv[sys.argv.index('--ra') + 1])
 K = 96                          # số khung 15 phút một ngày
 
 
@@ -80,6 +88,11 @@ def main():
     g['ty_le_dong'] = g['w_dong'] / g['w_tong']
     g['r'] = np.where(g['w'] > 0, g['rw'] / g['w'].where(g['w'] > 0), np.nan)
     g['kmh'] = np.where(g['km'] > 0, g['kw'] / g['km'].where(g['km'] > 0), np.nan)
+    bo_loi = bat_bo_loi()
+    if bo_loi:
+        loi = trong_khoang_da_biet(g['khung'])
+        g.loc[loi, ['r', 'kmh']] = np.nan
+        print(f'BO_LOI_NGUON: {loi.sum():,} dong (luot 5 phut x doan) trong {len(LOI_NGUON)} khoang loi nguon -> r, kmh = NaN')
     co_du_lieu = np.sort(g['doan'].unique())
     N = len(co_du_lieu)
     vi_tri = pd.Series(np.arange(N), index=co_du_lieu)
@@ -254,6 +267,7 @@ def main():
         json.dump({'cot': cot, 'so_doan': int(N), 'tu': str(ngay0.date()), 'den': str(ngay1.date()),
                    'ma_do_thi': str(pd.read_parquet(os.path.join(BAC, 'su_co.parquet'), columns=['ma_do_thi'])
                                     ['ma_do_thi'].iloc[0]),
+                   'bo_loi_nguon': bool(bo_loi), 'khoang_loi_nguon': [list(x[:2]) for x in LOI_NGUON] if bo_loi else [],
                    'tao_luc': time.strftime('%Y-%m-%d %H:%M:%S')}, f, ensure_ascii=False, indent=1)
     print(f'{N:,} doan co du lieu, {so_ngay} ngay, {len(cot)} cot, {time.time() - t0:.0f}s')
 

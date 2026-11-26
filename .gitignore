@@ -17,3 +17,6 @@ mo_hinh/ket_qua/
 dinh_tuyen/ket_qua/tuan3_ket_xe.png
 he_thong/aws/thu_lambda/dist/
 danh_gia/ket_qua/
+
+# Thiết kế app: nền bản đồ vẽ từ mức kẹt TomTom + HTML nặng (ảnh base64) — chạy lại script là có
+thiet_ke_app/ra/

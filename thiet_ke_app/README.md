@@ -1,0 +1,29 @@
+# Thiết kế app Android "Né Kẹt" — dựng bằng HTML rồi đưa lên Figma
+
+Figma: tệp "Lối Thông — app dẫn đường xe máy (thực tập)" (tên cũ, cần đổi thành Né Kẹt) (khóa tệp ghi trong sổ của Claude, không ghi ở đây).
+3 trang (gói Starter tối đa 3): `01 · Nền tảng` (màu, chữ Lexend, icon, thành phần, nguyên tắc), `02 · Màn hình`
+(5 màn), `03 · Xem trước: chủ đề Học viện Hàng không` (5 màn, người dùng KHÔNG chọn, chỉ để tham khảo). QĐ-038.
+
+Mọi số trên màn hình là số THẬT lấy từ dịch vụ của API (`he_thong/api/dich_vu.py`), chuyến mẫu Chợ Bến Thành → ĐH Bách
+khoa lúc 17:45 thứ Tư 25/11/2026. Nền bản đồ vẽ từ đồ thị OSM của đề tài + mức kẹt TomTom, không tải ô bản đồ nào.
+
+Chạy lại (Git Bash, trong thư mục này; ~5 phút, cần dữ liệu tới ngày 25/11):
+
+```
+python lay_du_lieu.py ra/du_lieu.json                                   # 3 phương án, dẫn đường, tình trạng, dự báo
+python tim_doi_tuyen.py ra/du_lieu.json ra/doi_tuyen.json               # lần đổi tuyến thật dọc tuyến
+python ve_ban_do.py ra/du_lieu.json ra/doi_tuyen.json ra/nen           # 5 nền bản đồ 720×1600
+python tinh_so.py ra/du_lieu.json ra/doi_tuyen.json ra/nen/vi_tri.json ra/so.json
+python dung_html.py ra                                                  # ra/nen_tang.html, ra/man_hinh.html
+python chu_de_truong.py ra                                              # ra/truong.html
+python xem.py ra/du_lieu.json                                           # in tóm tắt số liệu
+```
+
+Đưa lên Figma: `html_to_figma` với `cssSelector` `.bang` (nền tảng) hoặc `.o` (màn hình), `nodeId` = id trang.
+
+Lưu ý:
+- `ra/` không lên git: nền bản đồ chứa mức kẹt TomTom (khóa Evaluation không cho phát tán lại) và HTML nặng ~9 MB.
+  Cũng vì vậy tệp Figma chỉ để riêng tư / chia sẻ cho thầy, không công khai.
+- OSM có chỗ gõ "Ð" (U+00D0) thay cho "Đ" (U+0110) trong tên đường (vd "Hẻm 595 Nguyễn Ðình Chiểu"): `sach()` thay khi hiển thị.
+  Code app thật cũng phải làm vậy.
+- Màu vàng đồng của chủ đề trường (#B3995D) chỉ để trang trí, không vẽ lên lớp kẹt xe (khác màu "đông" #E8A23A).

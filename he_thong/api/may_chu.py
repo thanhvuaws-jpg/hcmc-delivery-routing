@@ -1,8 +1,13 @@
 """
 API định tuyến + web demo giao diện cơ bản (QĐ-018). Hiện chỉ chạy ở máy để test chức năng.
 
-Chỉ nghe 127.0.0.1, chưa có mật khẩu: dữ liệu TomTom gói Evaluation không được mở công khai. Đưa lên VPS (QĐ-017) phải
-thêm mật khẩu trước.
+Mật khẩu (QĐ-017; dữ liệu TomTom gói Evaluation không được mở công khai), từ 20/11/2026 (QĐ-036):
+  - Biến môi trường API_MAT_KHAU (trên VPS nằm trong .env, KHÔNG lên git). Có thì mọi đường /api/... phải gửi kèm
+    "Authorization: Bearer <mật khẩu>" (hoặc "X-Mat-Khau: <mật khẩu>"), sai -> 401; một máy sai quá SAI_TOI_DA lần
+    trong CUA_SO_SAI_S giây -> 429 cho tới hết cửa sổ. Trang tài liệu /docs, /redoc, /openapi.json tắt hẳn.
+  - Không có biến đó thì như cũ (chạy ở máy để test), nhưng KHÔNG cho nghe ngoài 127.0.0.1.
+  - API_NGUON_WEB: các nguồn (origin) được gọi từ trình duyệt, cách nhau dấu phẩy — web tĩnh đặt chỗ khác (QĐ-017).
+  - Trang "/" (giao diện, không chứa dữ liệu) không cần mật khẩu; giao diện tự hỏi mật khẩu khi gặp 401.
 
   GET  /api/thong-tin           khoảng dữ liệu, vùng bản đồ
   POST /api/tuyen               3 phương án + thực tế đã xảy ra
@@ -14,16 +19,21 @@ thêm mật khẩu trước.
   POST /api/dan-duong           chỉ dẫn từng chặng + xe ảo chạy lại trên số đo thật của một tuyến
   POST /api/tinh-lai            xe đang chạy, có lần chụp mới: giữ tuyến hay đổi tuyến
 
-Chạy:  python he_thong/api/may_chu.py [--cong=8770]
+Chạy:  python he_thong/api/may_chu.py [--cong=8770] [--host=127.0.0.1]
        python he_thong/api/may_chu.py --dung-ho-so    (tính lại hồ sơ tốc độ sau khi kéo dữ liệu mới)
 """
+import hmac
 import os
 import sys
+import threading
+import time
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from typing import Optional
 
 import uvicorn
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
@@ -34,6 +44,47 @@ from dich_vu import DichVu, LoiYeuCau, dung_ho_so  # noqa: E402
 WEB = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web'))
 dv = None
 
+MAT_KHAU = os.environ.get('API_MAT_KHAU', '')
+NGUON_WEB = [n.strip() for n in os.environ.get('API_NGUON_WEB', '').split(',') if n.strip()]
+DO_DAI_TOI_THIEU = 12               # mật khẩu khi nghe ngoài máy
+SAI_TOI_DA, CUA_SO_SAI_S = 10, 600
+MAY_TRONG_MAY = ('127.0.0.1', 'localhost', '::1')
+_sai = defaultdict(deque)           # máy -> các lần gửi sai mật khẩu (giây) trong cửa sổ
+_khoa_sai = threading.Lock()
+
+
+def kiem_cau_hinh(host, mat_khau):
+    """Chặn chạy API ra ngoài máy khi chưa có mật khẩu đủ dài. Trả về lời báo lỗi, hoặc None nếu được chạy."""
+    if host in MAY_TRONG_MAY:
+        return None
+    if not mat_khau:
+        return f'Nghe {host} (ngoai may) ma chua dat API_MAT_KHAU: du lieu TomTom khong duoc mo cong khai (QĐ-017)'
+    if len(mat_khau) < DO_DAI_TOI_THIEU:
+        return f'API_MAT_KHAU qua ngan (can it nhat {DO_DAI_TOI_THIEU} ky tu) khi nghe ngoai may'
+    return None
+
+
+def _may_gui(request):
+    """Máy gửi: sau Cloudflare thì lấy CF-Connecting-IP (Caddy chỉ nhận Cloudflare), ở máy thì địa chỉ kết nối."""
+    return request.headers.get('cf-connecting-ip') or (request.client.host if request.client else '?')
+
+
+def _mat_khau_gui(request):
+    tieu_de = request.headers.get('authorization', '')
+    if tieu_de.lower().startswith('bearer '):
+        return tieu_de[7:].strip()
+    return request.headers.get('x-mat-khau', '')
+
+
+def _dem_sai(may, bay_gio):
+    """Bỏ các lần sai đã ra khỏi cửa sổ; trả về số lần sai còn trong cửa sổ."""
+    q = _sai[may]
+    while q and q[0] <= bay_gio - CUA_SO_SAI_S:
+        q.popleft()
+    if not q:
+        _sai.pop(may, None)
+    return len(q)
+
 
 @asynccontextmanager
 async def vong_doi(_app):
@@ -43,8 +94,30 @@ async def vong_doi(_app):
     yield
 
 
-app = FastAPI(title='Dinh tuyen giao hang xe may TP.HCM', lifespan=vong_doi)
+_tai_lieu = {} if not MAT_KHAU else {'docs_url': None, 'redoc_url': None, 'openapi_url': None}
+app = FastAPI(title='Dinh tuyen giao hang xe may TP.HCM', lifespan=vong_doi, **_tai_lieu)
 app.add_middleware(GZipMiddleware, minimum_size=2000)
+
+
+@app.middleware('http')
+async def can_mat_khau(request: Request, goi_tiep):
+    if not MAT_KHAU or not request.url.path.startswith('/api/') or request.method == 'OPTIONS':
+        return await goi_tiep(request)
+    may, bay_gio = _may_gui(request), time.monotonic()
+    with _khoa_sai:
+        if _dem_sai(may, bay_gio) >= SAI_TOI_DA:
+            return JSONResponse(status_code=429, content={'loi': 'Sai mat khau qua nhieu lan, thu lai sau it phut'})
+    if hmac.compare_digest(_mat_khau_gui(request).encode('utf-8'), MAT_KHAU.encode('utf-8')):
+        return await goi_tiep(request)
+    with _khoa_sai:
+        _sai[may].append(bay_gio)
+    return JSONResponse(status_code=401, content={'loi': 'Can mat khau', 'can_mat_khau': True})
+
+
+# Thêm SAU middleware mật khẩu để nằm NGOÀI cùng: trả lời preflight và gắn tiêu đề CORS cả cho 401 / 429.
+if NGUON_WEB:
+    app.add_middleware(CORSMiddleware, allow_origins=NGUON_WEB, allow_methods=['GET', 'POST'],
+                       allow_headers=['Authorization', 'Content-Type', 'X-Mat-Khau'], max_age=600)
 
 
 class YeuCauTuyen(BaseModel):
@@ -134,4 +207,10 @@ if __name__ == '__main__':
         print('Da tinh lai ho so toc do')
         sys.exit(0)
     cong = next((int(a.split('=', 1)[1]) for a in sys.argv if a.startswith('--cong=')), 8770)
-    uvicorn.run(app, host='127.0.0.1', port=cong, log_level='warning')
+    host = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--host=')), '127.0.0.1')
+    loi = kiem_cau_hinh(host, MAT_KHAU)
+    if loi:
+        sys.exit('LOI: ' + loi)
+    print(f'Nghe {host}:{cong}, mat khau {"BAT" if MAT_KHAU else "tat (chi trong may)"}'
+          f'{", CORS " + ", ".join(NGUON_WEB) if NGUON_WEB else ""}', flush=True)
+    uvicorn.run(app, host=host, port=cong, log_level='warning')

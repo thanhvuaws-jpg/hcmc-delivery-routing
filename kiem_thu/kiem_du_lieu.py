@@ -16,6 +16,7 @@ GOC = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '
 BAC = os.path.join(GOC, 'du_lieu', 'bac')
 VANG = os.path.join(GOC, 'du_lieu', 'vang')
 sys.path.insert(0, os.path.join(GOC, 'dinh_tuyen'))
+sys.path.insert(0, os.path.join(GOC, 'xu_ly'))
 
 ket_qua = []
 
@@ -28,6 +29,8 @@ def kiem(ten, dat, chi_tiet=''):
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     from ghep_tomtom import BoGhep, TEP_CANH
+    from loi_nguon import NGUONG_DUONG_TRONG, bat_bo_loi, khung_15_nam_tron, luot_nghi_loi, trong_khoang_da_biet
+    bo_loi = bat_bo_loi()
     bo = BoGhep.nap()
     canh = pd.read_parquet(TEP_CANH)
     n_canh = len(canh)
@@ -56,6 +59,13 @@ def main():
         kiem(f'{ngay}: moi dong co phan mo hoac phan dong', ((s['phu'] > 0) | (s['phu_dong'] > 0)).all())
         kiem(f'{ngay}: canh dong het thi muc = 0 (khong co phan mo de tinh)',
              (s.loc[s['phu'] == 0, 'muc'] == 0).all())
+        # Nguồn trả "đường trống" cả thành phố (31/10, xu_ly/loi_nguon.py): đủ lượt mà nội dung sai, mục nào khác cũng qua.
+        nghi = luot_nghi_loi(s)
+        moi = nghi.index[~trong_khoang_da_biet(nghi.index)]
+        kiem(f'{ngay}: khong co luot ban ngay "duong trong" ca thanh pho ngoai khoang loi da biet', len(moi) == 0,
+             f'{len(nghi)} luot >= {NGUONG_DUONG_TRONG:.0%} o duong trong'
+             + (f', {len(moi)} luot MOI tu {moi.min():%H:%M} toi {moi.max():%H:%M} -> them vao loi_nguon.LOI_NGUON '
+                f'neu dung la loi nguon' if len(moi) else ''))
 
     print('Su co')
     sc = pd.read_parquet(os.path.join(BAC, 'su_co.parquet'))
@@ -91,6 +101,15 @@ def main():
         b = v['y_15'].to_numpy()
         m = ~np.isnan(a) & ~np.isnan(b)
         kiem(f'{ngay}: y_15 = r(t+15) (trong ngay)', np.allclose(a[m], b[m]), f'{m.sum():,} cap')
+        if bo_loi:
+            tron = khung_15_nam_tron(v['khung'])
+            if tron.any():
+                kiem(f'{ngay}: BO_LOI_NGUON — khung nam tron trong khoang loi khong con r',
+                     v.loc[tron, 'r'].isna().all(), f'{v.loc[tron, "khung"].nunique()} khung')
+    if bo_loi:
+        mo_ta = json.load(open(os.path.join(VANG, '_mo_ta.json'), encoding='utf-8'))
+        kiem('BO_LOI_NGUON bat — tang vang dung voi cong tac (_mo_ta.json)', mo_ta.get('bo_loi_nguon') is True,
+             'dung lai vang voi BO_LOI_NGUON=1' if mo_ta.get('bo_loi_nguon') is not True else '')
 
     print('Lich / thoi tiet')
     li = pd.read_parquet(os.path.join(BAC, 'lich.parquet'))
