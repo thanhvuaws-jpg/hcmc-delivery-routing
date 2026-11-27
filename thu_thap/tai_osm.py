@@ -11,6 +11,7 @@ Lấy:
 
 Chạy:   python tai_osm.py                 (khu vực mặc định: vùng ô TomTom)
         python tai_osm.py poi             (điểm thu hút giao thông: trường, chợ, bệnh viện…)
+        python tai_osm.py dia_diem        (địa điểm có tên cho ô tìm của app: sân bay, công viên, bảo tàng…; QĐ-042)
         python tai_osm.py 10.74 106.62 10.83 106.73 trung_tam
 Kết quả: ../du_lieu/ban_do/osm_<ten>.json  +  in thống kê.
 
@@ -91,17 +92,32 @@ POI = [
 ]
 
 
-def tai_poi(nam, tay, bac, dong, ten):
+# Địa điểm để TÌM trong app (QĐ-042, 27/11/2026): chỉ chỗ CÓ TÊN, các loại tệp POI ở trên không có (sân bay, công viên,
+# bảo tàng, cơ quan, quán ăn, tên khu…). Ghi ra tệp RIÊNG osm_dia_diem_<ten>.json: tệp POI ở trên là đặc trưng của mô hình
+# (xu_ly/canh_tinh.py, D16), đổi nó là đổi dữ liệu train đã đăng ký trước (QĐ-040).
+DIA_DIEM = [
+    'nwr["aeroway"~"^(aerodrome|terminal)$"]["name"]',
+    'nwr["leisure"~"^(park|stadium|sports_centre|water_park)$"]["name"]',
+    'nwr["tourism"~"^(museum|attraction|zoo|theme_park|hotel|gallery)$"]["name"]',
+    'nwr["amenity"~"^(townhall|police|post_office|library|theatre|cinema|community_centre|courthouse|bank|fuel|'
+    'restaurant|cafe|fast_food)$"]["name"]',
+    'nwr["office"="government"]["name"]',
+    'nwr["historic"~"^(monument|memorial)$"]["name"]',
+    'node["place"~"^(suburb|quarter|neighbourhood)$"]["name"]',
+]
+
+
+def tai_poi(nam, tay, bac, dong, ten, truy=POI, tien_to='osm_poi'):
     hop = f'{nam},{tay},{bac},{dong}'
-    truy_van = '[out:json][timeout:180];\n(\n' + ''.join(f'  {q}({hop});\n' for q in POI) + ');\nout center tags qt;\n'
-    el = goi_overpass(truy_van, f'poi {hop}')
-    tep = os.path.join(THU_MUC, f'osm_poi_{ten}.json')
+    truy_van = '[out:json][timeout:180];\n(\n' + ''.join(f'  {q}({hop});\n' for q in truy) + ');\nout center tags qt;\n'
+    el = goi_overpass(truy_van, f'{tien_to} {hop}')
+    tep = os.path.join(THU_MUC, f'{tien_to}_{ten}.json')
     with open(tep, 'w', encoding='utf-8') as f:
         json.dump({'khu_vuc': {'ten': ten, 'nam': nam, 'tay': tay, 'bac': bac, 'dong': dong},
                    'nguon': 'OpenStreetMap contributors (ODbL), qua Overpass API',
                    'tai_luc': time.strftime('%Y-%m-%d %H:%M:%S'), 'elements': el}, f, ensure_ascii=False)
-    loai = Counter(e.get('tags', {}).get('amenity') or e.get('tags', {}).get('shop')
-                   or e.get('tags', {}).get('highway') or e.get('tags', {}).get('railway') for e in el)
+    khoa = ('amenity', 'shop', 'highway', 'railway', 'aeroway', 'leisure', 'tourism', 'office', 'historic', 'place')
+    loai = Counter(next((f'{k}={e["tags"][k]}' for k in khoa if k in e.get('tags', {})), None) for e in el)
     print(f'POI: {len(el):,} diem -> {tep}')
     for k, v in loai.most_common(16):
         print(f'  {k:<18} {v:,}')
@@ -163,6 +179,8 @@ def thong_ke(el):
 if __name__ == '__main__':
     if sys.argv[1:] == ['poi']:
         tai_poi(*MAC_DINH)
+    elif sys.argv[1:] == ['dia_diem']:
+        tai_poi(*MAC_DINH, truy=DIA_DIEM, tien_to='osm_dia_diem')
     elif len(sys.argv) == 6:
         a = sys.argv[1:]
         thong_ke(tai(float(a[0]), float(a[1]), float(a[2]), float(a[3]), a[4]))

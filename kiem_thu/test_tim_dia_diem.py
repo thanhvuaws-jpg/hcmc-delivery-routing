@@ -76,3 +76,21 @@ def test_vung_dam_to_dung_tu_khop():
     assert [t[a:b] for a, b in vung_dam(t, 'dh bach k')] == ['Đại học Bách khoa']
     t = 'Co.opmart - Nguyễn Đình Chiểu'
     assert [t[a:b] for a, b in vung_dam(t, 'nguyen dinh ch')] == ['Nguyễn Đình Chiểu']
+
+
+def test_doc_hai_tep_gop_trung_bo_khu_chi_co_so(tmp_path):
+    """Tệp địa điểm thêm (27/11): phần tử trùng mã OSM lấy một lần, "Khu phố 7" bị bỏ, sân bay có nhãn và nhóm riêng."""
+    import json
+    from tim_dia_diem import _dia_diem_osm
+    cho = {'type': 'way', 'id': 1, 'center': {'lat': 10.7721, 'lon': 106.6983},
+           'tags': {'amenity': 'marketplace', 'name': 'Chợ Bến Thành'}}
+    san_bay = {'type': 'way', 'id': 2, 'center': {'lat': 10.818, 'lon': 106.659},
+               'tags': {'aeroway': 'aerodrome', 'name': 'Sân bay quốc tế Tân Sơn Nhất'}}
+    kp = {'type': 'node', 'id': 3, 'lat': 10.78, 'lon': 106.69, 'tags': {'place': 'neighbourhood', 'name': 'Khu phố 7'}}
+    da_kao = {'type': 'node', 'id': 4, 'lat': 10.79, 'lon': 106.70, 'tags': {'place': 'neighbourhood', 'name': 'Đa Kao'}}
+    a, b = tmp_path / 'poi.json', tmp_path / 'them.json'
+    a.write_text(json.dumps({'elements': [cho]}), encoding='utf-8')
+    b.write_text(json.dumps({'elements': [cho, san_bay, kp, da_kao]}), encoding='utf-8')
+    muc, _ = _dia_diem_osm((str(a), str(b), str(tmp_path / 'khong_co.json')))
+    assert [m['ten'] for m in muc] == ['Chợ Bến Thành', 'Sân bay quốc tế Tân Sơn Nhất', 'Đa Kao']
+    assert (muc[1]['nhan'], muc[1]['nhom']) == ('Sân bay', 'may_bay')

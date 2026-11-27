@@ -4,6 +4,9 @@ Tìm địa điểm KHÔNG gọi dịch vụ ngoài (QĐ-042): ô tìm của app
 Nguồn: OSM (ODbL), đã tải sẵn cho đề tài. Không dùng gì của TomTom.
   - Địa điểm có tên trong vùng 30 ô TomTom, lấy từ du_lieu/ban_do/osm_poi_vung_tomtom.json (Overpass 30/10/2026):
     đại học, trường, chợ, siêu thị, TTTM, bệnh viện, nơi thờ tự, bến xe, trạm xe buýt…
+  - Thêm (27/11/2026) du_lieu/ban_do/osm_dia_diem_vung_tomtom.json (`thu_thap/tai_osm.py dia_diem`): sân bay, nhà ga, công
+    viên, bảo tàng, cơ quan, ngân hàng, quán ăn / cà phê, tên khu. Tệp RIÊNG vì tệp trên là đặc trưng của mô hình (D16).
+    Bỏ tên khu chỉ có số ("Khu phố 7", "Ấp 3": hơn 1.500 cái, lặp khắp nơi).
   - Tên đường / hẻm: các cạnh có tên của đồ thị xe máy (dinh_tuyen/do_thi.py).
     - Cùng tên mà không nối nhau (vd "Đường Số 6" ở nhiều quận) thì tách thành nhiều đường.
     - Hẻm ở TP.HCM được OSM đặt tên theo số nhà đầu hẻm ("Hẻm 324 Dương Bá Trạc"), nên gõ "324 Dương Bá Trạc" cũng ra.
@@ -29,6 +32,8 @@ import numpy as np
 
 GOC = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 TEP_DIA_DIEM = os.path.join(GOC, 'du_lieu', 'ban_do', 'osm_poi_vung_tomtom.json')
+TEP_DIA_DIEM_THEM = os.path.join(GOC, 'du_lieu', 'ban_do', 'osm_dia_diem_vung_tomtom.json')   # không có thì bỏ qua
+TEN_KHU_CHI_SO = re.compile(r'^(khu phố|kp|ấp|tổ)\s*\d+\w?$', re.IGNORECASE)
 TEP_CANH = os.path.join(GOC, 'du_lieu', 'do_thi', 'canh.parquet')
 
 GOP_M = 400.0                 # cùng tên hiển thị, cách nhau dưới chừng này: coi là một chỗ
@@ -57,8 +62,25 @@ LOAI = {
     'bus_stop': ('Trạm xe buýt', 'xe', -0.5), 'platform': ('Trạm xe buýt', 'xe', -0.5),
     'attraction': ('Điểm tham quan', 'khac', 2.5), 'hotel': ('Khách sạn', 'khac', 1.5),
     'parking': ('Bãi giữ xe', 'xe', 0.0),
+    # thêm 27/11 (osm_dia_diem_vung_tomtom.json)
+    'aerodrome': ('Sân bay', 'may_bay', 4.0), 'terminal': ('Nhà ga sân bay', 'may_bay', 3.0),
+    'park': ('Công viên', 'cong_vien', 2.5), 'water_park': ('Công viên nước', 'cong_vien', 2.5),
+    'theme_park': ('Khu vui chơi', 'cong_vien', 3.0), 'zoo': ('Thảo cầm viên', 'cong_vien', 3.0),
+    'stadium': ('Sân vận động', 'khac', 2.0), 'sports_centre': ('Trung tâm thể thao', 'khac', 1.5),
+    'museum': ('Bảo tàng', 'co_quan', 3.0), 'gallery': ('Phòng tranh', 'co_quan', 1.5),
+    'monument': ('Tượng đài', 'khac', 2.0), 'memorial': ('Đài tưởng niệm', 'khac', 1.5),
+    'theatre': ('Nhà hát', 'khac', 2.0), 'cinema': ('Rạp phim', 'khac', 2.0),
+    'townhall': ('Ủy ban', 'co_quan', 2.0), 'government': ('Cơ quan nhà nước', 'co_quan', 1.5),
+    'police': ('Công an', 'co_quan', 1.5), 'courthouse': ('Tòa án', 'co_quan', 1.5),
+    'post_office': ('Bưu điện', 'co_quan', 1.5), 'library': ('Thư viện', 'co_quan', 1.5),
+    'community_centre': ('Nhà văn hóa', 'co_quan', 1.0), 'bank': ('Ngân hàng', 'co_quan', 0.8),
+    'fuel': ('Cây xăng', 'xe', 0.8),
+    'restaurant': ('Quán ăn', 'an_uong', 0.8), 'fast_food': ('Quán ăn nhanh', 'an_uong', 0.8),
+    'cafe': ('Cà phê', 'an_uong', 0.8),
+    'suburb': ('Khu vực', 'khu', 2.5), 'quarter': ('Khu vực', 'khu', 2.0), 'neighbourhood': ('Khu vực', 'khu', 1.0),
 }
-KHOA_LOAI = ('amenity', 'shop', 'tourism', 'railway', 'highway', 'public_transport', 'building')
+KHOA_LOAI = ('aeroway', 'amenity', 'shop', 'tourism', 'leisure', 'historic', 'office', 'railway', 'highway',
+             'public_transport', 'place', 'building')
 TEN_PHU = ('name:en', 'alt_name', 'old_name', 'official_name', 'short_name')
 DUONG, HEM = ('Đường', 'duong', 2.5), ('Hẻm', 'duong', 0.3)
 
@@ -263,14 +285,21 @@ class BoTim:
         return {'ten': m['ten'], 'nhan': m['nhan'], 'nhom': m['nhom'], 'cach_m': round(c), 'vi': vi, 'kinh': kinh}
 
 
-def _dia_diem_osm(tep=TEP_DIA_DIEM):
-    """Mục địa điểm từ tệp Overpass."""
-    el = json.load(open(tep, encoding='utf-8'))['elements']
+def _dia_diem_osm(cac_tep=(TEP_DIA_DIEM, TEP_DIA_DIEM_THEM)):
+    """Mục địa điểm từ các tệp Overpass (tệp không có thì bỏ qua; phần tử trùng mã OSM chỉ lấy một lần)."""
+    el, da_co = [], set()
+    for tep in cac_tep:
+        if not os.path.exists(tep):
+            continue
+        for e in json.load(open(tep, encoding='utf-8'))['elements']:
+            if (e['type'], e['id']) not in da_co:
+                da_co.add((e['type'], e['id']))
+                el.append(e)
     muc, tu = [], []
     for e in el:
         t = e.get('tags', {})
         ten = sach(t.get('name:vi') or t.get('name') or '')
-        if not ten:
+        if not ten or (t.get('place') and TEN_KHU_CHI_SO.match(ten)):
             continue
         p = (e['lat'], e['lon']) if e['type'] == 'node' else (e.get('center', {}).get('lat'), e.get('center', {}).get('lon'))
         if p[0] is None:

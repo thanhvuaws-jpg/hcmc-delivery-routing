@@ -28,9 +28,14 @@ I.update({
     'mua_sam': '<path d="M5.5 8.5h13l-1 11.5h-11z"/><path d="M9 10.5V7.5a3 3 0 0 1 6 0v3"/>',
     'tho_tu': '<path d="M3.5 20.5h17"/><path d="M5.5 20.5v-8h13v8"/><path d="M3.5 12.5L12 5l8.5 7.5"/><path d="M10 20.5v-4h4v4"/>',
     'xe_buyt': '<path d="M6.5 4h11a2.5 2.5 0 0 1 2.5 2.5V17H4V6.5A2.5 2.5 0 0 1 6.5 4z"/><path d="M4 11.5h16"/><path d="M7 17v2.5M17 17v2.5"/><path d="M7.5 14.3h.01M16.5 14.3h.01"/>',
+    'may_bay': '<path d="M12 3c.9 0 1.5.8 1.5 1.8V9l7 4v2l-7-2v4.2l2 1.6V20l-3.5-1-3.5 1v-1.2l2-1.6V13l-7 2v-2l7-4V4.8C10.5 3.8 11.1 3 12 3z"/>',
+    'cay': '<path d="M12 21v-6"/><path d="M12 15c-3.6 0-6-2.2-6-5.2C6 6.6 8.7 3.5 12 3.5s6 3.1 6 6.3c0 3-2.4 5.2-6 5.2z"/><path d="M8.5 21h7"/>',
+    'an_uong': '<path d="M5 9.5h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M9 3.5v3M12.5 3.5v3"/><path d="M4 21h13"/>',
+    'co_quan': '<path d="M3.5 9L12 4l8.5 5z"/><path d="M5.5 9v8.5M9.8 9v8.5M14.2 9v8.5M18.5 9v8.5"/><path d="M3.5 20.5h17"/>',
     'duong': '<path d="M8.5 3.5L5 20.5"/><path d="M15.5 3.5l3.5 17"/><path d="M12 5v2.5M12 11v2.5M12 17v2.5"/>',
 })
 IC_NHOM = {'hoc': 'hoc', 'y_te': 'y_te', 'mua_sam': 'mua_sam', 'tho_tu': 'tho_tu', 'xe': 'xe_buyt', 'duong': 'duong',
+           'may_bay': 'may_bay', 'cong_vien': 'cay', 'an_uong': 'an_uong', 'co_quan': 'co_quan', 'khu': 'tong_quan',
            'khac': 'den_noi'}
 
 CSS_MOI = """
@@ -123,7 +128,7 @@ def main():
 
     # ── 06 · chưa gõ: gần đây + gõ được gì ──
     gan_day = [bo.tim(q, *DI, so=1)[0] for q in ('dai hoc bach khoa', 'benh vien cho ray', '324 duong ba trac')]
-    goi_y = [('hoc', 'Trường, chợ, bệnh viện, TTTM', 'cho ray'), ('duong', 'Tên đường', 'nguyen dinh chieu'),
+    goi_y = [('hoc', 'Trường, chợ, bệnh viện, sân bay, công viên, quán…', 'cho ray'), ('duong', 'Tên đường', 'nguyen dinh chieu'),
              ('hem', 'Số nhà đầu hẻm', '324 Dương Bá Trạc')]
     man6 = (f'<div class="man">{tt_bar()}{dau_tim("", ten_di)}'
             f'<div style="position:absolute;left:12px;top:150px;width:336px;display:flex;flex-direction:column;gap:18px">'

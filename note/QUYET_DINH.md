@@ -1600,3 +1600,14 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
     - sửa sang haversine được 12.633 km;
     - kiểm độc lập: vectơ 3D 12.632,8 km, Vincenty WGS84 12.648,1 km.
   - Chuyến thử debug (luôn đi từ Chợ Bến Thành) vẫn ra 23,9 / 23,1 / 26,3 phút như QĐ-041.
+- **27/11 ~16:10: tải thêm địa điểm** (người dùng: "commit rồi làm tiếp đi tải thêm đi"; phần trước commit `039ad08`):
+  - `python thu_thap/tai_osm.py dia_diem` (Overpass, 1 truy vấn) → `du_lieu/ban_do/osm_dia_diem_vung_tomtom.json`:
+    6.927 chỗ có tên (1.886 quán ăn, 1.548 tên khu, 1.260 cà phê, 572 khách sạn, 531 ngân hàng, 127 công viên,
+    bảo tàng, sân bay, nhà ga T1/T2/T3…).
+  - Tệp RIÊNG: `osm_poi_vung_tomtom.json` là đặc trưng mô hình (`xu_ly/canh_tinh.py`, D16), đổi là đổi dữ liệu train đã đăng ký
+    (QĐ-040). Đã so md5 trước / sau khi tải: không đổi.
+  - Bỏ 1.541 tên khu chỉ có số ("Khu phố 7", "Ấp 3"). Bộ tìm còn 31.676 mục, dựng 4,6 s.
+  - Thử: "tan son nhat" → Sân bay quốc tế Tân Sơn Nhất (đầu); "thao cam vien" → Thảo Cầm Viên Sài Gòn; "bao tang chien tranh"
+    → Bảo tàng Chứng tích Chiến tranh; "cong vien" → Tao Đàn 360 m, 30 Tháng 4 380 m…; vị trí máy ảo nay gọi là "gần Dinh Độc Lập".
+  - 4 icon mới (máy bay, cây, cốc, tòa nhà cột). pytest 92/92.
+  - Dữ liệu OSM có chỗ bẩn, giữ nguyên như nguồn: vd "office_ Ủy ban nhân dân phường Bến Thànhstories 5".

@@ -61,6 +61,11 @@ fun iconNhom(nhom: String): Int = when (nhom) {
     "tho_tu" -> R.drawable.ic_tho_tu
     "xe" -> R.drawable.ic_xe_buyt
     "duong" -> R.drawable.ic_duong
+    "may_bay" -> R.drawable.ic_may_bay
+    "cong_vien" -> R.drawable.ic_cay
+    "an_uong" -> R.drawable.ic_an_uong
+    "co_quan" -> R.drawable.ic_co_quan
+    "khu" -> R.drawable.ic_tong_quan
     else -> R.drawable.ic_den_noi
 }
 
@@ -177,7 +182,7 @@ fun ManTim(vm: MoHinhManHinh, onViTriCuaToi: () -> Unit) {
                 item {
                     NhanMuc("Gõ được gì")
                     TheDanhSach {
-                        listOf(Triple(R.drawable.ic_hoc, "Trường, chợ, bệnh viện, TTTM", "cho ray"),
+                        listOf(Triple(R.drawable.ic_hoc, "Trường, chợ, bệnh viện, sân bay, công viên, quán…", "cho ray"),
                             Triple(R.drawable.ic_duong, "Tên đường", "nguyen dinh chieu"),
                             Triple(R.drawable.ic_hem, "Số nhà đầu hẻm", "324 Dương Bá Trạc")).forEachIndexed { k, (ic, a, b) ->
                             if (k > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Mau.vien))

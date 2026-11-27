@@ -4,6 +4,21 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 27/11/2026 ~16:0x → 16:2x — commit 039ad08; tải thêm địa điểm OSM cho ô tìm
+
+- Người dùng: "commit rồi làm tiếp đi tải thêm đi".
+- Commit `039ad08` (màn 06 / 07). Tải `osm_dia_diem_vung_tomtom.json` (6.927 chỗ), tệp POI mô hình giữ nguyên (md5).
+  Chi tiết + số thử ở QĐ-042 (mục 27/11 ~16:10).
+- Sửa:
+  - `thu_thap/tai_osm.py` (chế độ `dia_diem`);
+  - `he_thong/api/tim_dia_diem.py` (đọc 2 tệp, loại mới, bỏ "Khu phố N");
+  - test mới trong `test_tim_dia_diem.py`;
+  - app: 4 icon, `ManTim.kt`; `thiet_ke_app/man_tim.py`.
+- Người dùng hỏi: "làm xong là ko sử dụng đc cho các ngày sắp tới hả".
+  - Đã kiểm: S3 có 27/11 195 lượt (tới 16:11), máy mới kéo tới 26/11 20:05.
+  - App dùng được ngày mới nếu chạy `he_thong/cap_nhat_du_lieu.sh`, hiện đang làm tay vì chưa lên VPS.
+- Chưa commit phần tải thêm.
+
 ## 27/11/2026 (~15:3x → 16:1x) — commit 26bfa12; app Né Kẹt: tìm điểm (màn 06) + vị trí thật (màn 07), QĐ-042
 
 - Người dùng: "commit rồi làm tiếp đi".
