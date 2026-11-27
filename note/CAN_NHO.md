@@ -162,6 +162,9 @@
     Muốn giả mất GPS: `adb shell settings put secure location_providers_allowed -gps` (và `-network`), xong `+gps`, `+network` để bật lại.
   - Script bơm GPS dọc tuyến: lấy tuyến bằng CÙNG tham số app gửi (lần chụp mới nhất, mưa `/api/thoi-tiet`), 1 vị trí / giây.
   - Build xong nhớ `adb install -r` rồi mới thử: từng thử nhầm bản cũ (27/11).
+- App chỉ thấy dữ liệu mới khi API có nó ở máy: thu 5 phút trên S3 ≠ app thấy 5 phút.
+  Chạy `python he_thong/cap_nhat_nhanh.py --lap` (tầng nóng) song song với quy trình đầy đủ định kỳ (QĐ-046).
+  Tầng nóng chưa có dự báo: lần chụp mới nhất mà dự báo báo "Chưa có" là bình thường.
 - Unit test app (chạy trên máy, không phải Android) mà dùng `org.json` thì cần `testImplementation("org.json:json:…")`:
   bản trong android.jar chỉ là vỏ, chạy là lỗi "not mocked".
 - `adb shell am start` KHÔNG có `-S` khi app đang chạy thì intent chuyến thử không tới (app chưa xử lý onNewIntent) → luôn dùng `-S`.

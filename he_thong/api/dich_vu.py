@@ -27,6 +27,9 @@ import tim_dia_diem  # noqa: E402
 
 BAC = os.path.join(GOC, 'du_lieu', 'bac')
 SILVER = os.path.join(BAC, 'tomtom_canh')
+# Tầng nóng (he_thong/cap_nhat_nhanh.py, mỗi 5 phút): lần chụp mới nhất tầng bạc chưa có, mỗi tệp một lần chụp.
+NONG = os.path.join(BAC, 'tomtom_nong')
+COT_LAN_CHUP = ['chi_so', 'muc', 'phu', 'phu_dong']
 TEP_HO_SO = os.path.join(BAC, 'ho_so_api.npz')
 # Dự báo GBM + hồ sơ NGOÀI MẪU (phần kiểm tra của mô hình, mo_hinh/so_sanh_du_bao.py; QĐ-027, QĐ-028). Tính từ dữ liệu
 # TomTom nên không lên git; chưa có tệp thì API báo lỗi rõ ràng, các phần khác vẫn chạy.
@@ -86,12 +89,47 @@ def dung_ho_so():
     MoHinhTocDo.nap(None).luu(TEP_HO_SO)
 
 
+def cac_ngay_co_du_lieu(bac=None, nong=None):
+    """Các ngày có lần chụp: có tệp tầng bạc, hoặc có tệp ở tầng nóng."""
+    bac, nong = bac or SILVER, nong or NONG
+    a = {os.path.basename(t)[:10] for t in glob.glob(os.path.join(bac, '*.parquet'))}
+    b = {os.path.basename(d) for d in glob.glob(os.path.join(nong, '????-??-??')) if glob.glob(os.path.join(d, '*.parquet'))}
+    return sorted(a | b)
+
+
+def cac_khung_ngay(ngay, bac=None, nong=None):
+    """Các lần chụp (đầu khung 5 phút) của một ngày: tầng bạc cộng tầng nóng, đã sắp xếp."""
+    bac, nong = bac or SILVER, nong or NONG
+    k = set()
+    tep = os.path.join(bac, f'{ngay}.parquet')
+    if os.path.exists(tep):
+        k |= {pd.Timestamp(x) for x in pd.read_parquet(tep, columns=['khung'])['khung'].unique()}
+    for t in glob.glob(os.path.join(nong, ngay, '*.parquet')):
+        g = os.path.basename(t)
+        k.add(pd.Timestamp(f'{ngay} {g[:2]}:{g[2:4]}'))
+    return np.array(sorted(k), dtype='datetime64[ns]')
+
+
+def doc_lan_chup(ngay, luc, bac=None, nong=None):
+    """(chỉ số cạnh, r, phần mở, phần đóng) của một lần chụp: tầng bạc trước, không có thì tầng nóng."""
+    bac, nong = bac or SILVER, nong or NONG
+    luc = pd.Timestamp(luc)
+    s = None
+    tep = os.path.join(bac, f'{ngay}.parquet')
+    if os.path.exists(tep):
+        s = pd.read_parquet(tep, columns=COT_LAN_CHUP, filters=[('khung', '==', luc)])
+    if s is None or s.empty:
+        n = os.path.join(nong, ngay, f'{luc:%H%M}.parquet')
+        if os.path.exists(n):
+            s = pd.read_parquet(n, columns=COT_LAN_CHUP)
+    if s is None:
+        raise LoiYeuCau(f'Khong co lan chup {luc}.')
+    return (s['chi_so'].to_numpy(), s['muc'].to_numpy(), s['phu'].to_numpy(), s['phu_dong'].to_numpy())
+
+
 @lru_cache(maxsize=8)
 def _doc_lan_chup(ngay, luc):
-    """(chỉ số cạnh, r, phần đóng, đóng hết?) của một lần chụp; đọc riêng lần chụp đó từ tệp của ngày."""
-    s = pd.read_parquet(os.path.join(SILVER, f'{ngay}.parquet'), columns=['chi_so', 'muc', 'phu', 'phu_dong'],
-                        filters=[('khung', '==', pd.Timestamp(luc))])
-    return (s['chi_so'].to_numpy(), s['muc'].to_numpy(), s['phu'].to_numpy(), s['phu_dong'].to_numpy())
+    return doc_lan_chup(ngay, luc)
 
 
 class DichVu:
@@ -107,7 +145,7 @@ class DichVu:
         self._hinh_doan = None
         self._du_bao = None
         self._doan_cua = pd.read_parquet(os.path.join(BAC, 'canh_doan.parquet'))['doan'].to_numpy()
-        self.cac_ngay = sorted(os.path.basename(t)[:10] for t in glob.glob(os.path.join(SILVER, '*.parquet')))
+        # cac_ngay: property, quét lại mỗi lần (tầng nóng có ngày mới khi qua nửa đêm, API không cần khởi động lại)
         # Bộ tìm địa điểm (QĐ-042) dựng ~4 s: dựng ngầm ngay khi khởi động để lần tìm đầu không phải chờ.
         self._bo_tim, self._loi_bo_tim = None, None
         self._xong_bo_tim = threading.Event()
@@ -137,8 +175,12 @@ class DichVu:
         return self.bo_tim.ten_diem(vi, kinh)
 
     # ── Dữ liệu có tới đâu, chọn lần chụp ──
+    @property
+    def cac_ngay(self):
+        return cac_ngay_co_du_lieu()
+
     def _cac_khung(self, ngay):
-        return np.sort(pd.read_parquet(os.path.join(SILVER, f'{ngay}.parquet'), columns=['khung'])['khung'].unique())
+        return cac_khung_ngay(ngay)
 
     @property
     def khung_moi_nhat(self):
@@ -186,7 +228,7 @@ class DichVu:
         cot = ['khung', 'chi_so', 'muc', 'phu', 'phu_dong']
         loc = [('khung', '>=', kh), ('khung', '<=', den), ('chi_so', 'in', canh_can.tolist())]
         phan = [pd.read_parquet(os.path.join(SILVER, f'{n:%Y-%m-%d}.parquet'), columns=cot, filters=loc)
-                for n in sorted({kh.normalize(), den.normalize()}) if f'{n:%Y-%m-%d}' in self.cac_ngay]
+                for n in sorted({kh.normalize(), den.normalize()}) if os.path.exists(os.path.join(SILVER, f'{n:%Y-%m-%d}.parquet'))]
         s = pd.concat(phan, ignore_index=True)
         cac_khung = np.sort(s['khung'].unique())
         vi_tri = {int(c): j for j, c in enumerate(canh_can)}

@@ -1733,3 +1733,41 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
 - **Phương án bỏ:**
   - lưu lịch sử lên API / máy chủ: chưa có tài khoản, và vị trí đi lại của người dùng là dữ liệu riêng;
   - Room / SQLite: 100 chuyến dạng JSON đủ dùng, đỡ thêm thư viện.
+
+## QĐ-046 — Đường cập nhật nhanh 5 phút: tầng nóng cho API, không đụng tầng bạc (27/11/2026)
+
+- **Vấn đề:**
+  - Bộ thu AWS chụp 5 phút / lần lên S3, nhưng API đọc dữ liệu ĐÃ XỬ LÝ ở máy.
+  - Phần đó chỉ mới khi chạy `cap_nhat_du_lieu.sh` (46 phút, chạy tay), nên app đứng ở 16:10 dù S3 đã có tới 22:50.
+  - Người dùng hỏi "chứ bth cũng lấy 5 phút lần mà": thu thì 5 phút, đưa về cho app thì không.
+- **Cách làm** (`he_thong/cap_nhat_nhanh.py`, `--lap` mỗi 5 phút):
+  - `aws s3 sync` đúng thư mục hôm nay (`tomtom_o`, profile chỉ đọc).
+  - Ghép tối đa 12 lần chụp mới nhất mà tầng bạc chưa có bằng chính hàm của `xu_ly/bac_tomtom.py`.
+  - Ghi `du_lieu/bac/tomtom_nong/<ngày>/<HHMM>.parquet`: một tệp / lần chụp, ghi tạm rồi đổi tên.
+  - Lần chụp đã vào tầng bạc thì xóa tệp nóng.
+  - Thời tiết: kéo `thoi_tiet_du_bao` hôm nay, có giờ mới thì chạy lại `bac_thoi_tiet.py`.
+- **API** (`dich_vu.py`): `cac_ngay_co_du_lieu`, `cac_khung_ngay`, `doc_lan_chup` gộp tầng bạc + tầng nóng, tầng bạc ưu tiên.
+  - `cac_ngay` thành property quét lại mỗi lần: qua nửa đêm có ngày mới không cần khởi động lại API.
+- **Còn thiếu cho lần chụp chỉ ở tầng nóng:**
+  - dự báo: phải chạy mô hình, để quy trình đầy đủ; app đã có thẻ "Chưa có dự báo";
+  - "thực tế đã xảy ra";
+  - cờ L4 (Hampel cần ±30 phút): API không dùng.
+- **Quy trình đầy đủ** vẫn là nguồn chính thức (dựng bạc / vàng, dự báo, hồ sơ), chạy định kỳ.
+  - Từ 03/12 chạy kèm `BO_LOI_NGUON=1` như QĐ-040.
+- **Kiểm** (27/11 22:55 → 22:57):
+  - lượt 1 mất 38 s, +12 lần chụp (21:55 → 22:50), tầng nóng 2,5 MB;
+  - API: mới nhất 22:50, `/tinh-trang` 22:50 (5.688 đoạn, 0,7 s);
+  - `/tuyen` Bến Thành → Bách khoa trên lần chụp 22:50: 17,2 phút (lúc 16:10: 23,5);
+  - lần chụp 16:10 vẫn đọc tầng bạc;
+  - lượt 2 mất 32 s: +6 giờ thời tiết → mưa 22:00 = 0 mm (trước đó null), +1 lần chụp 22:55.
+  - pytest 95/95 (thêm `test_tang_nong.py` 2 test).
+- **Dung lượng app gọi API** (đo 27/11, nén gzip):
+  - hình đoạn 272 KB mỗi lần mở app (chưa lưu tạm trên máy);
+  - tình trạng 18,7 KB;
+  - tìm tuyến ~21 KB (tuyến + 3 dẫn đường);
+  - hỏi lần chụp mới 0,6 KB / phút khi dẫn GPS.
+  - Gọi liên tục 5 phút / lần là việc của MÁY CHỦ, không phải điện thoại.
+- **Phương án bỏ:**
+  - chạy quy trình đầy đủ mỗi 5 phút: 46 phút / lượt;
+  - ghi thẳng vào tầng bạc: đụng trạng thái `_trang_thai.json` và tầng vàng / dự báo đọc dở;
+  - để API đọc thẳng S3: API cần dữ liệu đã ghép vào cạnh đồ thị.

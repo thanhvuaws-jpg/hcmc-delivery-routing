@@ -4,6 +4,19 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 27/11/2026 ~22:40 → 23:00 — giấy phép OFL (commit 072a7e4, push); đường cập nhật nhanh 5 phút (QĐ-046)
+
+- Người dùng: "ok tải ofl đi rồi commit push luôn" → `072a7e4` đã push; rồi "làm tiếp đi".
+- Mới:
+  - `he_thong/cap_nhat_nhanh.py` (tầng nóng `du_lieu/bac/tomtom_nong`, thời tiết hôm nay);
+  - `dich_vu.py` gộp bạc + nóng;
+  - `kiem_thu/test_tang_nong.py`.
+- Chạy thật 2 lượt: API lên lần chụp 22:55 (từ 16:10), mưa 22:00 có số. Số ở QĐ-046.
+- Người dùng hỏi:
+  - "bth cũng lấy 5 phút lần mà": giải thích thu ≠ đưa về cho app;
+  - "sau xuất app cũng phải call dữ liệu liên tục hả": gọi liên tục là máy chủ, app chỉ gọi khi dùng; dung lượng đo ở QĐ-046.
+- Chưa commit.
+
 ## 27/11/2026 ~21:40 → 21:55 — commit 0049921; mục 3: lịch sử chuyến + cài đặt (QĐ-045)
 
 - Người dùng: "commit rồi làm mục 3 đi".
