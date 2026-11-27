@@ -130,6 +130,26 @@ class ViTriTrenTuyen(dd: DanDuong) {
         return tot
     }
 
+    /**
+     * Hướng đi (độ, 0 = Bắc, theo chiều kim đồng hồ) để xoay bản đồ và mũi tên xe: từ chỗ đứng tới điểm nhinTruocM mét phía
+     * trước trên tuyến — nhìn trước một đoạn để không giật theo từng cạnh ngắn của OSM.
+     */
+    fun huong(nhinTruocM: Double = 25.0): Double {
+        if (soCanh == 0) return 0.0
+        val (v0, k0) = viTri()
+        val dich = minOf(daDiM + nhinTruocM, dd.tongM)
+        var k = i.coerceAtMost(soCanh - 1)
+        while (k < soCanh - 1 && dd.tichLuyM[k + 1] < dich) k++
+        val f = ((dich - dd.tichLuyM[k]) / dd.dai[k].coerceAtLeast(1e-6)).coerceIn(0.0, 1.0)
+        val v1 = dd.vi[k] + (dd.vi[k + 1] - dd.vi[k]) * f
+        val k1 = dd.kinh[k] + (dd.kinh[k + 1] - dd.kinh[k]) * f
+        if (khoangCachM(v0, k0, v1, k1) < 1.0) {               // đã tới cuối: theo hướng cạnh cuối
+            val a = soCanh - 1
+            return phuongVi(dd.vi[a], dd.kinh[a], dd.vi[a + 1], dd.kinh[a + 1])
+        }
+        return phuongVi(v0, k0, v1, k1)
+    }
+
     companion object {
         const val LUI_M = 30.0
         const val DEN_NOI_M = 20.0

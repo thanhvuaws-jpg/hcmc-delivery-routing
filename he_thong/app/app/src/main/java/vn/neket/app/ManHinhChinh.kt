@@ -187,7 +187,7 @@ private fun BanDo(vm: MoHinhManHinh) {
             map.uiSettings.isTiltGesturesEnabled = false
             map.cameraPosition = CameraPosition.Builder().target(LatLng(10.7745, 106.6890)).zoom(13.2).build()
             val kieu = ctx.assets.open("ban_do_nen.json").bufferedReader().readText()
-            map.setStyle(Style.Builder().fromJson(kieu)) { style -> lop = LopBanDo(map, style) }
+            map.setStyle(Style.Builder().fromJson(kieu)) { style -> lop = LopBanDo(map, style, ctx) }
             map.addOnMapLongClickListener { p -> vm.giuLau(p.latitude to p.longitude); true }
             map.addOnMapClickListener { p ->
                 val stt = lop?.ngapTai(p)
@@ -206,7 +206,10 @@ private fun BanDo(vm: MoHinhManHinh) {
         l?.datKet(vm.doan, lopVe, when { dangDi -> 0.3f; vm.diemDen == null -> if (coLopNgap) 0.35f else 0.9f; else -> 0.45f })
     }
     LaunchedEffect(l, vm.diemDen, dangDi) { l?.datDiem(if (vm.diemDen != null && !dangDi) vm.diemDi else null, vm.diemDen) }
-    LaunchedEffect(l, vm.viTri) { l?.datViTri(vm.viTri?.takeIf { vm.trongVung(it) }) }
+    // Đang dẫn đường và còn trên tuyến thì chỉ hiện mũi tên xe; chấm GPS thô chỉ hiện khi lệch tuyến (khỏi hai chấm chồng nhau).
+    LaunchedEffect(l, vm.viTri, vm.chuyen, vm.lechTuyen) {
+        l?.datViTri(vm.viTri?.takeIf { vm.trongVung(it) && (vm.chuyen == null || vm.lechTuyen) })
+    }
     val ngapVe = vm.ngapDangVe
     LaunchedEffect(l, ngapVe) { l?.datNgap(ngapVe) }
     LaunchedEffect(l, vm.nhinViTri) { if (vm.nhinViTri > 0 && vm.diemDen == null) vm.viTri?.let { l?.bayToi(it) } }
@@ -217,14 +220,28 @@ private fun BanDo(vm: MoHinhManHinh) {
     }
     // Dẫn đường: vẽ lại theo từng bước xe ảo; camera bám xe, hoặc nhìn tổng quan phần còn lại.
     var daZoom by remember { mutableStateOf(false) }
-    LaunchedEffect(l, vm.nhip, vm.chuyen) {
+    LaunchedEffect(l, vm.nhip, vm.chuyen, vm.hoiDoi) {
         val c = vm.chuyen
         l?.datDanDuong(c)
-        if (c == null) { daZoom = false; return@LaunchedEffect }
+        if (c == null) {
+            // Hết chuyến: trả bản đồ thẳng hướng Bắc; còn ở màn chọn tuyến thì khung lại các tuyến.
+            if (daZoom) {
+                l?.veThang()
+                vm.tuyen?.let { t -> with(mat) { l?.nhinTuyen(t.phuongAn.values, 190.dp.roundToPx(), 470.dp.roundToPx(), 36.dp.roundToPx()) } }
+            }
+            daZoom = false; return@LaunchedEffect
+        }
         if (vm.theoXe) {
-            // GPS: lệch tuyến thì bám chỗ người đang đứng, không bám điểm bắt trên tuyến cũ; GPS 1 lần/giây nên lướt chậm hơn.
+            // GPS: lệch tuyến thì bám chỗ người đang đứng (hướng theo đường GPS vừa đi), không bám điểm bắt trên tuyến cũ;
+            // GPS 1 lần/giây nên lướt chậm hơn.
             val p = if (vm.lechTuyen) vm.viTri ?: c.viTri() else c.viTri()
-            l?.theoXe(p, !daZoom, if (vm.cheDoDan == CheDoDan.GPS) 900 else 190); daZoom = true
+            val h = if (vm.lechTuyen) vm.huongGps ?: c.huong() else c.huong()
+            // Khay hỏi đổi tuyến / đến nơi cao hơn khay thường: đẩy xe lên để khay không che mũi tên (thử 27/11).
+            val duoi = if (vm.hoiDoi != null || c.xong) 450.dp else 300.dp
+            with(mat) {
+                l?.theoXe(p, h, !daZoom, if (vm.cheDoDan == CheDoDan.GPS) 900 else 190, 330.dp.roundToPx(), duoi.roundToPx())
+            }
+            daZoom = true
         }
     }
     LaunchedEffect(l, vm.theoXe) {

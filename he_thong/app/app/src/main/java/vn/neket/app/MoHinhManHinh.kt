@@ -304,6 +304,7 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
     private var daVaoTuyen = false
     private var cachBanDau = -1.0
     var dangLech by mutableStateOf(false); private set
+    var huongGps by mutableStateOf<Double?>(null); private set       // hướng theo hai vị trí GPS gần nhất (khi lệch tuyến)
     private var batDauThatMs = 0L
 
     /** Điểm đi là chỗ đang đứng (GPS, trong vùng) và giờ đi "mới nhất" thì dẫn bằng GPS thật; còn lại chạy xe ảo. */
@@ -388,7 +389,9 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
     fun nhanViTriDan(p: Pair<Double, Double>) {
         val c = chuyen ?: return
         if (cheDoDan != CheDoDan.GPS || c.xong) return
-        lanCuoiGps = System.currentTimeMillis(); matGps = false; viTri = p
+        lanCuoiGps = System.currentTimeMillis(); matGps = false
+        viTri?.let { q -> if (khoangCachM(q.first, q.second, p.first, p.second) >= 5) huongGps = vn.neket.app.du_lieu.phuongVi(q.first, q.second, p.first, p.second) }
+        viTri = p
         if (!dangTimLai) {
             cachTuyenM = c.batVaoTuyen(p.first, p.second)
             if (!daVaoTuyen) {

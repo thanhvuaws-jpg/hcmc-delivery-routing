@@ -70,6 +70,8 @@ kể cả khi máy ảo đã có vị trí.)
   - Thử trên máy ảo: bơm vị trí bằng `adb emu geo fix <kinh> <vĩ>` mỗi giây dọc tuyến. Giả mất GPS bằng cách tắt dịch vụ vị trí
     (`settings put secure location_providers_allowed -gps`), xem `note/CAN_NHO.md`.
 
+- Khi dẫn đường, bản đồ xoay theo hướng đi và nghiêng nhìn từ phía sau xe; mũi tên xe chỉ hướng. Kết thúc thì trả về hướng Bắc.
+
 ## Chưa có (bước sau)
 
 - Lịch sử, cài đặt.

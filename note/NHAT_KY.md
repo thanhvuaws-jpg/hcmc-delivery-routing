@@ -4,6 +4,17 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 27/11/2026 ~21:30 → 21:40 — commit c47edfb (mục 2); bản đồ xoay theo hướng đi + nghiêng nhìn từ phía sau
+
+- Người dùng: "commit đi"; muốn con trỏ quay theo hướng đi, nhìn từ phía sau như các app khác.
+- Sửa:
+  - `ViTriTrenTuyen.huong`, `phuongVi` (ApiNeKet);
+  - `LopBanDo`: mũi tên SymbolLayer, `theoXe(huong, nghiêng 50°, đệm)`, `veThang`;
+  - `ManHinhChinh`: camera theo hướng, đệm theo khay, trả về hướng Bắc khi hết chuyến, ẩn chấm GPS thô khi trên tuyến;
+  - `MoHinhManHinh.huongGps`; `ic_mui_xe.xml`; test `huong_di_theo_tuyen`.
+- API preview server bị tắt lúc nghỉ (app báo "Chưa kết nối được API" đúng) → bật lại.
+- Chưa commit phần này.
+
 ## 27/11/2026 ~17:55 → 18:30 — commit 4773ddf (mục 1); mục 2: dẫn đường bằng GPS thật (QĐ-044)
 
 - Người dùng "ok": đồng ý lệch tuyến tự tìm lại + commit mục 1 → commit `4773ddf`.

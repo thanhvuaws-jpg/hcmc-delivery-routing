@@ -124,6 +124,13 @@ fun khoangCachCauM(a1: Double, b1: Double, a2: Double, b2: Double): Double {
     return 2 * 6_371_000.0 * Math.asin(Math.sqrt(h.coerceIn(0.0, 1.0)))
 }
 
+/** Phương vị từ điểm 1 tới điểm 2 (độ, 0 = Bắc, 90 = Đông), xấp xỉ phẳng — đủ cho vài trăm mét. */
+fun phuongVi(a1: Double, b1: Double, a2: Double, b2: Double): Double {
+    val dy = (a2 - a1) * 110574.0
+    val dx = (b2 - b1) * 111320.0 * cos(Math.toRadians((a1 + a2) / 2))
+    return (Math.toDegrees(Math.atan2(dx, dy)) + 360.0) % 360.0
+}
+
 /** Xấp xỉ phẳng, đủ cho trong thành phố (vài chục km). */
 fun khoangCachM(a1: Double, b1: Double, a2: Double, b2: Double): Double {
     val dy = (a2 - a1) * 110574.0

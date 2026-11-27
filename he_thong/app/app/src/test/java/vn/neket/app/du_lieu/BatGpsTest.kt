@@ -50,4 +50,11 @@ class BatGpsTest {
         assertTrue(v.xong)
         assertEquals(400.0, v.daDiM, 1e-9)
     }
+
+    @Test fun huong_di_theo_tuyen() {
+        val v = ViTriTrenTuyen(tuyen())
+        assertEquals(0.0, v.huong(), 0.5)                                // tuyến đi thẳng lên Bắc
+        assertEquals(90.0, phuongVi(vi0, kinh0, vi0, kinh0 + 50 * dKinh), 0.5)   // sang Đông
+        assertEquals(225.0, phuongVi(vi0, kinh0, vi0 - 50 / 110574.0, kinh0 - 50 * dKinh), 0.5)   // Tây Nam
+    }
 }

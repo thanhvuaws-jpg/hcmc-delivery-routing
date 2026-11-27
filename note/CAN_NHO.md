@@ -162,6 +162,9 @@
     Muốn giả mất GPS: `adb shell settings put secure location_providers_allowed -gps` (và `-network`), xong `+gps`, `+network` để bật lại.
   - Script bơm GPS dọc tuyến: lấy tuyến bằng CÙNG tham số app gửi (lần chụp mới nhất, mưa `/api/thoi-tiet`), 1 vị trí / giây.
   - Build xong nhớ `adb install -r` rồi mới thử: từng thử nhầm bản cũ (27/11).
+- MapLibre: `CameraPosition.padding` GIỮ LẠI cho các lệnh camera sau.
+  - Hết dẫn đường phải tự trả `bearing 0, tilt 0, padding 0` (`LopBanDo.veThang`), không thì bản đồ trang chủ / chọn tuyến vẫn xoay, lệch tâm.
+  - Khay dưới cao lên (hỏi đổi tuyến) mà đệm camera không đổi thì khay che xe: đệm theo khay đang hiện.
 - Tuyến API bắt đầu ở nút đường gần điểm đi nhất, có thể cách chỗ đứng hàng chục mét. Mọi phép đo lệch tuyến phải tính khoảng cách ban đầu này.
 - Lớp vẽ chồng nằm DƯỚI tuyến mà hẹp hơn viền tuyến thì bị che hết đúng chỗ tuyến đi qua (vệt ngập, 27/11): làm rộng hơn để lộ hai bên.
   Đoạn ngập trên tuyến có thể là cạnh CUỐI (điểm đến nằm trên đường ngập) → bị ghim điểm đến che; tra `canh` của tuyến trước khi kết luận lỗi.

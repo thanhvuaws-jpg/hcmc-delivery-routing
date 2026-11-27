@@ -1685,3 +1685,15 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
   - hỏi trước khi tìm lại lúc lệch tuyến;
   - ngưỡng lệch 1 lần GPS (một điểm nhiễu là tìm lại);
   - dùng Google Play Services (FusedLocation): app chạy bằng LocationManager, không phụ thuộc dịch vụ Google.
+- **27/11 ~21:30: bản đồ xoay theo hướng đi, nhìn từ phía sau** (người dùng: "con trỏ … quay theo hướng ng đi … nhìn từ đằng sau tới …
+  mấy app khác cũng vậy"):
+  - Camera khi dẫn đường (xe ảo lẫn GPS):
+    - hướng đi luôn ở phía trên màn hình, nghiêng 50°, zoom 17;
+    - xe đặt ở giữa thẻ lệnh rẽ và khay dưới (đệm 330 / 300 dp; khay hỏi đổi tuyến / đến nơi cao hơn thì 450 dp, để không che xe).
+  - Hướng đi = từ chỗ đứng tới điểm 25 m phía trước trên tuyến (`ViTriTrenTuyen.huong`), không giật theo cạnh ngắn của OSM.
+    Lệch tuyến thì theo hướng hai vị trí GPS gần nhất (dịch ≥ 5 m).
+  - Mũi tên xe (`ic_mui_xe`) xoay theo hướng, nằm phẳng trên mặt đường. Đang trên tuyến thì ẩn chấm GPS thô, chỉ hiện khi lệch.
+  - Kết thúc / tổng quan: trả về hướng Bắc, không nghiêng.
+  - Kiểm trên máy ảo: chuyến xe ảo Bến Thành → Bách khoa qua các khúc rẽ, đường phía trước luôn hướng lên;
+    lệch 70 m bằng GPS giả lập thì bản đồ theo hướng GPS rồi về tuyến mới. Unit test 13/13.
+  - Thiết kế HTML 09a vẫn vẽ hướng Bắc lên trên: cần cập nhật khi đưa lên Figma.

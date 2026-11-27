@@ -1,6 +1,9 @@
 package vn.neket.app.giao_dien
 
+import android.content.Context
 import android.graphics.Color
+import androidx.core.content.res.ResourcesCompat
+import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
@@ -17,6 +20,15 @@ import org.maplibre.android.style.expressions.Expression.stop
 import org.maplibre.android.style.expressions.Expression.zoom
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.layers.PropertyFactory.circlePitchAlignment
+import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
+import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
+import org.maplibre.android.style.layers.PropertyFactory.iconImage
+import org.maplibre.android.style.layers.PropertyFactory.iconPitchAlignment
+import org.maplibre.android.style.layers.PropertyFactory.iconRotate
+import org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment
+import org.maplibre.android.style.layers.PropertyFactory.iconSize
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
@@ -38,7 +50,7 @@ import vn.neket.app.du_lieu.PhuongAn
  * Các lớp vẽ chồng lên nền bản đồ: mức kẹt từng đoạn chính (tô theo thang kẹt), các tuyến, ghim điểm đi / đến.
  * Nền là ban_do_nen.json (OpenFreeMap). Chỉ gọi trên luồng giao diện, sau khi kiểu bản đồ nạp xong.
  */
-class LopBanDo(private val map: MapLibreMap, private val style: Style) {
+class LopBanDo(private val map: MapLibreMap, private val style: Style, ctx: Context) {
     private val nguonKet = GeoJsonSource("ket", RONG)
     private val nguonTuyenKhac = GeoJsonSource("tuyen-khac", RONG)
     private val nguonTuyenChon = GeoJsonSource("tuyen-chon", RONG)
@@ -109,10 +121,15 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style) {
                 stop(0, color(Color.parseColor(Mau.HEX_KET))), stop(40, color(Color.parseColor(Mau.HEX_DONG))),
                 stop(75, color(Color.parseColor(Mau.HEX_THONG))))),
             lineWidth(rongDd), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)), "diem")
+        // Xe: quầng tròn nằm phẳng trên mặt đường + mũi tên xoay theo hướng đi (bản đồ nghiêng khi dẫn đường).
+        style.addImage("mui-xe", ResourcesCompat.getDrawable(ctx.resources, vn.neket.app.R.drawable.ic_mui_xe, null)!!)
         style.addLayer(CircleLayer("xe-quang", "xe").withProperties(circleRadius(18f), circleColor(Mau.HEX_NHAN),
+            circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP),
             org.maplibre.android.style.layers.PropertyFactory.circleOpacity(0.18f)))
-        style.addLayer(CircleLayer("xe", "xe").withProperties(circleRadius(9f), circleColor(Mau.HEX_NHAN),
-            circleStrokeWidth(3.5f), circleStrokeColor("#FFFFFF")))
+        style.addLayer(SymbolLayer("xe", "xe").withProperties(iconImage("mui-xe"), iconRotate(get("huong")),
+            iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
+            iconAllowOverlap(true), iconIgnorePlacement(true),
+            iconSize(interpolate(linear(), zoom(), stop(13, 0.7f), stop(17, 1.0f)))))
     }
 
     fun datDanDuong(c: vn.neket.app.du_lieu.ViTriTrenTuyen?) {
@@ -136,7 +153,7 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style) {
                 .append("],[").append(dd.kinh[k + 1]).append(',').append(dd.vi[k + 1]).append("]]}}")
         }
         nguonDdCon.setGeoJson(con.append("]}").toString())
-        nguonXe.setGeoJson("{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Point\",\"coordinates\":[$pk,$pv]}}")
+        nguonXe.setGeoJson("{\"type\":\"Feature\",\"properties\":{\"huong\":${c.huong()}},\"geometry\":{\"type\":\"Point\",\"coordinates\":[$pk,$pv]}}")
     }
 
     fun datNgap(ds: List<DiemNgap>) {
@@ -168,10 +185,25 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style) {
         map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.first, p.second), muc), 700)
     }
 
-    fun theoXe(p: Pair<Double, Double>, coZoom: Boolean, ms: Int = 190) {
+    /**
+     * Camera dẫn đường như các app chỉ đường: bản đồ xoay theo hướng đi (hướng đi luôn ở phía trên màn hình), nghiêng
+     * NGHIENG độ nhìn từ phía sau xe; tren / duoi (px) đẩy xe xuống dưới thẻ lệnh rẽ để thấy nhiều đường phía trước.
+     */
+    fun theoXe(p: Pair<Double, Double>, huong: Double, coZoom: Boolean, ms: Int, tren: Int, duoi: Int) {
         // Lần đầu nhảy thẳng tới mức phóng to: hoạt ảnh zoom bị các lệnh bám xe kế tiếp (5 lần/giây) cắt ngang.
-        if (coZoom) map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.first, p.second), 16.3))
-        else map.animateCamera(CameraUpdateFactory.newLatLng(LatLng(p.first, p.second)), ms)
+        val cp = CameraPosition.Builder().target(LatLng(p.first, p.second)).bearing(huong).tilt(NGHIENG)
+            .zoom(if (coZoom) 17.0 else map.cameraPosition.zoom)
+            .padding(0.0, tren.toDouble(), 0.0, duoi.toDouble()).build()
+        if (coZoom) map.moveCamera(CameraUpdateFactory.newCameraPosition(cp))
+        else map.animateCamera(CameraUpdateFactory.newCameraPosition(cp), ms)
+    }
+
+    /** Hết dẫn đường: trả bản đồ về hướng Bắc, không nghiêng, bỏ khoảng đệm của camera dẫn đường. */
+    fun veThang() {
+        val cp = map.cameraPosition
+        if (cp.bearing == 0.0 && cp.tilt == 0.0) return
+        map.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(cp).bearing(0.0).tilt(0.0)
+            .padding(0.0, 0.0, 0.0, 0.0).build()))
     }
 
     fun nhinDanDuong(c: vn.neket.app.du_lieu.ViTriTrenTuyen, tren: Int, duoi: Int, ngang: Int) {
@@ -180,6 +212,7 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style) {
         b.include(LatLng(pv, pk))
         for (k in c.i + 1 until c.dd.vi.size) b.include(LatLng(c.dd.vi[k], c.dd.kinh[k]))
         if (c.dd.vi.size - c.i < 2) return
+        veThang()
         map.easeCamera(CameraUpdateFactory.newLatLngBounds(b.build(), ngang, tren, ngang, duoi), 600)
     }
 
@@ -232,6 +265,7 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style) {
     }
 
     companion object {
+        const val NGHIENG = 50.0
         const val RONG = "{\"type\":\"FeatureCollection\",\"features\":[]}"
     }
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mũi tên xe khi dẫn đường: đầu nhọn chỉ hướng đi, màu nhấn + viền trắng (xoay theo hướng trên bản đồ). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="44dp" android:height="44dp" android:viewportWidth="44" android:viewportHeight="44">
+    <path android:pathData="M22,5 L36,37 L22,30 L8,37 Z" android:fillColor="#FF1846C8"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineJoin="round" />
+</vector>
