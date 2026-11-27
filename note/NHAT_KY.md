@@ -4,6 +4,22 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 27/11/2026 ~23:00 → 23:40 — commit b39b1ad + push (QĐ-046); chuẩn bị lần train giữa kỳ 03/12 (QĐ-040)
+
+- Người dùng: "commit rồi push đi" → `b39b1ad` đã push. Rồi "làm tiếp đi", chọn "Chuẩn bị train 03/12".
+- Mới:
+  - `mo_hinh/train_giua_ky.py` (chế độ `that` / `--thu`);
+  - `he_thong/train_giua_ky.sh` (cả quy trình QĐ-040 một lệnh, dừng khi kiểm dữ liệu / pytest trượt).
+- Sửa cho chạy thử không chạm tuần kiểm tra:
+  - `dac_trung.BangHoc(cuoi=)`;
+  - `ablation.py --het-hoc/--dau-kiem/--cuoi`;
+  - `hoc_sau_hcm.py --dau-kiem/--cuoi`;
+  - `kiem_tuan_moi_tuyen.py` nhận danh sách ngày.
+- pytest 95/95 sau khi đổi BangHoc.
+- Chạy thử `train_giua_ky.py --thu` từ 23:19 (học tới 19/11, kiểm 20–26/11): dự báo mô hình cũ xong, đang học GBM (6,1 GB RAM).
+- Ghi bổ sung công cụ vào QĐ-040 TRƯỚC khi nhìn tuần kiểm tra. Chưa đọc dòng MAE nào từ 27/11.
+- Người dùng: "commit rồi làm tiếp đi" → commit phần chuẩn bị.
+
 ## 27/11/2026 ~22:40 → 23:00 — giấy phép OFL (commit 072a7e4, push); đường cập nhật nhanh 5 phút (QĐ-046)
 
 - Người dùng: "ok tải ofl đi rồi commit push luôn" → `072a7e4` đã push; rồi "làm tiếp đi".

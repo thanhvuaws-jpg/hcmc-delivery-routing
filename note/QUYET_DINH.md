@@ -1517,6 +1517,19 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
   - `cap_nhat_du_lieu.sh` từ đó luôn chạy với `BO_LOI_NGUON=1`;
   - dựng lại hồ sơ API.
 
+- **Bổ sung 27/11/2026 ~23:30 — công cụ chạy, ghi TRƯỚC khi nhìn tuần kiểm tra** (không đổi gì ở kế hoạch trên):
+  - Một lệnh: `bash he_thong/train_giua_ky.sh` (thêm `--hoc-sau` cho Graph WaveNet). Thứ tự: dữ liệu `BO_LOI_NGUON=1` →
+    `kiem_du_lieu` + pytest (không ĐẠT thì dừng, in mục trượt) → `mo_hinh/train_giua_ky.py` → ablation → chấm tuyến
+    từng ngày 27/11 → 02/12 → gộp (`kiem_tuan_moi_tuyen.py` nhận danh sách ngày).
+  - `train_giua_ky.py` tự dừng nếu chưa đặt `BO_LOI_NGUON=1`, tầng vàng chưa dựng với công tắc, hoặc dữ liệu chưa tới
+    02/12 23:45. Ghi `mo_hinh/ket_qua/train_giua_ky_that/ket_qua.json` + `tom_tat.md`:
+    MAE 15 / 30 / 60 của giữ nguyên, lịch sử theo thứ, hồ sơ, GBM mới, GBM cũ (08/11); theo ngày; ngày thường / cuối tuần;
+    F1; % thấp hơn lịch sử (tiêu chí ≥ 10%); bootstrap theo ngày (10.000 lần, hạt 42, KC 95%); mưa ≥ 5 mm/h trong tuần.
+  - Mô hình cũ dự báo trước rồi giải phóng bảng của nó (hai bảng cùng lúc từng tràn RAM 16 GB).
+  - Đã thêm để chạy thử không chạm tuần kiểm tra: `BangHoc(cuoi=)`, `ablation.py --het-hoc/--dau-kiem/--cuoi`,
+    `hoc_sau_hcm.py --dau-kiem/--cuoi`. Chạy thử: `train_giua_ky.py --thu` = học tới 19/11 19:45, kiểm 20/11 → 26/11
+    18:45, cắt dữ liệu ở 26/11 18:45 — chỉ để bắt lỗi đường ống, KHÔNG phải số báo cáo.
+
 ## QĐ-041 — App "Né Kẹt" bản 0.1, làm LOCAL: Kotlin + Compose, MapLibre, nền OpenFreeMap; máy ảo riêng API 29 (26/11/2026)
 
 - **Người dùng** (26/11): "commit trước rồi làm app đi", "làm local trc chưa cần đụng tới vps".

@@ -4,6 +4,8 @@ QĐ-031 chưa ai thấy. Mã định tuyến như commit 11f0d3b, hồ sơ giờ
 
   python cham_tuyen_that.py <ngay> --diem=zenodo --ho-so-bo-ngay   -> ket_qua/cham_tuyen_<ngay>_zenodo_hosobongay.csv
   python kiem_tuan_moi_tuyen.py
+  python kiem_tuan_moi_tuyen.py 2026-11-27 2026-11-28 ... 2026-12-02   (lần train 03/12, QĐ-040: cùng luật, ngày khác;
+                                                                       ra kiem_tuan_moi_tuyen_<ngày đầu>_<ngày cuối>.json)
 
 ĐẠT (tiêu chí kế hoạch, gộp 6 ngày): D không chậm hơn A ở ≥ 80% chuyến và nhanh hơn TB ≥ 5%. Báo kèm từng ngày, từng
 khung giờ (thu_gioi_han_toi_uu.danh_gia), khoảng tin cậy bootstrap theo cặp điểm + Wilcoxon (tong_hop_cham.kiem_dinh),
@@ -23,8 +25,9 @@ NGAY = ['2026-11-14', '2026-11-15', '2026-11-16', '2026-11-17', '2026-11-18', '2
 
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
+    ngay = [a for a in sys.argv[1:] if not a.startswith('--')] or NGAY
     phan, thieu = [], []
-    for n in NGAY:
+    for n in ngay:
         t = os.path.join(RA, f'cham_tuyen_{n}_zenodo_hosobongay.csv')
         if os.path.exists(t):
             phan.append(pd.read_csv(t, encoding='utf-8-sig').assign(ngay=n))
@@ -57,7 +60,8 @@ def main():
     t = kq['D']['danh_gia']['tong']
     kq['dat'] = bool(t['khong_cham'] >= 0.8 and t['nhanh_hon_pct'] >= 5)
     print('TIEU CHI QĐ-034 (gop 6 ngay: D khong cham hon A >= 80%, nhanh hon >= 5%):', 'DAT' if kq['dat'] else 'KHONG DAT')
-    with open(os.path.join(RA, 'kiem_tuan_moi_tuyen.json'), 'w', encoding='utf-8') as f:
+    ten = 'kiem_tuan_moi_tuyen.json' if ngay == NGAY else f'kiem_tuan_moi_tuyen_{ngay[0]}_{ngay[-1]}.json'
+    with open(os.path.join(RA, ten), 'w', encoding='utf-8') as f:
         json.dump(kq, f, ensure_ascii=False, indent=1, default=float)
 
 

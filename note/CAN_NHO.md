@@ -162,6 +162,9 @@
     Muốn giả mất GPS: `adb shell settings put secure location_providers_allowed -gps` (và `-network`), xong `+gps`, `+network` để bật lại.
   - Script bơm GPS dọc tuyến: lấy tuyến bằng CÙNG tham số app gửi (lần chụp mới nhất, mưa `/api/thoi-tiet`), 1 vị trí / giây.
   - Build xong nhớ `adb install -r` rồi mới thử: từng thử nhầm bản cũ (27/11).
+- Lần train giữa kỳ: chạy `bash he_thong/train_giua_ky.sh`, đừng ghép tay từng bước (dễ quên `BO_LOI_NGUON=1`, quên
+  `--ho-so-bo-ngay`). Thử đường ống thì dùng `python mo_hinh/train_giua_ky.py --thu` (cắt dữ liệu 26/11 18:45).
+  Trước 03/12 không chạy chế độ thật và không đọc MAE của bất kỳ khung nào từ 27/11 (QĐ-040: tuần kiểm tra chưa ai nhìn).
 - App chỉ thấy dữ liệu mới khi API có nó ở máy: thu 5 phút trên S3 ≠ app thấy 5 phút.
   Chạy `python he_thong/cap_nhat_nhanh.py --lap` (tầng nóng) song song với quy trình đầy đủ định kỳ (QĐ-046).
   Tầng nóng chưa có dự báo: lần chụp mới nhất mà dự báo báo "Chưa có" là bình thường.

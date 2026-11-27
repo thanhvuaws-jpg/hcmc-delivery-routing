@@ -12,7 +12,8 @@ vậy đo thêm trên đúng các ô liên quan:
   doi_manh   đường thực sự đổi ≥ 15 điểm trong tầm dự báo (lúc khó nhất).
 MAE theo từng ngày kiểm tra để xem chênh lệch có lặp lại ngày nào cũng vậy không, hay chỉ do một ngày.
 
-Chạy:  python ablation.py
+Chạy:  python ablation.py [--het-hoc=T] [--dau-kiem=T] [--cuoi=T]
+       mặc định: 70% khung đầu để học như cũ; lần train 03/12 (QĐ-040) truyền mốc học / mốc đầu kiểm tra / mốc cuối dữ liệu
 Ra:    mo_hinh/ket_qua/ablation_<ngày cuối của dữ liệu>.json (không lên git — từ dữ liệu TomTom)
 """
 import json
@@ -34,7 +35,12 @@ BIEN_THE = {'du': (), 'bo_su_co': ('su_co',), 'bo_thoi_tiet': ('thoi_tiet',), 'b
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     t0 = time.time()
-    bang = BangHoc()
+    tham = {k: next((a.split('=', 1)[1] for a in sys.argv if a.startswith(f'--{k}=')), None)
+            for k in ('het-hoc', 'dau-kiem', 'cuoi')}
+    bang = BangHoc(het_hoc=tham['het-hoc'], cuoi=tham['cuoi'])
+    if tham['dau-kiem']:                          # QĐ-040: kiểm tra từ 27/11 00:00, bỏ khoảng hở 26/11 20:00 → 23:45
+        bang.kiem = bang.kiem[bang.kiem['khung'] >= pd.Timestamp(tham['dau-kiem'])]
+        bang.dau_kiem = bang.kiem['khung'].min()
     print(f'{len(bang.khung)} khung -> {bang.khung[-1]}; hoc toi {bang.het_hoc}, kiem tu {bang.dau_kiem}', flush=True)
     rng = np.random.default_rng(42)
     kq = {}

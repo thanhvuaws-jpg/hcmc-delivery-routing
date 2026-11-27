@@ -15,7 +15,9 @@ Dữ liệu còn ít ngày thì số chỉ để KIỂM ĐƯỜNG ỐNG, chưa k
 
 Mỗi vòng lưu điểm dừng: máy tắt / ngủ giữa chừng thì chạy lại với --tiep (cùng dữ liệu).
 
-Chạy:  python hoc_sau_hcm.py [gwn|gru] [--ho-so] [--them-kenh] [--che-su-co] [--so-vong=200] [--tiep] [--chi-du-bao] [--bo-dau=0.5] [--het-hoc=2026-11-08T16:15]
+Chạy:  python hoc_sau_hcm.py [gwn|gru] [--ho-so] [--them-kenh] [--che-su-co] [--so-vong=200] [--tiep] [--chi-du-bao] [--bo-dau=0.5] [--het-hoc=2026-11-08T16:15] [--dau-kiem=T] [--cuoi=T]
+       --dau-kiem=T: chấm từ khung T (QĐ-040: 27/11 00:00, bỏ khoảng hở sau mốc học); --cuoi=T: bỏ mọi khung sau T
+       (chạy thử trên dữ liệu đã thấy). Mặc định: như cũ.
        --ho-so: học phần chênh so với hồ sơ lịch sử của đoạn ở giờ đích (ho_so_lich_su.py, QĐ-020).
        --them-kenh (cần --ho-so): thêm sự cố, phần đường đóng, mưa dự báo, tình trạng chung — để so công bằng với GBM.
        --che-su-co (cần --them-kenh): lúc học che kênh sự cố ở 20% mẫu như khi TomTom mất dữ liệu (QĐ-026).
@@ -56,11 +58,13 @@ TY_LE_KIEM_DINH = 0.1
 TY_LE_CHE = 0.2                 # --che-su-co: phần mẫu học bị che kênh sự cố (QĐ-026)
 
 
-def nap_vang(cot_them=()):
+def nap_vang(cot_them=(), cuoi=None):
     """Ma trận r (khung × đoạn), mốc khung, mã đoạn — khung = mọi khung có dòng trong tầng vàng (như moc_so_sanh);
     kèm {cột: ma trận} cho các cột thêm (thiếu = NaN)."""
     d = pd.concat([pd.read_parquet(t, columns=['khung', 'doan', 'r', *cot_them])
                    for t in sorted(glob.glob(os.path.join(VANG, '*.parquet')))], ignore_index=True)
+    if cuoi is not None:
+        d = d[d['khung'] <= cuoi].reset_index(drop=True)
     khung = np.sort(d['khung'].unique())
     doan = np.sort(d['doan'].unique())
     fi, ni = np.searchsorted(khung, d['khung'].to_numpy()), np.searchsorted(doan, d['doan'].to_numpy())
@@ -122,11 +126,15 @@ def main():
     moc_cat = next((pd.Timestamp(a.split('=', 1)[1]) for a in sys.argv if a.startswith('--het-hoc=')), None)
     if ty_le_che and not dung_them:
         sys.exit('--che-su-co can --them-kenh')
-    khung, doan, R, them = nap_vang(COT_THEM if dung_them else ())
+    cuoi = next((pd.Timestamp(a.split('=', 1)[1]) for a in sys.argv if a.startswith('--cuoi=')), None)
+    khung, doan, R, them = nap_vang(COT_THEM if dung_them else (), cuoi)
     T, N = R.shape
     A, so_canh = do_thi(doan)
     cat = int(T * TY_LE_HOC) if moc_cat is None else int(np.searchsorted(khung, np.datetime64(moc_cat), side='right'))
     het_hoc, dau_kiem = cat - 1, min(cat + KHOANG_HO, T - 1)
+    dk = next((pd.Timestamp(a.split('=', 1)[1]) for a in sys.argv if a.startswith('--dau-kiem=')), None)
+    if dk is not None:
+        dau_kiem = max(dau_kiem, int(np.searchsorted(khung, np.datetime64(dk), side='left')))
     dau = int(cat * bo_dau)
     co = ~np.isnan(R)
     tb, ls = float(np.nanmean(R[dau:cat])), float(np.nanstd(R[dau:cat]))

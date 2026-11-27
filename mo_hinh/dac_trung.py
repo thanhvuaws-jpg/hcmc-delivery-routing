@@ -45,11 +45,15 @@ def chung_toan_mang(R, H):
 
 
 class BangHoc:
-    def __init__(self, het_hoc=None):
+    def __init__(self, het_hoc=None, cuoi=None):
         """het_hoc: mốc cắt CỐ ĐỊNH (khung học cuối) thay cho 70% khung đầu — để dự báo dữ liệu mới bằng mô hình đã train
-        mà phần học, hồ sơ, tình trạng chung không đổi theo lượng dữ liệu (du_bao_moi.py)."""
+        mà phần học, hồ sơ, tình trạng chung không đổi theo lượng dữ liệu (du_bao_moi.py).
+        cuoi: bỏ hẳn mọi khung SAU mốc này (như thể dữ liệu chỉ tới đó) — chạy thử lần train 03/12 trên mốc đã thấy mà
+        không đụng tuần kiểm tra chưa ai nhìn (train_giua_ky.py --thu, QĐ-040). Mặc định None: dùng hết, như cũ."""
         d = pd.concat([pd.read_parquet(t) for t in sorted(glob.glob(os.path.join(VANG, '*.parquet')))],
                       ignore_index=True)
+        if cuoi is not None:
+            d = d[d['khung'] <= pd.Timestamp(cuoi)].reset_index(drop=True)
         self.d = d
         self.khung = np.sort(d['khung'].unique())
         self.cat = (int(len(self.khung) * TY_LE_HOC) if het_hoc is None else
