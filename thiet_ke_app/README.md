@@ -33,3 +33,4 @@ Lưu ý:
 - Màn 06–07 (`ra/man_tim.html`) chưa đưa lên Figma (hết lượt MCP tháng 11).
 - Khung 08 (lớp điểm dễ ngập, QĐ-043) cũng nằm trong `man_tim.py`: tự vẽ nền `ra/nen/nen_8_ngap.png` (rộng 9 km, lệch nam, lớp kẹt mờ 0,35)
   bằng `ve_ban_do.BanDo`, đoạn ngập chiếu từ `bac/ngap_canh.parquet`.
+- `man_gps.py` → `ra/man_gps.html`: màn 09 dẫn đường GPS (QĐ-044). `man_lich_su.py` → `ra/man_lich_su.html`: màn 10, 11 (QĐ-045).

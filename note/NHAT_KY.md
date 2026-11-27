@@ -4,6 +4,20 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 27/11/2026 ~21:40 → 21:55 — commit 0049921; mục 3: lịch sử chuyến + cài đặt (QĐ-045)
+
+- Người dùng: "commit rồi làm mục 3 đi".
+- Thiết kế: `thiet_ke_app/man_lich_su.py`.
+- App:
+  - mới: `du_lieu/LichSu.kt`, `giao_dien/ManLichSu.kt` (ManLichSu, ManCaiDat), 3 icon (lịch sử, điều chỉnh, thùng rác);
+  - test `LichSuTest`;
+  - `MoHinhManHinh`: ManPhu, lịch sử, cài đặt lưu SharedPreferences, kiểm API, đi lại;
+  - `ManHinhChinh`: 2 nút ở trang chủ, giữ màn hình sáng, Back;
+  - versionName 0.2.
+- Thử máy ảo: số ở QĐ-045.
+- Sửa khi thử: chuyến dừng giữa đường bị so với dự kiến cả tuyến → bỏ so.
+- Chưa commit mục 3.
+
 ## 27/11/2026 ~21:30 → 21:40 — commit c47edfb (mục 2); bản đồ xoay theo hướng đi + nghiêng nhìn từ phía sau
 
 - Người dùng: "commit đi"; muốn con trỏ quay theo hướng đi, nhìn từ phía sau như các app khác.

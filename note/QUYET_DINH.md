@@ -1697,3 +1697,39 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
   - Kiểm trên máy ảo: chuyến xe ảo Bến Thành → Bách khoa qua các khúc rẽ, đường phía trước luôn hướng lên;
     lệch 70 m bằng GPS giả lập thì bản đồ theo hướng GPS rồi về tuyến mới. Unit test 13/13.
   - Thiết kế HTML 09a vẫn vẽ hướng Bắc lên trên: cần cập nhật khi đưa lên Figma.
+
+## QĐ-045 — Lịch sử chuyến (màn 10) và cài đặt (màn 11), chỉ lưu trên máy (27/11/2026)
+
+- **Người dùng** (27/11): "commit rồi làm mục 3 đi" (mục 3 = lịch sử, cài đặt).
+- **Thiết kế trước:** `thiet_ke_app/man_lich_su.py` → `ra/man_lich_su.html`.
+  - Bốn khung: lối vào ở trang chủ, lịch sử, lịch sử trống, cài đặt.
+  - Số trong khung lịch sử là hai chuyến thật đã chạy khi thử app.
+- **Lối vào:** hai nút tròn dưới ô tìm, bên phải trang chủ (chỗ Figma màn 01 để nút lớp).
+- **Lịch sử** (`du_lieu/LichSu.kt`, SharedPreferences, tối đa 100 chuyến, không gửi đi đâu):
+  - Ghi khi tới nơi, hoặc khi bấm Kết thúc lúc đã đi hơn 100 m (đánh dấu "dừng giữa đường").
+  - Mỗi chuyến ghi: giờ bắt đầu (giờ thật nếu GPS, giờ trong dữ liệu nếu xe ảo), GPS / xe ảo, điểm đi → đến, km,
+    phút đi, phút dự kiến lúc bấm Bắt đầu đi, số lần tìm lại / đổi đường.
+  - So "dự kiến lúc đi" với thời gian đi thật để xem app đoán đúng tới đâu.
+    Chuyến dừng giữa đường KHÔNG so: dự kiến là của cả tuyến, bản đầu so như vậy ra "−13,8 phút", sai nghĩa.
+  - Bấm một chuyến là đi lại tới đó.
+  - Nút xóa hỏi lại ngay tại chỗ (bấm lần 2 trong 4 s), không dùng hộp thoại mặc định.
+- **Cài đặt:**
+  - giữ màn hình sáng khi dẫn đường (mặc định bật);
+  - mưa mặc định (theo trời / không mưa);
+  - tua xe ảo mặc định (×5 / ×10 / ×30);
+  - quyền vị trí (trạng thái + mở cài đặt quyền của app);
+  - máy chủ: dữ liệu có tới lúc nào, nút kiểm tra kết nối;
+  - xóa tìm gần đây / lịch sử;
+  - nguồn dữ liệu, phiên bản.
+  - App lên 0.2.
+- **Kiểm** (27/11 21:48 → 21:53, máy ảo):
+  - lịch sử trống hiện đúng;
+  - chuyến xe ảo 17:45 25/11 tới nơi được ghi: 6,2 km, chạy lại 24,0 phút, dự kiến 23,8 phút, +0,2;
+  - chuyến 07:45 bấm Kết thúc sau 1,3 km được ghi "dừng giữa đường";
+  - mở lại app (tắt hẳn) vẫn còn;
+  - cài đặt hiện dữ liệu tới 16:10 27/11, dự báo tới 16:00;
+  - bấm chuyến cũ mở màn chọn tuyến tới đúng điểm;
+  - unit test 16/16 (thêm `LichSuTest` 3; thêm `org.json` cho test trên máy vì bản của Android chỉ là vỏ rỗng).
+- **Phương án bỏ:**
+  - lưu lịch sử lên API / máy chủ: chưa có tài khoản, và vị trí đi lại của người dùng là dữ liệu riêng;
+  - Room / SQLite: 100 chuyến dạng JSON đủ dùng, đỡ thêm thư viện.

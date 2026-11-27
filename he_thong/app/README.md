@@ -72,9 +72,10 @@ kể cả khi máy ảo đã có vị trí.)
 
 - Khi dẫn đường, bản đồ xoay theo hướng đi và nghiêng nhìn từ phía sau xe; mũi tên xe chỉ hướng. Kết thúc thì trả về hướng Bắc.
 
+- Lịch sử chuyến và cài đặt (27/11, QĐ-045): hai nút tròn dưới ô tìm ở trang chủ. Lịch sử chỉ lưu trên máy (tối đa 100 chuyến).
+
 ## Chưa có (bước sau)
 
-- Lịch sử, cài đặt.
 - Đường cập nhật 5 phút trên máy chủ (để lần chụp mới tới được app khi dẫn GPS).
 - Lớp điểm ngập.
 - Gói bản đồ offline.

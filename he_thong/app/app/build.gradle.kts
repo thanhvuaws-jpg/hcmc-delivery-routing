@@ -23,8 +23,8 @@ android {
         applicationId = "vn.neket.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
         buildConfigField("String", "API_GOC", "\"${apiProps.getProperty("api.goc", "http://10.0.2.2:8770")}\"")
         buildConfigField("String", "API_MAT_KHAU", "\"${apiProps.getProperty("api.mat_khau", "")}\"")
     }
@@ -61,4 +61,5 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.maplibre.gl:android-sdk:11.13.5")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")   // org.json của Android chỉ là vỏ rỗng khi chạy unit test trên máy
 }

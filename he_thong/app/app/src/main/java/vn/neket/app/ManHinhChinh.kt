@@ -66,6 +66,8 @@ import vn.neket.app.giao_dien.DongDiemDi
 import vn.neket.app.giao_dien.Icon24
 import vn.neket.app.giao_dien.KhayDuoi
 import vn.neket.app.giao_dien.KhayViTri
+import vn.neket.app.giao_dien.ManCaiDat
+import vn.neket.app.giao_dien.ManLichSu
 import vn.neket.app.giao_dien.ManTim
 import vn.neket.app.giao_dien.chuCach
 import vn.neket.app.giao_dien.LopBanDo
@@ -122,9 +124,18 @@ fun UngDung(vm: MoHinhManHinh = viewModel(), chuyenThu: Triple<Double, Double, S
         onDispose { dung() }
     }
 
-    BackHandler(enabled = vm.diemDen != null || vm.dangTim != null || vm.theViTri != null) {
+    // Giữ màn hình sáng suốt chuyến (cài đặt, mặc định bật).
+    val view = androidx.compose.ui.platform.LocalView.current
+    val giuSang = vm.chuyen != null && vm.giuManHinh
+    androidx.compose.runtime.DisposableEffect(giuSang) {
+        view.keepScreenOn = giuSang
+        onDispose { view.keepScreenOn = false }
+    }
+
+    BackHandler(enabled = vm.diemDen != null || vm.dangTim != null || vm.theViTri != null || vm.manPhu != null) {
         when {
             vm.theViTri != null -> vm.theViTri = null
+            vm.manPhu != null -> vm.manPhu = null
             vm.dangTim != null -> vm.dongTim()
             vm.chuyen != null -> vm.ketThucDi()
             else -> vm.boChonTuyen()
@@ -136,6 +147,8 @@ fun UngDung(vm: MoHinhManHinh = viewModel(), chuyenThu: Triple<Double, Double, S
             is TrangThai.Loi -> Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 110.dp)) { TheLoi(tt.loi) { vm.napLai() } }
             else -> when {
                 vm.chuyen != null -> ManDanDuong(vm)
+                vm.manPhu == ManPhu.LICH_SU -> ManLichSu(vm)
+                vm.manPhu == ManPhu.CAI_DAT -> ManCaiDat(vm)
                 vm.dangTim != null -> ManTim(vm) { vm.dongTim(); bamViTri() }
                 vm.diemDen == null -> TrangChu(vm, bamViTri)
                 else -> ChonTuyen(vm)
@@ -285,6 +298,12 @@ private fun TrangChu(vm: MoHinhManHinh, bamViTri: () -> Unit) {
             if (vm.dangLayViTri) ChipMoi("Đang lấy vị trí…", Mau.nhan)
             if (vm.trangThai is TrangThai.DangNap) ChipMoi("Đang nạp kẹt xe từ API…", Mau.dong)
             if (lop == null && vm.tam != 0 && vm.loiDuBao == null) ChipMoi("Đang nạp dự báo…", Mau.dong)
+        }
+        // Màn 10 / 11: hai nút tròn dưới ô tìm, bên phải (chỗ Figma màn 01 để nút lớp).
+        Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 74.dp, end = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            NutTron(R.drawable.ic_lich_su) { vm.manPhu = ManPhu.LICH_SU }
+            NutTron(R.drawable.ic_dieu_chinh) { vm.manPhu = ManPhu.CAI_DAT }
         }
         Column(Modifier.align(Alignment.BottomCenter)) {
             Box(Modifier.fillMaxWidth().padding(end = 12.dp, bottom = 12.dp), contentAlignment = Alignment.CenterEnd) {

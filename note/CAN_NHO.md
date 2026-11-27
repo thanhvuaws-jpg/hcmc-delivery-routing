@@ -162,6 +162,9 @@
     Muốn giả mất GPS: `adb shell settings put secure location_providers_allowed -gps` (và `-network`), xong `+gps`, `+network` để bật lại.
   - Script bơm GPS dọc tuyến: lấy tuyến bằng CÙNG tham số app gửi (lần chụp mới nhất, mưa `/api/thoi-tiet`), 1 vị trí / giây.
   - Build xong nhớ `adb install -r` rồi mới thử: từng thử nhầm bản cũ (27/11).
+- Unit test app (chạy trên máy, không phải Android) mà dùng `org.json` thì cần `testImplementation("org.json:json:…")`:
+  bản trong android.jar chỉ là vỏ, chạy là lỗi "not mocked".
+- `adb shell am start` KHÔNG có `-S` khi app đang chạy thì intent chuyến thử không tới (app chưa xử lý onNewIntent) → luôn dùng `-S`.
 - MapLibre: `CameraPosition.padding` GIỮ LẠI cho các lệnh camera sau.
   - Hết dẫn đường phải tự trả `bearing 0, tilt 0, padding 0` (`LopBanDo.veThang`), không thì bản đồ trang chủ / chọn tuyến vẫn xoay, lệch tâm.
   - Khay dưới cao lên (hỏi đổi tuyến) mà đệm camera không đổi thì khay che xe: đệm theo khay đang hiện.

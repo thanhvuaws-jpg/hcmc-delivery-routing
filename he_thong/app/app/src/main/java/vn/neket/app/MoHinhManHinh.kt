@@ -18,6 +18,7 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.json.JSONArray
 import vn.neket.app.du_lieu.ApiNeKet
+import vn.neket.app.du_lieu.ChuyenDaDi
 import vn.neket.app.du_lieu.DiaDiem
 import vn.neket.app.du_lieu.DiemNgap
 import vn.neket.app.du_lieu.ThoiTiet
@@ -50,6 +51,9 @@ enum class OTim { DI, DEN }
 
 /** Mưa đưa vào bộ định tuyến: theo trời lúc đi (Open-Meteo, /api/thoi-tiet) hoặc người dùng giả sử. */
 enum class CheDoMua(val mm: Double?) { THEO_TROI(null), KHONG(0.0), VUA(3.0), TO(10.0) }
+
+/** Màn phụ mở từ hai nút tròn ở trang chủ (màn 10, 11). */
+enum class ManPhu { LICH_SU, CAI_DAT }
 
 /** Dẫn đường bằng xe ảo chạy lại dữ liệu đã thu (màn 03) hay bằng GPS thật (màn 09). */
 enum class CheDoDan { XE_AO, GPS }
@@ -110,6 +114,66 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
         gioDi?.let { g -> viewModelScope.launch { runCatching { lopTuyen = api.tinhTrang(g) } } }
         diemDen?.let { chonDiemDen(it, tenDiemDen) }
     }
+
+    // ── Lịch sử chuyến (màn 10) + cài đặt (màn 11): chỉ lưu trên máy ──
+    var manPhu by mutableStateOf<ManPhu?>(null)
+    val lichSu = mutableStateListOf<ChuyenDaDi>()
+    var giuManHinh by mutableStateOf(true); private set
+    var muaMacDinh by mutableStateOf(CheDoMua.THEO_TROI); private set
+    var tuaMacDinh by mutableIntStateOf(10); private set
+    var ketQuaKiemApi by mutableStateOf<String?>(null); private set
+    var dangKiemApi by mutableStateOf(false); private set
+    private var daLuuChuyen = false
+    private var batDauChu = ""
+
+    private fun napCaiDat() {
+        giuManHinh = kho.getBoolean("giu_man_hinh", true)
+        muaMacDinh = runCatching { CheDoMua.valueOf(kho.getString("mua_mac_dinh", "THEO_TROI")!!) }.getOrDefault(CheDoMua.THEO_TROI)
+        tuaMacDinh = kho.getInt("tua_mac_dinh", 10)
+        cheDoMua = muaMacDinh; tocDo = tuaMacDinh
+        lichSu.clear(); lichSu.addAll(ChuyenDaDi.docDanhSach(kho.getString("lich_su", "[]")))
+    }
+
+    fun datGiuManHinh(b: Boolean) { giuManHinh = b; kho.edit().putBoolean("giu_man_hinh", b).apply() }
+
+    fun datMuaMacDinh(m: CheDoMua) {
+        muaMacDinh = m; kho.edit().putString("mua_mac_dinh", m.name).apply()
+        if (diemDen == null) cheDoMua = m
+    }
+
+    fun datTuaMacDinh(t: Int) { tuaMacDinh = t; kho.edit().putInt("tua_mac_dinh", t).apply(); if (chuyen == null) tocDo = t }
+
+    fun xoaLichSu() { lichSu.clear(); kho.edit().putString("lich_su", "[]").apply() }
+
+    fun xoaGanDay() { ganDay.clear(); kho.edit().putString("gan_day", "[]").apply() }
+
+    fun kiemTraApi() {
+        dangKiemApi = true; ketQuaKiemApi = null
+        viewModelScope.launch {
+            ketQuaKiemApi = try {
+                val t = api.thongTin()
+                "Kết nối được · kẹt xe có tới ${gioNgay(t.moiNhat)}" + (t.khoangDuBao?.let { " · dự báo tới ${gio(it.second)}" } ?: "")
+            } catch (e: LoiApi) { e.message }
+            dangKiemApi = false
+        }
+    }
+
+    /** Chọn lại điểm đến của một chuyến cũ ("Đi lại"). */
+    fun diLai(c: ChuyenDaDi) { manPhu = null; chonDiemDen(c.den, c.tenDen) }
+
+    /** Ghi chuyến vừa đi (tới nơi, hoặc bấm Kết thúc khi đã đi hơn 100 m). Mới nhất lên đầu, giữ LICH_SU_TOI_DA chuyến. */
+    private fun luuChuyen(xong: Boolean) {
+        if (daLuuChuyen) return
+        daLuuChuyen = true
+        val c = ChuyenDaDi(batDauChu, cheDoDan == CheDoDan.GPS, chuDiemDiNgan(), tenDiemDen ?: "Điểm đã chọn",
+            diemDen ?: return, tongDaDiM / 1000, phutThat, duKienBanDauPhut, soLanTimLai, soLanDoi, xong)
+        lichSu.add(0, c)
+        while (lichSu.size > LICH_SU_TOI_DA) lichSu.removeAt(lichSu.lastIndex)
+        kho.edit().putString("lich_su", ChuyenDaDi.ghiDanhSach(lichSu)).apply()
+    }
+
+    private fun chuDiemDi(): String = if (nguonDi == NguonDi.VI_TRI && tenDiemDi != "Vị trí của bạn") "gần $tenDiemDi" else tenDiemDi
+    private fun chuDiemDiNgan(): String = chuDiemDi().removePrefix("gần ").let { if (nguonDi == NguonDi.VI_TRI) "Gần $it" else it }
 
     // ── Mưa, triều, điểm dễ ngập ──
     // Bộ định tuyến (ba_phuong_an) phạt cạnh dễ ngập do mưa khi mưa ≥ 1 mm/h (nặng hơn khi ≥ 5), cạnh dễ ngập do triều khi
@@ -336,6 +400,9 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
                 hetDuLieu = false; hoiDoi = null; theoXe = true
                 soLanTimLai = 0; cachTuyenM = 0.0; demLech = 0
                 cheDoDan = if (coTheDanGps) CheDoDan.GPS else CheDoDan.XE_AO
+                daLuuChuyen = false
+                batDauChu = (if (cheDoDan == CheDoDan.GPS) LocalDateTime.now() else gioBatDau).format(PHUT)
+                if (cheDoDan == CheDoDan.XE_AO) tocDo = tuaMacDinh
                 tuyenMoiChoGps()
                 chuyen = ViTriTrenTuyen(dd)
                 if (cheDoDan == CheDoDan.GPS) theoDoiGps(dd.lanChup) else chayXe()
@@ -355,7 +422,7 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
             while (isActive) {
                 delay(200)
                 val c = chuyen ?: break
-                if (c.xong) { nhip++; break }
+                if (c.xong) { luuChuyen(true); nhip++; break }
                 if (hoiDoi != null || dangKiem) continue
                 val dt = 0.2 * tocDo
                 val qua = c.tien(dt)
@@ -440,7 +507,7 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
             while (isActive) {
                 delay(1000); giay++
                 val c = chuyen ?: break
-                if (c.xong) { nhip++; break }
+                if (c.xong) { luuChuyen(true); nhip++; break }
                 matGps = System.currentTimeMillis() - lanCuoiGps > MAT_GPS_MS
                 if (giay % 60 == 0 && hoiDoi == null && !dangTimLai && !dangKiem && !matGps && c.i < c.soCanh - 1) {
                     val moi = runCatching { api.thongTin().moiNhat }.getOrNull()
@@ -482,13 +549,14 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
     fun giuTuyenCu() { hoiDoi = null; nhip++ }
 
     fun ketThucDi() {
+        if (chuyen != null && tongDaDiM > 100) luuChuyen(chuyen?.xong == true)
         viecChay?.cancel()
         chuyen = null; hoiDoi = null; dangKiem = false
     }
 
     val lopDangXem: LopMuc? get() = if (tam == 0) lopBayGio else lopDuBao[tam]
 
-    init { napLai(); napGanDay() }
+    init { napLai(); napGanDay(); napCaiDat() }
 
     fun napLai() {
         trangThai = TrangThai.DangNap
@@ -579,6 +647,8 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
         /** Vùng 30 ô TomTom (nam, tây, bắc, đông): lấy theo /api/thong-tin, đây là giá trị dự phòng. */
         val VUNG = doubleArrayOf(10.721, 106.607, 10.838, 106.748)
         const val GAN_DAY_TOI_DA = 6
+        const val LICH_SU_TOI_DA = 100
+        private val PHUT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
         /** Giờ đi mẫu để chạy lại dữ liệu đã thu (thứ Tư 25/11: ngày thường, đủ 288/288 lượt). */
         val GIO_MAU = listOf<Pair<String?, String>>(
             null to "Mới nhất",
