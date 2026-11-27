@@ -1516,3 +1516,38 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
   - cập nhật HET_HOC, KY_VONG của `du_bao_moi.py` và `kiem_tuan_moi.py` cho mô hình mới;
   - `cap_nhat_du_lieu.sh` từ đó luôn chạy với `BO_LOI_NGUON=1`;
   - dựng lại hồ sơ API.
+
+## QĐ-041 — App "Né Kẹt" bản 0.1, làm LOCAL: Kotlin + Compose, MapLibre, nền OpenFreeMap; máy ảo riêng API 29 (26/11/2026)
+
+- **Người dùng** (26/11): "commit trước rồi làm app đi", "làm local trc chưa cần đụng tới vps".
+- **Công nghệ:**
+  - Kotlin + Jetpack Compose: tự vẽ mọi thành phần theo Figma, khác đồ án (Java + XML). Đồ án tự vẽ bằng `HopThoai` / `ThongBao`.
+  - MapLibre Android 11.13.5, OkHttp 4.12, org.json.
+  - Phiên bản: bản ổn định đã kiểm có trên Maven, không lấy bản mới nhất (AGP 9.x / Kotlin 2.4 mới hơn hiểu biết, dễ vướng).
+- **Nền bản đồ:**
+  - Ô vector OpenFreeMap (miễn phí, không khóa, không đăng ký) + kiểu màu riêng `ban_do_nen.json` (nền ngà, đường trắng).
+  - Lớp kẹt xe, tuyến, ghim vẽ chồng từ API. Ghi nguồn OSM / OpenFreeMap / TomTom bằng chữ.
+  - Phương án bỏ (tạm): gói bản đồ offline từ OSM (cần planetiler / tippecanoe + bản trích Việt Nam). Làm sau nếu cần chạy không mạng hoặc OpenFreeMap đổi chính sách.
+- **Làm local:**
+  - API ở máy tính (cổng 8770), máy ảo gọi qua 10.0.2.2.
+  - HTTP thường chỉ cho phép với 10.0.2.2 / localhost (`mang_an_toan.xml`).
+  - Địa chỉ / mật khẩu khác đặt trong `api.properties` (không lên git).
+- **Máy ảo riêng `NeKet_ThucTap`** (Android 10, API 29, x86_64, cùng ảnh với máy ảo đồ án). Không đụng 4 máy ảo đồ án.
+  - Ảnh Android 16 (API 36.1) treo khi khởi động lạnh (> 14 phút) nên bỏ.
+  - Phải chạy `-gpu host -feature GLESDynamicVersion`: không có thì MapLibre 11.8 lẫn 11.13 văng ngay khung hình đầu (SIGSEGV, fault addr 0x18). Thử TextureView, kiểu bản đồ tối giản đều văng; bật OpenGL ES 3.1 thì hết.
+- **Tạm thời (chưa có GPS / tìm địa chỉ):** điểm đi mẫu Chợ Bến Thành, điểm đến chọn bằng giữ lâu trên bản đồ.
+- **Kiểm** (ảnh chụp máy ảo 26/11 22:52 → 22:55, dữ liệu tới 26/11 20:05):
+  - trang chủ: 232 km đường chính trong khung, kẹt 11%, đông 67%, thông 22%;
+  - dự báo 30 phút (khung 20:15–20:30): kẹt 11% → 4%;
+  - chọn tuyến Bến Thành → điểm giữ lâu: tối ưu 12,1 phút / 3,5 km / 0,3 km kẹt / 2 rẽ trái lớn / 9 hẻm; nhanh nhất 12,1; ngắn nhất 14,6;
+  - quay lại về trang chủ; không văng.
+- **27/11: thêm màn 03 / 04** (người dùng "tiếp đi"):
+  - Dẫn đường bằng xe ảo chạy lại tốc độ thật. Số hiển thị chỉ từ điều hệ thống biết: du_kien, r_biet.
+  - Đổi tuyến luôn hỏi.
+  - Chọn giờ đi trong dữ liệu đã thu. Lý do: mới nhất 26/11 20:05 không còn lần chụp sau, nên xe ảo không kiểm tra lại được.
+  - Kiểm trên máy ảo, Bến Thành → ĐH Bách khoa 17:45 25/11:
+    - màn chọn tuyến khớp số trên Figma (23,9 / 23,1 / 26,3 phút, 1,2 km kẹt, 18 hẻm);
+    - lần chụp 17:50, sau 1,1 km: "Có đường nhanh hơn" 18,7 so với 19,3 phút;
+    - "Đổi đường" thì lệnh rẽ chuyển sang tuyến mới (Phạm Viết Chánh → Hùng Vương);
+    - "Giữ đường cũ" thì tới nơi: chạy lại 23,9 phút, dự kiến lúc đi 23,8 phút.
+  - Unit test xe ảo 6/6.

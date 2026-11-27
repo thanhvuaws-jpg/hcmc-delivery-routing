@@ -4,6 +4,35 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 27/11/2026 — app Né Kẹt: màn 03 dẫn đường + 04 đổi tuyến (xe ảo chạy lại tốc độ thật)
+
+- Người dùng: "tiếp đi".
+- Mới:
+  - `du_lieu/ViTriTrenTuyen.kt` + unit test (6/6);
+  - `giao_dien/ManDanDuong.kt` (thẻ lệnh rẽ, kẹt phía trước, khay dẫn đường, khay đổi tuyến luôn hỏi, thẻ đến nơi);
+  - API app: `danDuong`, `tinhLai`, `luc` cho `/tuyen` và `/tinh-trang`;
+  - lớp bản đồ dẫn đường; chọn giờ đi trong dữ liệu đã thu; lối tắt intent chỉ ở bản debug; 9 icon chỉ đường.
+- Kiểm trên máy ảo `NeKet_ThucTap` (API ở máy, dữ liệu tới 26/11 20:05): chuyến thử Bến Thành → Bách khoa 17:45 25/11 chạy hết luồng, số ghi ở QĐ-041 (mục 27/11).
+- Hai bẫy ghi CAN_NHO: Compose bỏ qua tham số không dùng; MapLibre zoom bị cắt ngang.
+- Chưa commit.
+
+## 26/11/2026 22:0x → 22:5x — commit 15b0151, bắt đầu app "Né Kẹt" bản 0.1 (QĐ-041), làm local
+
+- Người dùng: "commit trước rồi làm app đi"; "làm local trc chưa cần đụng tới vps".
+- Commit `15b0151` trên nhánh `train-chinh-12-11` (QĐ-034 → QĐ-040, thiết kế app, công tắc BO_LOI_NGUON). Đã soát bí mật: không có bucket, IP thật, email, khóa. Chưa push.
+- Dự án mới `he_thong/app/` (Kotlin + Compose + MapLibre), README cách chạy.
+  - Font Lexend (OFL) đóng vào app.
+  - Icon vẽ lại thành vector theo Figma.
+  - Nền bản đồ OpenFreeMap + kiểu màu riêng.
+- Máy ảo riêng `NeKet_ThucTap` (API 29). Bẫy MapLibre văng trên máy ảo → ghi CAN_NHO. Build lần đầu 3 phút 24 giây.
+- Kiểm trên máy ảo với API local (dữ liệu tới 26/11 20:05): trang chủ, dự báo 30 phút, chọn tuyến, quay lại đều chạy (số ở QĐ-041).
+- Chưa commit app.
+- Tiếp theo:
+  - màn 03 dẫn đường;
+  - màn 04 đổi tuyến (luôn hỏi);
+  - GPS / tìm địa chỉ;
+  - các màn còn thiếu (thiết kế HTML trước, Figma khi có lượt).
+
 ## 26/11/2026 21:3x → 21:57 — viết sẵn phần bỏ 31/10 (QĐ-039) + đăng ký trước lần train giữa kỳ (QĐ-040)
 
 - Người dùng: "bỏ 31/10 ở đợt train 03/12 đi"; chọn tên app **Né Kẹt**; đổi tuyến "hỏi trc khi đổi"; rồi "tiếp tục làm đi".

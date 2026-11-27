@@ -1,0 +1,49 @@
+{
+  "version": 8,
+  "name": "Né Kẹt — nền sáng",
+  "sources": {
+    "omt": { "type": "vector", "url": "https://tiles.openfreemap.org/planet" }
+  },
+  "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+  "layers": [
+    { "id": "nen", "type": "background", "paint": { "background-color": "#ECE8DF" } },
+    { "id": "cong-vien", "type": "fill", "source": "omt", "source-layer": "park",
+      "paint": { "fill-color": "#E4E6D8", "fill-opacity": 0.8 } },
+    { "id": "phu-xanh", "type": "fill", "source": "omt", "source-layer": "landcover",
+      "filter": ["in", ["get", "class"], ["literal", ["grass", "wood"]]],
+      "paint": { "fill-color": "#E4E6D8", "fill-opacity": 0.7 } },
+    { "id": "nuoc", "type": "fill", "source": "omt", "source-layer": "water",
+      "paint": { "fill-color": "#CFDCE6" } },
+    { "id": "song-rach", "type": "line", "source": "omt", "source-layer": "waterway",
+      "paint": { "line-color": "#CFDCE6", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.6, 16, 2.5] } },
+    { "id": "nha", "type": "fill", "source": "omt", "source-layer": "building", "minzoom": 15,
+      "paint": { "fill-color": "#E2DDD2", "fill-outline-color": "#D8D1C3" } },
+
+    { "id": "duong-nho-vien", "type": "line", "source": "omt", "source-layer": "transportation",
+      "filter": ["in", ["get", "class"], ["literal", ["minor", "service", "track"]]],
+      "layout": { "line-cap": "round", "line-join": "round" },
+      "paint": { "line-color": "#D8D1C3", "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 13, 0.8, 16, 5, 18, 14] } },
+    { "id": "duong-nho", "type": "line", "source": "omt", "source-layer": "transportation",
+      "filter": ["in", ["get", "class"], ["literal", ["minor", "service", "track"]]],
+      "layout": { "line-cap": "round", "line-join": "round" },
+      "paint": { "line-color": "#FCFBF8", "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 13, 0.4, 16, 3.6, 18, 12] } },
+    { "id": "duong-lon-vien", "type": "line", "source": "omt", "source-layer": "transportation",
+      "filter": ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary", "secondary", "tertiary"]]],
+      "layout": { "line-cap": "round", "line-join": "round" },
+      "paint": { "line-color": "#D3CBBB", "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 10, 1, 14, 5, 18, 26] } },
+    { "id": "duong-lon", "type": "line", "source": "omt", "source-layer": "transportation",
+      "filter": ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary", "secondary", "tertiary"]]],
+      "layout": { "line-cap": "round", "line-join": "round" },
+      "paint": { "line-color": "#FFFFFF", "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 10, 0.6, 14, 3.8, 18, 23] } },
+
+    { "id": "ten-duong", "type": "symbol", "source": "omt", "source-layer": "transportation_name", "minzoom": 13,
+      "layout": { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"],
+                  "text-size": ["interpolate", ["linear"], ["zoom"], 13, 10, 17, 13] },
+      "paint": { "text-color": "#5E584D", "text-halo-color": "#FFFFFF", "text-halo-width": 1.4 } },
+    { "id": "ten-khu", "type": "symbol", "source": "omt", "source-layer": "place",
+      "filter": ["in", ["get", "class"], ["literal", ["suburb", "quarter", "neighbourhood"]]],
+      "layout": { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 11,
+                  "text-transform": "uppercase", "text-letter-spacing": 0.08 },
+      "paint": { "text-color": "#8A8274", "text-halo-color": "#ECE8DF", "text-halo-width": 1.2 } }
+  ]
+}

@@ -135,6 +135,11 @@
 
 ## Công cụ
 
+- **Compose không vẽ lại thành phần nhận CÙNG một đối tượng** (27/11, app Né Kẹt): thẻ lệnh rẽ đứng yên dù xe ảo chạy. Truyền thêm số đếm `nhip` cũng KHÔNG đủ nếu thân hàm không đọc nó: trình biên dịch Compose bỏ qua tham số không dùng khi so. Phải đọc thật, vd `remember(nhip) { c.buocToi() }`.
+- MapLibre: gọi `animateCamera(newLatLngZoom)` rồi ngay sau đó `animateCamera(newLatLng)` liên tục (bám xe 5 lần / giây) thì mức zoom không bao giờ tới; lần đầu dùng `moveCamera`.
+- **MapLibre văng trên máy ảo** (26/11): SIGSEGV "fault addr 0x18" ở RenderThread ngay khung hình đầu, cả khi dùng TextureView hay kiểu bản đồ tối giản, cả MapLibre 11.8 lẫn 11.13. Cách chữa: chạy máy ảo với `-gpu host -feature GLESDynamicVersion` (OpenGL ES 3.1). Chạy ẩn (`-no-window`) thì bị ép SwiftShader, vẫn văng → muốn thử app có bản đồ phải mở cửa sổ máy ảo.
+- Build app Android thực tập: `export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"` (java trong PATH là bản 19, AGP 8.7 cần 17+, jbr là 21). `local.properties` dùng dấu `/` (C:/Users/...), dấu `\` bị Java hiểu là ký tự thoát.
+
 - **Dữ liệu ngoài mẫu lớn dần → dựng X một lần cho cả phần kiểm sẽ tràn RAM 16 GB** (26/11: 12,46 triệu dòng). `du_bao_moi.py` và `kiem_tuan_moi.py` đã dự báo theo lô (`LO_DU_BAO`). Script mới nào gọi `bang.X(...)` trên cả phần kiểm (vd `moc_so_sanh.py`) thì cũng phải chia lô. Đừng chạy script đọc nhiều ngày `tomtom_canh` song song với `cap_nhat_du_lieu.sh`.
 - **Figma gói Starter giới hạn số lần gọi MCP** (hết lượt 26/11 ~21:2x sau ~20 lần gọi trong một buổi). Gom việc: xem trước HTML trên trình duyệt trong app cho thật ổn rồi mới `html_to_figma`; đổi tên / dời bằng một `use_figma` cho mỗi trang; tối đa 3 trang / tệp.
 - `html_to_figma` với `cssSelector`: class con trùng tên selector (vd `.o` bên trong màn) cũng bị bắt thành khung riêng → đặt tên class con khác. Không truyền `nodeId` thì báo "trang mới" nhưng thực tế có lần vẫn đặt vào trang đầu: luôn tạo trang trước rồi truyền `nodeId` = id trang.

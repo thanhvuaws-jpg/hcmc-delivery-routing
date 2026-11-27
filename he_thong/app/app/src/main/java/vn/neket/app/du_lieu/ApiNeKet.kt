@@ -1,0 +1,231 @@
+package vn.neket.app.du_lieu
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+import kotlin.math.cos
+import kotlin.math.sqrt
+
+/** Lỗi gọi API, kèm câu tiếng Việt để hiện trên thẻ báo lỗi tự vẽ (không dùng Toast / hộp thoại mặc định). */
+class LoiApi(val loai: Loai, message: String) : Exception(message) {
+    enum class Loai { KHONG_KET_NOI, CAN_MAT_KHAU, YEU_CAU_SAI, MAY_CHU }
+}
+
+data class ThongTin(val moiNhat: String, val khoangDuBao: Pair<String, String>?)
+
+/** Đoạn đường chính (API /api/hinh-doan): hình [vĩ, kinh] + chiều dài và điểm giữa để tính "quanh bạn". */
+class Doan(val id: Int, val vi: DoubleArray, val kinh: DoubleArray) {
+    val daiM: Double
+    val giuaVi: Double
+    val giuaKinh: Double
+
+    init {
+        var s = 0.0
+        for (i in 1 until vi.size) s += khoangCachM(vi[i - 1], kinh[i - 1], vi[i], kinh[i])
+        daiM = s
+        val k = vi.size / 2
+        giuaVi = vi[k]; giuaKinh = kinh[k]
+    }
+}
+
+/** Mức r (điểm %) từng đoạn ở một thời điểm: tình trạng (bây giờ) hoặc dự báo (tam phút). */
+data class LopMuc(val lanChup: String, val tamPhut: Int, val khungDich: String?, val doan: IntArray, val r: IntArray)
+
+data class PhuongAn(
+    val ma: String,                 // ngan_nhat | nhanh_nhat | toi_uu
+    val viKinh: List<Pair<Double, Double>>,
+    val canh: List<Int>,
+    val daiM: Double,
+    val phut: Double,
+    val soCanhKet: Int,
+    val soReTraiLon: Int,
+    val tenDuong: List<String>,
+    val kmKet: Double,              // từ /api/dan-duong: tổng dài các cạnh r < 40 lúc lập tuyến
+) {
+    val soHem: Int get() = tenDuong.filter { it.startsWith("Hẻm") }.toSet().size
+}
+
+data class KetQuaTuyen(val lanChup: String, val phuongAn: Map<String, PhuongAn>)
+
+data class Buoc(val kieu: String, val ten: String, val taiM: Double, val chu: String)
+
+/**
+ * Dữ liệu dẫn đường một tuyến (/api/dan-duong), các mảng theo CẠNH.
+ *  duKien, rBiet: điều hệ thống BIẾT lúc lập / tính lại tuyến — dùng cho giờ đến, màu đường phía trước.
+ *  giay: thời gian thật đi qua từng cạnh, chạy lại từ dữ liệu đã thu — chỉ để xe ảo di chuyển, không hiện như "biết trước".
+ */
+class DanDuong(
+    val luc: String, val lanChup: String, val canh: IntArray,
+    val vi: DoubleArray, val kinh: DoubleArray,           // toạ độ nút: dài = số cạnh + 1
+    val dai: DoubleArray, val buoc: List<Buoc>,
+    val duKien: DoubleArray, val rBiet: IntArray, val giay: DoubleArray,
+    val hetDuLieu: Boolean,
+) {
+    val tichLuyM = DoubleArray(dai.size + 1).also { for (i in dai.indices) it[i + 1] = it[i] + dai[i] }
+    val tongM get() = tichLuyM[dai.size]
+}
+
+/** Kết quả /api/tinh-lai: xe vừa đi hết một cạnh, có lần chụp mới. */
+data class KetQuaTinhLai(
+    val hetDuLieu: Boolean, val doi: Boolean, val lyDo: String?, val lanChup: String?,
+    val phutCu: Double?, val phutMoi: Double?,
+    val duKien: DoubleArray?, val rBiet: IntArray?,       // của phần còn lại tuyến CŨ, theo lần chụp mới
+    val moi: DanDuong?,
+)
+
+fun khoangCachM(a1: Double, b1: Double, a2: Double, b2: Double): Double {
+    val dy = (a2 - a1) * 110574.0
+    val dx = (b2 - b1) * 111320.0 * cos(Math.toRadians((a1 + a2) / 2))
+    return sqrt(dx * dx + dy * dy)
+}
+
+/**
+ * Gọi API của đề tài (he_thong/api/may_chu.py). Làm local: API chạy trên máy tính, máy ảo gọi qua 10.0.2.2.
+ * Mật khẩu (QĐ-036) chỉ gửi khi có cấu hình; API local không đặt mật khẩu.
+ */
+class ApiNeKet(private val goc: String, private val matKhau: String) {
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(90, TimeUnit.SECONDS)     // lần đầu API nạp đồ thị + hồ sơ có thể lâu
+        .build()
+
+    private suspend fun goi(duong: String, than: JSONObject? = null): String = withContext(Dispatchers.IO) {
+        val b = Request.Builder().url(goc.trimEnd('/') + duong)
+        if (matKhau.isNotEmpty()) b.header("Authorization", "Bearer $matKhau")
+        if (than != null) b.post(than.toString().toRequestBody("application/json".toMediaType()))
+        val tl = try {
+            http.newCall(b.build()).execute()
+        } catch (e: java.io.IOException) {
+            throw LoiApi(LoiApi.Loai.KHONG_KET_NOI, "Không kết nối được API ở $goc")
+        }
+        tl.use {
+            val chu = it.body?.string().orEmpty()
+            when {
+                it.code == 401 -> throw LoiApi(LoiApi.Loai.CAN_MAT_KHAU, "API cần mật khẩu")
+                it.code == 400 -> throw LoiApi(LoiApi.Loai.YEU_CAU_SAI,
+                    runCatching { JSONObject(chu).optString("loi") }.getOrNull().orEmpty().ifEmpty { "Yêu cầu không hợp lệ" })
+                !it.isSuccessful -> throw LoiApi(LoiApi.Loai.MAY_CHU, "API trả mã ${it.code}")
+            }
+            chu
+        }
+    }
+
+    suspend fun thongTin(): ThongTin {
+        val j = JSONObject(goi("/api/thong-tin"))
+        val kd = j.optJSONArray("khoang_du_bao")
+        return ThongTin(j.getString("moi_nhat"), kd?.let { it.getString(0) to it.getString(1) })
+    }
+
+    suspend fun hinhDoan(): List<Doan> = withContext(Dispatchers.Default) {
+        val j = JSONObject(goi("/api/hinh-doan"))
+        val ra = ArrayList<Doan>(j.length())
+        for (k in j.keys()) {
+            val a = j.getJSONArray(k)
+            val vi = DoubleArray(a.length()); val kinh = DoubleArray(a.length())
+            for (i in 0 until a.length()) {
+                val p = a.getJSONArray(i); vi[i] = p.getDouble(0); kinh[i] = p.getDouble(1)
+            }
+            if (a.length() >= 2) ra.add(Doan(k.toInt(), vi, kinh))
+        }
+        ra
+    }
+
+    private fun docLop(j: JSONObject, tam: Int): LopMuc {
+        val d = j.getJSONArray("doan"); val r = j.getJSONArray("r")
+        return LopMuc(j.getString("lan_chup"), tam, j.optString("khung_dich").ifEmpty { null },
+            IntArray(d.length()) { d.getInt(it) }, IntArray(r.length()) { r.getInt(it) })
+    }
+
+    private fun maHoa(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
+
+    /** luc = null: lần chụp mới nhất; có giá trị: lần chụp gần thời điểm đó trong dữ liệu đã thu (chạy lại). */
+    suspend fun tinhTrang(luc: String? = null): LopMuc =
+        docLop(JSONObject(goi("/api/tinh-trang" + (luc?.let { "?luc=${maHoa(it)}" } ?: ""))), 0)
+
+    suspend fun duBao(tam: Int): LopMuc = docLop(JSONObject(goi("/api/du-bao?tam=$tam")), tam)
+
+    private fun docDanDuong(j: JSONObject): DanDuong {
+        fun so(a: JSONArray) = DoubleArray(a.length()) { if (a.isNull(it)) 0.0 else a.getDouble(it) }
+        val td = j.getJSONArray("toa_do"); val canh = j.getJSONArray("canh"); val r = j.getJSONArray("r_biet")
+        val bu = j.getJSONArray("buoc")
+        return DanDuong(
+            luc = j.getString("luc"), lanChup = j.getString("lan_chup"),
+            canh = IntArray(canh.length()) { canh.getInt(it) },
+            vi = DoubleArray(td.length()) { td.getJSONArray(it).getDouble(0) },
+            kinh = DoubleArray(td.length()) { td.getJSONArray(it).getDouble(1) },
+            dai = so(j.getJSONArray("dai")),
+            buoc = (0 until bu.length()).map { bu.getJSONObject(it).let { b -> Buoc(b.getString("kieu"), b.optString("ten"), b.getDouble("tai_m"), b.getString("chu")) } },
+            duKien = so(j.getJSONArray("du_kien")),
+            rBiet = IntArray(r.length()) { if (r.isNull(it)) 100 else r.getInt(it) },
+            giay = so(j.getJSONArray("giay")),
+            hetDuLieu = j.optBoolean("het_du_lieu"),
+        )
+    }
+
+    suspend fun danDuong(canh: List<Int>, luc: String?): DanDuong {
+        val yc = JSONObject().put("canh", JSONArray(canh))
+        if (luc != null) yc.put("luc", luc)
+        return docDanDuong(JSONObject(goi("/api/dan-duong", yc)))
+    }
+
+    suspend fun tinhLai(vuaQua: Int, conLai: IntArray, den: Pair<Double, Double>, luc: String): KetQuaTinhLai {
+        val yc = JSONObject().put("canh_vua_qua", vuaQua).put("canh_con_lai", JSONArray(conLai.toList()))
+            .put("den", JSONArray(listOf(den.first, den.second))).put("luc", luc).put("mua_mm", 0.0).put("trieu_cuong", false)
+        val j = JSONObject(goi("/api/tinh-lai", yc))
+        fun so(k: String) = j.optJSONArray(k)?.let { a -> DoubleArray(a.length()) { a.getDouble(it) } }
+        return KetQuaTinhLai(
+            hetDuLieu = j.optBoolean("het_du_lieu"), doi = j.optBoolean("doi"),
+            lyDo = j.optString("ly_do").takeIf { it.isNotEmpty() && it != "null" },
+            lanChup = j.optString("lan_chup").takeIf { it.isNotEmpty() },
+            phutCu = j.optDouble("phut_cu").takeIf { !it.isNaN() }, phutMoi = j.optDouble("phut_moi").takeIf { !it.isNaN() },
+            duKien = so("du_kien"),
+            rBiet = j.optJSONArray("r_biet")?.let { a -> IntArray(a.length()) { if (a.isNull(it)) 100 else a.getInt(it) } },
+            moi = j.optJSONObject("dan_duong")?.let { docDanDuong(it) },
+        )
+    }
+
+    /** 3 phương án (/api/tuyen) + km đang kẹt của từng phương án (/api/dan-duong, gọi song song). */
+    suspend fun tuyen(di: Pair<Double, Double>, den: Pair<Double, Double>, luc: String? = null): KetQuaTuyen = coroutineScope {
+        val yc = JSONObject().put("di", JSONArray(listOf(di.first, di.second)))
+            .put("den", JSONArray(listOf(den.first, den.second))).put("mua_mm", 0.0).put("trieu_cuong", false)
+        if (luc != null) yc.put("luc", luc)
+        val j = JSONObject(goi("/api/tuyen", yc))
+        val pa = j.getJSONObject("phuong_an")
+        val tho = listOf("toi_uu", "nhanh_nhat", "ngan_nhat").mapNotNull { ma ->
+            if (pa.isNull(ma)) null else ma to pa.getJSONObject(ma)
+        }
+        val kmKet = tho.map { (_, x) ->
+            async {
+                val canh = x.getJSONArray("canh")
+                val dd = JSONObject(goi("/api/dan-duong", JSONObject().put("canh", canh).also { if (luc != null) it.put("luc", luc) }))
+                val dai = dd.getJSONArray("dai"); val r = dd.getJSONArray("r")
+                var s = 0.0
+                for (i in 0 until dai.length()) if (!r.isNull(i) && r.getInt(i) < 40) s += dai.getDouble(i)
+                s / 1000
+            }
+        }.awaitAll()
+        val ra = LinkedHashMap<String, PhuongAn>()
+        tho.forEachIndexed { k, (ma, x) ->
+            val td = x.getJSONArray("toa_do"); val canh = x.getJSONArray("canh"); val ten = x.getJSONArray("ten_duong")
+            ra[ma] = PhuongAn(
+                ma = ma,
+                viKinh = (0 until td.length()).map { td.getJSONArray(it).let { p -> p.getDouble(0) to p.getDouble(1) } },
+                canh = (0 until canh.length()).map { canh.getInt(it) },
+                daiM = x.getDouble("dai_m"), phut = x.getDouble("phut"),
+                soCanhKet = x.optInt("so_canh_ket"), soReTraiLon = x.optInt("so_re_trai_lon"),
+                tenDuong = (0 until ten.length()).map { ten.getString(it) },
+                kmKet = kmKet[k],
+            )
+        }
+        KetQuaTuyen(j.getString("lan_chup"), ra)
+    }
+}

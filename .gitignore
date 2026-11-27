@@ -1,5 +1,5 @@
 # Dữ liệu tải/thu về: nặng, có thể chứa hình ảnh người và biển số — không đưa lên git.
-du_lieu/
+/du_lieu/
 
 # Khóa API (TomTom, AWS…) chỉ nằm ở máy.
 .env

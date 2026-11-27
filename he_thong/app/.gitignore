@@ -1,0 +1,11 @@
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+.kotlin/
+# địa chỉ / mật khẩu API riêng của máy (nếu có) — không lên git
+api.properties
+build.log

@@ -1,0 +1,183 @@
+package vn.neket.app.giao_dien
+
+import android.graphics.Color
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression.color
+import org.maplibre.android.style.expressions.Expression.get
+import org.maplibre.android.style.expressions.Expression.interpolate
+import org.maplibre.android.style.expressions.Expression.linear
+import org.maplibre.android.style.expressions.Expression.step
+import org.maplibre.android.style.expressions.Expression.stop
+import org.maplibre.android.style.expressions.Expression.zoom
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory.circleColor
+import org.maplibre.android.style.layers.PropertyFactory.circleRadius
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.layers.PropertyFactory.lineCap
+import org.maplibre.android.style.layers.PropertyFactory.lineColor
+import org.maplibre.android.style.layers.PropertyFactory.lineJoin
+import org.maplibre.android.style.layers.PropertyFactory.lineOpacity
+import org.maplibre.android.style.layers.PropertyFactory.lineWidth
+import org.maplibre.android.style.sources.GeoJsonSource
+import vn.neket.app.du_lieu.Doan
+import vn.neket.app.du_lieu.LopMuc
+import vn.neket.app.du_lieu.PhuongAn
+
+/**
+ * Các lớp vẽ chồng lên nền bản đồ: mức kẹt từng đoạn chính (tô theo thang kẹt), các tuyến, ghim điểm đi / đến.
+ * Nền là ban_do_nen.json (OpenFreeMap). Chỉ gọi trên luồng giao diện, sau khi kiểu bản đồ nạp xong.
+ */
+class LopBanDo(private val map: MapLibreMap, private val style: Style) {
+    private val nguonKet = GeoJsonSource("ket", RONG)
+    private val nguonTuyenKhac = GeoJsonSource("tuyen-khac", RONG)
+    private val nguonTuyenChon = GeoJsonSource("tuyen-chon", RONG)
+    private val nguonDiem = GeoJsonSource("diem", RONG)
+    // Khai báo TRƯỚC init: Kotlin chạy khởi tạo thuộc tính và init theo thứ tự trong tệp.
+    private val nguonDdQua = GeoJsonSource("dd-qua", RONG)
+    private val nguonDdCon = GeoJsonSource("dd-con", RONG)
+    private val nguonXe = GeoJsonSource("xe", RONG)
+    private val lopKet: LineLayer
+
+    init {
+        style.addSource(nguonKet)
+        style.addSource(nguonTuyenKhac)
+        style.addSource(nguonTuyenChon)
+        style.addSource(nguonDiem)
+        val rongKet = interpolate(linear(), zoom(), stop(10, 1.2f), stop(13, 2.4f), stop(16, 5f), stop(18, 9f))
+        lopKet = LineLayer("lop-ket", "ket").withProperties(
+            lineColor(step(get("r"), color(Color.parseColor(Mau.HEX_DONG_DUONG)),
+                stop(0, color(Color.parseColor(Mau.HEX_KET))),
+                stop(40, color(Color.parseColor(Mau.HEX_DONG))),
+                stop(75, color(Color.parseColor(Mau.HEX_THONG))))),
+            lineWidth(rongKet), lineOpacity(0.9f),
+            lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND))
+        style.addLayerBelow(lopKet, "ten-duong")
+        fun duong(id: String, nguon: String, mau: String, rong: Float) = LineLayer(id, nguon).withProperties(
+            lineColor(mau), lineWidth(interpolate(linear(), zoom(), stop(11, rong * 0.6f), stop(15, rong), stop(18, rong * 2f))),
+            lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND))
+        style.addLayer(duong("tuyen-khac-vien", "tuyen-khac", Mau.HEX_TUYEN_KHAC_VIEN, 6.5f))
+        style.addLayer(duong("tuyen-khac", "tuyen-khac", Mau.HEX_TUYEN_KHAC, 4.2f))
+        style.addLayer(duong("tuyen-chon-vien", "tuyen-chon", Mau.HEX_NHAN_DAM, 8.5f))
+        style.addLayer(duong("tuyen-chon", "tuyen-chon", Mau.HEX_NHAN, 5.8f))
+        style.addLayer(CircleLayer("diem", "diem").withProperties(
+            circleRadius(7f), circleStrokeWidth(3f), circleStrokeColor("#FFFFFF"),
+            circleColor(step(get("loai"), color(Color.parseColor(Mau.HEX_MUC)),
+                stop(1, color(Color.parseColor(Mau.HEX_KET)))))))
+
+        // Dẫn đường (màn 03): đã đi xám; phía trước tô theo điều hệ thống biết (rBiet); chấm xe ảo.
+        style.addSource(nguonDdQua); style.addSource(nguonDdCon); style.addSource(nguonXe)
+        val rongDd = interpolate(linear(), zoom(), stop(12, 3.5f), stop(16, 8f), stop(18, 14f))
+        style.addLayerBelow(LineLayer("dd-qua", "dd-qua").withProperties(lineColor("#B9C0CC"), lineWidth(rongDd),
+            lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)), "diem")
+        style.addLayerBelow(LineLayer("dd-con-vien", "dd-con").withProperties(lineColor("#FFFFFF"),
+            lineWidth(interpolate(linear(), zoom(), stop(12, 6f), stop(16, 12f), stop(18, 19f))),
+            lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)), "diem")
+        style.addLayerBelow(LineLayer("dd-con", "dd-con").withProperties(
+            lineColor(step(get("r"), color(Color.parseColor(Mau.HEX_DONG_DUONG)),
+                stop(0, color(Color.parseColor(Mau.HEX_KET))), stop(40, color(Color.parseColor(Mau.HEX_DONG))),
+                stop(75, color(Color.parseColor(Mau.HEX_THONG))))),
+            lineWidth(rongDd), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)), "diem")
+        style.addLayer(CircleLayer("xe-quang", "xe").withProperties(circleRadius(18f), circleColor(Mau.HEX_NHAN),
+            org.maplibre.android.style.layers.PropertyFactory.circleOpacity(0.18f)))
+        style.addLayer(CircleLayer("xe", "xe").withProperties(circleRadius(9f), circleColor(Mau.HEX_NHAN),
+            circleStrokeWidth(3.5f), circleStrokeColor("#FFFFFF")))
+    }
+
+    fun datDanDuong(c: vn.neket.app.du_lieu.ViTriTrenTuyen?) {
+        if (c == null) {
+            nguonDdQua.setGeoJson(RONG); nguonDdCon.setGeoJson(RONG); nguonXe.setGeoJson(RONG); return
+        }
+        val dd = c.dd
+        val (pv, pk) = c.viTri()
+        val qua = StringBuilder("{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[")
+        for (k in 0..minOf(c.i, dd.vi.size - 1)) qua.append('[').append(dd.kinh[k]).append(',').append(dd.vi[k]).append("],")
+        qua.append('[').append(pk).append(',').append(pv).append("]]}}")
+        nguonDdQua.setGeoJson(qua.toString())
+        val con = StringBuilder("{\"type\":\"FeatureCollection\",\"features\":[")
+        var dau = true
+        for (k in c.i until c.soCanh) {
+            val (av, ak) = if (k == c.i) pv to pk else dd.vi[k] to dd.kinh[k]
+            if (!dau) con.append(',')
+            dau = false
+            con.append("{\"type\":\"Feature\",\"properties\":{\"r\":").append(dd.rBiet[k])
+                .append("},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[[").append(ak).append(',').append(av)
+                .append("],[").append(dd.kinh[k + 1]).append(',').append(dd.vi[k + 1]).append("]]}}")
+        }
+        nguonDdCon.setGeoJson(con.append("]}").toString())
+        nguonXe.setGeoJson("{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Point\",\"coordinates\":[$pk,$pv]}}")
+    }
+
+    fun theoXe(p: Pair<Double, Double>, coZoom: Boolean) {
+        // Lần đầu nhảy thẳng tới mức phóng to: hoạt ảnh zoom bị các lệnh bám xe kế tiếp (5 lần/giây) cắt ngang.
+        if (coZoom) map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.first, p.second), 16.3))
+        else map.animateCamera(CameraUpdateFactory.newLatLng(LatLng(p.first, p.second)), 190)
+    }
+
+    fun nhinDanDuong(c: vn.neket.app.du_lieu.ViTriTrenTuyen, tren: Int, duoi: Int, ngang: Int) {
+        val b = LatLngBounds.Builder()
+        val (pv, pk) = c.viTri()
+        b.include(LatLng(pv, pk))
+        for (k in c.i + 1 until c.dd.vi.size) b.include(LatLng(c.dd.vi[k], c.dd.kinh[k]))
+        if (c.dd.vi.size - c.i < 2) return
+        map.easeCamera(CameraUpdateFactory.newLatLngBounds(b.build(), ngang, tren, ngang, duoi), 600)
+    }
+
+    /** Tô mức kẹt (bây giờ hoặc dự báo) lên các đoạn chính. doDam: 1 lúc xem kẹt, nhạt đi khi đang chọn tuyến. */
+    fun datKet(doan: Map<Int, Doan>, lop: LopMuc?, doDam: Float = 0.9f) {
+        lopKet.setProperties(lineOpacity(doDam))
+        if (lop == null) { nguonKet.setGeoJson(RONG); return }
+        val sb = StringBuilder(lop.doan.size * 220).append("{\"type\":\"FeatureCollection\",\"features\":[")
+        var dau = true
+        for (k in lop.doan.indices) {
+            val d = doan[lop.doan[k]] ?: continue
+            if (!dau) sb.append(',')
+            dau = false
+            sb.append("{\"type\":\"Feature\",\"properties\":{\"r\":").append(lop.r[k])
+                .append("},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[")
+            for (i in d.vi.indices) {
+                if (i > 0) sb.append(',')
+                sb.append('[').append(d.kinh[i]).append(',').append(d.vi[i]).append(']')
+            }
+            sb.append("]}}")
+        }
+        nguonKet.setGeoJson(sb.append("]}").toString())
+    }
+
+    fun datTuyen(cac: Collection<PhuongAn>, chon: String?) {
+        nguonTuyenKhac.setGeoJson(gom(cac.filter { it.ma != chon }))
+        nguonTuyenChon.setGeoJson(gom(cac.filter { it.ma == chon }))
+    }
+
+    fun datDiem(di: Pair<Double, Double>?, den: Pair<Double, Double>?) {
+        val f = listOfNotNull(di?.let { it to 0 }, den?.let { it to 1 }).joinToString(",") { (p, loai) ->
+            "{\"type\":\"Feature\",\"properties\":{\"loai\":$loai},\"geometry\":{\"type\":\"Point\",\"coordinates\":[${p.second},${p.first}]}}"
+        }
+        nguonDiem.setGeoJson("{\"type\":\"FeatureCollection\",\"features\":[$f]}")
+    }
+
+    /** Đưa cả các tuyến vào khung nhìn, chừa chỗ cho thẻ trên và khay dưới (px). */
+    fun nhinTuyen(cac: Collection<PhuongAn>, tren: Int, duoi: Int, ngang: Int) {
+        val b = LatLngBounds.Builder()
+        var co = 0
+        cac.forEach { pa -> pa.viKinh.forEach { b.include(LatLng(it.first, it.second)); co++ } }
+        if (co < 2) return
+        map.easeCamera(CameraUpdateFactory.newLatLngBounds(b.build(), ngang, tren, ngang, duoi), 700)
+    }
+
+    private fun gom(cac: List<PhuongAn>): String = cac.joinToString(",",
+        "{\"type\":\"FeatureCollection\",\"features\":[", "]}") { pa ->
+        "{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[" +
+            pa.viKinh.joinToString(",") { "[${it.second},${it.first}]" } + "]}}"
+    }
+
+    companion object {
+        const val RONG = "{\"type\":\"FeatureCollection\",\"features\":[]}"
+    }
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HTTP thường (không TLS) CHỈ cho API chạy ở máy tính trong lúc làm local (10.0.2.2 = máy tính nhìn từ máy ảo).
+     Lên VPS thì API đi qua HTTPS (Caddy), không cần thêm gì ở đây. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>
