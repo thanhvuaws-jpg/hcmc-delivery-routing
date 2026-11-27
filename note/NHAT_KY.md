@@ -4,6 +4,34 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 27/11/2026 (~15:3x → 16:1x) — commit 26bfa12; app Né Kẹt: tìm điểm (màn 06) + vị trí thật (màn 07), QĐ-042
+
+- Người dùng: "commit rồi làm tiếp đi".
+- **Commit `26bfa12`** (nhánh `train-chinh-12-11`, chưa push): app bản 0.1 + sổ ghi.
+  - Soát bí mật trước khi commit: không có IP, khóa, email.
+  - `.gitignore` gốc `du_lieu/` từng chặn nhầm package Kotlin `du_lieu` → đổi thành `/du_lieu/`.
+- **API:** `he_thong/api/tim_dia_diem.py` (mới), `dich_vu.py` (dựng bộ tìm ngầm, `tim_dia_diem`, `ten_diem`), `may_chu.py` (2 đường POST).
+  - Test: `kiem_thu/test_tim_dia_diem.py` (9 test).
+- **App:**
+  - mới: `du_lieu/ViTriThat.kt`, `giao_dien/ManTim.kt` (màn 06 + thẻ vị trí 07);
+  - `ApiNeKet.kt`: `DiaDiem`, `timDiaDiem`, `tenDiem`, `khoangCachCauM`, `ThongTin.vung`;
+  - `MoHinhManHinh.kt`: AndroidViewModel; điểm đi đổi được; ô tìm; gần đây; vị trí;
+  - `LopBanDo.kt`: chấm "Bạn", `bayToi`;
+  - `ManHinhChinh.kt`: xin quyền, nút vị trí, ô tìm ở trang chủ, tên điểm đi / đến thật ở màn chọn tuyến;
+  - 7 icon mới, quyền vị trí trong manifest, `KhoangCachTest`.
+- **Thiết kế:** `thiet_ke_app/chung.py` (tách từ `dung_html.py`, đầu ra giữ nguyên), `thiet_ke_app/man_tim.py` → `ra/man_tim.html`.
+- Kiểm trên máy ảo: số ghi ở QĐ-042. Ảnh: `neket_06_07.png` (gửi người dùng, không lưu trong dự án).
+- Đã sửa trong lúc thử:
+  - API cũ chưa khởi động lại → 405;
+  - bàn phím tự sửa chữ → tắt ở ô tìm;
+  - bấm nút vị trí không lấy lại vị trí;
+  - khoảng cách xa sai do công thức phẳng.
+- **Chưa commit** phần mới.
+- Còn lại:
+  - lịch sử chuyến, cài đặt, lớp điểm ngập;
+  - tải thêm sân bay / công viên từ OSM (hỏi trước);
+  - đẩy màn 06 / 07 lên Figma khi có lượt.
+
 ## 27/11/2026 — app Né Kẹt: màn 03 dẫn đường + 04 đổi tuyến (xe ảo chạy lại tốc độ thật)
 
 - Người dùng: "tiếp đi".

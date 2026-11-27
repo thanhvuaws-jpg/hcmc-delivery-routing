@@ -42,11 +42,22 @@ Chuyến thử (chỉ bản debug), mở thẳng không cần giữ lâu trên b
 ```
 adb -s emulator-5600 shell "am start -S -n vn.neket.app/.ManHinhChinh --ef den_vi 10.7726 --ef den_kinh 106.658 --es gio_di '2026-11-25 17:45:00'"
 ```
-(Bến Thành → ĐH Bách khoa 17:45 25/11: lần chụp 17:50 có đường nhanh hơn 36 giây.)
+(Bến Thành → ĐH Bách khoa 17:45 25/11: lần chụp 17:50 có đường nhanh hơn 36 giây. Chuyến thử luôn đi từ Chợ Bến Thành,
+kể cả khi máy ảo đã có vị trí.)
+
+- Màn 06 / 07 (27/11, QĐ-042): **tìm điểm** và **vị trí thật**.
+  - Bấm ô "Giao tới đâu?" để tìm. Bấm dòng điểm đi / đến ở màn chọn tuyến để đổi. Tìm trên API bằng dữ liệu OSM, không gọi dịch vụ ngoài.
+  - Gõ không dấu, viết tắt (ĐH, BV, THPT) và số nhà đầu hẻm đều được. "Gần đây" lưu trên máy (tối đa 6).
+  - "Chọn trên bản đồ" rồi giữ lâu để đặt điểm đi hoặc điểm giao.
+  - Nút vị trí:
+    - lần đầu hiện thẻ giải thích, rồi tới hộp thoại quyền của Android;
+    - có vị trí trong vùng thì điểm đi là chỗ bạn đứng ("gần …");
+    - ngoài vùng thì hiện thẻ và dùng điểm mẫu.
+  - Thử trên máy ảo: `adb -s emulator-5600 emu geo fix 106.6952 10.7765` (kinh độ trước). Máy ảo mặc định ở Mỹ nên sẽ ra thẻ "ngoài vùng".
+  - Unit test thêm `KhoangCachTest` (2 test).
 
 ## Chưa có (bước sau)
 
-- GPS thật, tìm địa chỉ.
 - Lịch sử, cài đặt.
 - Lớp điểm ngập.
 - Gói bản đồ offline.

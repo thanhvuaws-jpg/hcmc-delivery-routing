@@ -15,6 +15,7 @@ python tim_doi_tuyen.py ra/du_lieu.json ra/doi_tuyen.json               # lần 
 python ve_ban_do.py ra/du_lieu.json ra/doi_tuyen.json ra/nen           # 5 nền bản đồ 720×1600
 python tinh_so.py ra/du_lieu.json ra/doi_tuyen.json ra/nen/vi_tri.json ra/so.json
 python dung_html.py ra                                                  # ra/nen_tang.html, ra/man_hinh.html
+python man_tim.py ra                                                    # ra/man_tim.html: màn 06 tìm, 07 vị trí (QĐ-042)
 python chu_de_truong.py ra                                              # ra/truong.html
 python xem.py ra/du_lieu.json                                           # in tóm tắt số liệu
 ```
@@ -27,3 +28,6 @@ Lưu ý:
 - OSM có chỗ gõ "Ð" (U+00D0) thay cho "Đ" (U+0110) trong tên đường (vd "Hẻm 595 Nguyễn Ðình Chiểu"): `sach()` thay khi hiển thị.
   Code app thật cũng phải làm vậy.
 - Màu vàng đồng của chủ đề trường (#B3995D) chỉ để trang trí, không vẽ lên lớp kẹt xe (khác màu "đông" #E8A23A).
+- `chung.py`: màu (CSS), icon, logo, thanh trạng thái dùng chung cho `dung_html.py` và `man_tim.py`. Icon mới của màn 06–07
+  khai trong `man_tim.py`, đã đổi sang vector Android (`res/drawable/ic_hoc.xml`, ...).
+- Màn 06–07 (`ra/man_tim.html`) chưa đưa lên Figma (hết lượt MCP tháng 11).

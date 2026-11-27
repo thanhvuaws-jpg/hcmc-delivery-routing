@@ -1,8 +1,13 @@
 package vn.neket.app
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
@@ -53,10 +58,14 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import vn.neket.app.du_lieu.LoiApi
 import vn.neket.app.du_lieu.PhuongAn
+import vn.neket.app.du_lieu.ViTriThat
 import vn.neket.app.giao_dien.Chip
 import vn.neket.app.giao_dien.Chu
+import vn.neket.app.giao_dien.DongDiemDi
 import vn.neket.app.giao_dien.Icon24
 import vn.neket.app.giao_dien.KhayDuoi
+import vn.neket.app.giao_dien.KhayViTri
+import vn.neket.app.giao_dien.ManTim
 import vn.neket.app.giao_dien.LopBanDo
 import vn.neket.app.giao_dien.ManDanDuong
 import vn.neket.app.giao_dien.Mau
@@ -92,17 +101,43 @@ fun UngDung(vm: MoHinhManHinh = viewModel(), chuyenThu: Triple<Double, Double, S
         if (chuyenThu != null && vm.trangThai is TrangThai.SanSang && vm.diemDen == null)
             vm.moChuyenThu(chuyenThu.first to chuyenThu.second, chuyenThu.third)
     }
-    BackHandler(enabled = vm.diemDen != null) { if (vm.chuyen != null) vm.ketThucDi() else vm.boChonTuyen() }
+    // Vị trí thật (màn 07): chỉ xin quyền khi người dùng bấm; đã có quyền thì lấy lặng lẽ một lần lúc mở app.
+    val ctx = LocalContext.current
+    val layViTri: (Boolean, Boolean) -> Unit = { imLang, layMoi ->
+        vm.batDauLayViTri(); ViTriThat.lay(ctx, layMoi) { vm.nhanViTri(it, imLang) }
+    }
+    val xinQuyen = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { kq ->
+        if (kq.values.any { it }) layViTri(false, false) else vm.theViTri = TheViTri.TuChoi
+    }
+    // Bấm nút vị trí: luôn lấy lại (vị trí biết trong 2 phút thì dùng luôn, ViTriThat) rồi đưa bản đồ về đó.
+    val bamViTri: () -> Unit = { if (ViTriThat.coQuyen(ctx)) layViTri(false, false) else vm.theViTri = TheViTri.XinQuyen }
+    LaunchedEffect(Unit) { if (ViTriThat.coQuyen(ctx)) layViTri(true, false) }
+
+    BackHandler(enabled = vm.diemDen != null || vm.dangTim != null || vm.theViTri != null) {
+        when {
+            vm.theViTri != null -> vm.theViTri = null
+            vm.dangTim != null -> vm.dongTim()
+            vm.chuyen != null -> vm.ketThucDi()
+            else -> vm.boChonTuyen()
+        }
+    }
     Box(Modifier.fillMaxSize().background(Mau.nen)) {
         BanDo(vm)
         when (val tt = vm.trangThai) {
             is TrangThai.Loi -> Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 110.dp)) { TheLoi(tt.loi) { vm.napLai() } }
             else -> when {
                 vm.chuyen != null -> ManDanDuong(vm)
-                vm.diemDen == null -> TrangChu(vm)
+                vm.dangTim != null -> ManTim(vm) { vm.dongTim(); bamViTri() }
+                vm.diemDen == null -> TrangChu(vm, bamViTri)
                 else -> ChonTuyen(vm)
             }
         }
+        if (vm.chuyen == null) KhayViTri(vm,
+            onChoPhep = { vm.theViTri = null; xinQuyen.launch(ViTriThat.QUYEN) },
+            onThuLai = { if (ViTriThat.coQuyen(ctx)) layViTri(false, true) else vm.theViTri = TheViTri.XinQuyen },
+            onMoCaiDat = {
+                ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null)))
+            })
     }
 }
 
@@ -140,7 +175,7 @@ private fun BanDo(vm: MoHinhManHinh) {
             map.cameraPosition = CameraPosition.Builder().target(LatLng(10.7745, 106.6890)).zoom(13.2).build()
             val kieu = ctx.assets.open("ban_do_nen.json").bufferedReader().readText()
             map.setStyle(Style.Builder().fromJson(kieu)) { style -> lop = LopBanDo(map, style) }
-            map.addOnMapLongClickListener { p -> vm.chonDiemDen(p.latitude to p.longitude); true }
+            map.addOnMapLongClickListener { p -> vm.giuLau(p.latitude to p.longitude); true }
             map.addOnCameraIdleListener { vm.khungNhin = map.projection.visibleRegion.latLngBounds }
         }
     }
@@ -151,6 +186,8 @@ private fun BanDo(vm: MoHinhManHinh) {
         l?.datKet(vm.doan, lopVe, when { dangDi -> 0.3f; vm.diemDen == null -> 0.9f; else -> 0.45f })
     }
     LaunchedEffect(l, vm.diemDen, dangDi) { l?.datDiem(if (vm.diemDen != null && !dangDi) vm.diemDi else null, vm.diemDen) }
+    LaunchedEffect(l, vm.viTri) { l?.datViTri(vm.viTri?.takeIf { vm.trongVung(it) }) }
+    LaunchedEffect(l, vm.nhinViTri) { if (vm.nhinViTri > 0 && vm.diemDen == null) vm.viTri?.let { l?.bayToi(it) } }
     LaunchedEffect(l, vm.tuyen, vm.chon, dangDi) { l?.datTuyen(if (dangDi) emptyList() else vm.tuyen?.phuongAn?.values.orEmpty(), vm.chon) }
     LaunchedEffect(l, vm.tuyen) {
         val t = vm.tuyen ?: return@LaunchedEffect
@@ -175,16 +212,16 @@ private fun BanDo(vm: MoHinhManHinh) {
 // ───────────────────────── Màn 01 / 05: kẹt xe bây giờ & dự báo ─────────────────────────
 
 @Composable
-private fun TrangChu(vm: MoHinhManHinh) {
+private fun TrangChu(vm: MoHinhManHinh, bamViTri: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            TheTrang(Modifier.fillMaxWidth()) {
+            TheTrang(Modifier.fillMaxWidth().bamDuoc { vm.moTim(OTim.DEN) }) {
                 Row(Modifier.height(54.dp).padding(start = 10.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Image(painterResource(R.drawable.ic_logo), null, Modifier.size(34.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Giao tới đâu?", style = Chu.than, color = Mau.mucMo)
-                        Text("Giữ lâu trên bản đồ để chọn điểm giao", style = Chu.chuThich)
+                        Text("Tên chỗ, tên đường, số hẻm…", style = Chu.chuThich, maxLines = 1)
                     }
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Mau.nen), contentAlignment = Alignment.Center) {
                         Icon24(R.drawable.ic_tim, Mau.muc, 20.dp)
@@ -201,12 +238,14 @@ private fun TrangChu(vm: MoHinhManHinh) {
                     Text("Đang xem dự báo · ${vm.tam} phút nữa", style = Chu.phu, color = Color.White)
                 }
             }
+            vm.goiYGiuLau?.let { ChipMoi(it, Mau.nhan) }
+            if (vm.dangLayViTri) ChipMoi("Đang lấy vị trí…", Mau.nhan)
             if (vm.trangThai is TrangThai.DangNap) ChipMoi("Đang nạp kẹt xe từ API…", Mau.dong)
             if (lop == null && vm.tam != 0 && vm.loiDuBao == null) ChipMoi("Đang nạp dự báo…", Mau.dong)
         }
         Column(Modifier.align(Alignment.BottomCenter)) {
             Box(Modifier.fillMaxWidth().padding(end = 12.dp, bottom = 12.dp), contentAlignment = Alignment.CenterEnd) {
-                NutTron(R.drawable.ic_dinh_vi, Mau.nhan) { }
+                NutTron(R.drawable.ic_dinh_vi, Mau.nhan) { bamViTri() }
             }
             KhayDuoi { NoiDungKhayKet(vm) }
         }
@@ -280,18 +319,17 @@ private fun ChonTuyen(vm: MoHinhManHinh) {
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Mau.nen).bamDuoc { vm.boChonTuyen() },
                         contentAlignment = Alignment.Center) { Icon24(R.drawable.ic_quay_lai, Mau.muc, 20.dp) }
                     Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.size(10.dp).clip(CircleShape).background(Color.White).border(2.5.dp, Mau.muc, CircleShape))
-                            Text("${vm.tenDiemDi} (điểm đi mẫu)", style = Chu.thanVua, color = Mau.muc, maxLines = 1)
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.size(10.dp).clip(CircleShape).background(Mau.ket))
-                            Text("Điểm đã chọn  ${String.format(java.util.Locale.US, "%.5f, %.5f", den.first, den.second)}",
-                                style = Chu.thanVua, color = Mau.muc, maxLines = 1)
+                        DongDiemDi(vm, Modifier.fillMaxWidth().bamDuoc { vm.moTim(OTim.DI) })
+                        Box(Modifier.padding(start = 22.dp).fillMaxWidth().height(1.dp).background(Mau.vien))
+                        Row(Modifier.fillMaxWidth().height(42.dp).bamDuoc { vm.moTim(OTim.DEN) },
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(Modifier.size(12.dp).clip(CircleShape).background(Mau.ket))
+                            Text(vm.tenDiemDen ?: String.format(java.util.Locale.US, "Điểm đã chọn  %.5f, %.5f", den.first, den.second),
+                                style = Chu.thanVua, color = Mau.muc, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     }
                 }
+                vm.goiYGiuLau?.let { Spacer(Modifier.height(6.dp)); Text(it, style = Chu.phu, color = Mau.nhanDam) }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     // Bấm để đổi giờ đi: mới nhất / chạy lại một lúc trong dữ liệu đã thu (có lần chụp sau đó để kiểm tra lại).

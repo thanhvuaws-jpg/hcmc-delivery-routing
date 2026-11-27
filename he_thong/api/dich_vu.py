@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ba_phuong_an import DinhTuyen  # noqa: E402
 from chi_dan import chi_dan, ten_theo_doan  # noqa: E402
 from mo_hinh_toc_do import MoHinhTocDo, R_SAN  # noqa: E402
+import tim_dia_diem  # noqa: E402
 
 BAC = os.path.join(GOC, 'du_lieu', 'bac')
 SILVER = os.path.join(BAC, 'tomtom_canh')
@@ -87,6 +88,33 @@ class DichVu:
         self._du_bao = None
         self._doan_cua = pd.read_parquet(os.path.join(BAC, 'canh_doan.parquet'))['doan'].to_numpy()
         self.cac_ngay = sorted(os.path.basename(t)[:10] for t in glob.glob(os.path.join(SILVER, '*.parquet')))
+        # Bộ tìm địa điểm (QĐ-042) dựng ~4 s: dựng ngầm ngay khi khởi động để lần tìm đầu không phải chờ.
+        self._bo_tim, self._loi_bo_tim = None, None
+        self._xong_bo_tim = threading.Event()
+        threading.Thread(target=self._dung_bo_tim, daemon=True).start()
+
+    def _dung_bo_tim(self):
+        try:
+            self._bo_tim = tim_dia_diem.dung_tu_tep(self.d.bd.G)
+        except Exception as e:                                         # thiếu tệp OSM: chỉ phần tìm báo lỗi
+            self._loi_bo_tim = e
+        finally:
+            self._xong_bo_tim.set()
+
+    @property
+    def bo_tim(self):
+        self._xong_bo_tim.wait(60)
+        if self._bo_tim is None:
+            raise LoiYeuCau(f'Chua tim duoc dia diem: {self._loi_bo_tim or "dang dung chi muc"}.')
+        return self._bo_tim
+
+    # ── Tìm địa điểm (OSM, không gọi dịch vụ ngoài) ──
+    def tim_dia_diem(self, q, vi=None, kinh=None, so=8):
+        return {'q': q, 'ket_qua': self.bo_tim.tim(q, vi, kinh, so), 'nguon': 'OpenStreetMap'}
+
+    def ten_diem(self, vi, kinh):
+        self._kiem_diem('can goi ten', (vi, kinh))
+        return self.bo_tim.ten_diem(vi, kinh)
 
     # ── Dữ liệu có tới đâu, chọn lần chụp ──
     def _cac_khung(self, ngay):

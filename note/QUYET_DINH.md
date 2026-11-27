@@ -1551,3 +1551,52 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
     - "Đổi đường" thì lệnh rẽ chuyển sang tuyến mới (Phạm Viết Chánh → Hùng Vương);
     - "Giữ đường cũ" thì tới nơi: chạy lại 23,9 phút, dự kiến lúc đi 23,8 phút.
   - Unit test xe ảo 6/6.
+
+## QĐ-042 — Tìm địa điểm không gọi dịch vụ ngoài (OSM có sẵn) + vị trí thật bằng LocationManager, chỉ xin khi bấm (27/11/2026)
+
+- **Người dùng** (27/11): "commit rồi làm tiếp đi" sau màn 03/04. Việc kế theo QĐ-041: GPS / tìm địa chỉ.
+- **Tìm địa điểm** (`he_thong/api/tim_dia_diem.py`, API `POST /api/tim-dia-diem`, `POST /api/ten-diem`):
+  - Nguồn: dữ liệu OSM đề tài đã tải.
+    - 4.146 địa điểm có tên trong vùng 30 ô TomTom (`du_lieu/ban_do/osm_poi_vung_tomtom.json`, Overpass 30/10).
+    - Đường / hẻm của đồ thị xe máy, gom cạnh cùng tên nối nhau.
+    - Tổng 26.297 mục; dựng chỉ mục ~4,4 s, dựng ngầm lúc API khởi động; mỗi lần tìm dưới 10 ms.
+  - So khớp:
+    - bỏ dấu, "Ð" → "Đ", mở chữ tắt (ĐH, BV, THPT, TTTM, Q1…);
+    - từ cuối khớp dở (đang gõ);
+    - xếp theo độ khớp + loại (đại học, bệnh viện, chợ trước trạm xe buýt) + gần điểm tham chiếu;
+    - gộp trùng: trạm xe buýt mang tên địa điểm vừa ra, khúc rời của cùng một đường.
+  - Hẻm OSM mang số nhà đầu hẻm, nên "324 Dương Bá Trạc" tìm được. Không có số nhà từng căn.
+  - Tên điểm giữ lâu: địa điểm trong 70 m, không thì đường gần nhất trong 150 m.
+  - Dùng POST: câu gõ và tọa độ (có thể là vị trí người dùng) không nằm trên URL / nhật ký truy cập của uvicorn.
+  - **Phương án bỏ:**
+    - Nominatim công khai: chính sách cấm tự hoàn thành khi gõ, tối đa 1 yêu cầu/giây, và gửi câu gõ ra ngoài.
+    - Photon / Google Places: phụ thuộc dịch vụ ngoài, Google cần khóa và tốn tiền.
+  - **Hạn chế đã thấy:** tệp địa điểm không có sân bay, công viên, bảo tàng (Overpass 30/10 không lấy `aeroway`, `leisure`, `tourism=museum`).
+    - Ví dụ: "tan son nhat" chỉ ra trường học và trạm xe buýt "Sân bay Quốc tế Tân Sơn Nhất".
+    - Muốn thêm thì tải lại bằng `thu_thap/tai_osm.py` (chưa làm, cần người dùng đồng ý).
+- **Vị trí thật** (`du_lieu/ViTriThat.kt`):
+  - LocationManager của Android, không cần Google Play Services.
+  - Chỉ xin quyền khi người dùng bấm nút vị trí. Trước hộp thoại hệ thống có thẻ tự vẽ giải thích lý do (màn 07).
+  - Đã có quyền thì lấy lặng lẽ một lần lúc mở app; không được thì thôi, không bật thẻ.
+  - Ngoài vùng 30 ô: hiện thẻ, điểm đi về điểm mẫu Chợ Bến Thành. Khoảng cách xa tính trên mặt cầu.
+  - Vị trí không lưu lại.
+- **Gần đây:** 6 chỗ chọn gần nhất, lưu trong SharedPreferences trên máy.
+- **Điểm đi** giờ có 3 nguồn: điểm mẫu, vị trí thật, tự chọn (ô tìm / "Chọn trên bản đồ" rồi giữ lâu). Vị trí thật tới sau không đè điểm tự chọn.
+- **Thiết kế:** `thiet_ke_app/man_tim.py` dựng 4 khung HTML (06 tìm chưa gõ / đang gõ, 07 xin vị trí / ngoài vùng) theo bộ màu trang 01.
+  - Phần dùng chung tách ra `thiet_ke_app/chung.py`; dựng lại `man_hinh.html`, `nen_tang.html` giống từng byte.
+  - Chưa đưa lên Figma (hết lượt tháng).
+- **Kiểm** (27/11 ~15:50 → 16:05, máy ảo `NeKet_ThucTap` + API local, dữ liệu tới 26/11 20:05):
+  - pytest 91/91 (thêm 9 test `test_tim_dia_diem.py`); unit test app 8/8 (thêm `KhoangCachTest`).
+  - Kết quả tìm:
+    - "bach khoa", "ĐH Bách Khoa" → Trường ĐH Bách khoa (268 Lý Thường Kiệt) đứng đầu;
+    - "bv tu du" → Bệnh viện Từ Dũ, cách vị trí 1,3 km;
+    - "nguyen dinh ch" → 8 kết quả, Nguyễn Đình Chiểu (đường 4,0 km) đầu;
+    - "324 duong ba trac" → Hẻm 324 Dương Bá Trạc.
+  - Tên điểm:
+    - giữ lâu ở (10,7726; 106,658) → "Lý Thường Kiệt";
+    - vị trí máy ảo (10,7765; 106,6952) → "gần Huyền Trân Công Chúa" (98 m).
+  - Ngoài vùng (máy ảo đặt Mountain View):
+    - lần đầu báo SAI 23.435 km vì dùng công thức phẳng;
+    - sửa sang haversine được 12.633 km;
+    - kiểm độc lập: vectơ 3D 12.632,8 km, Vincenty WGS84 12.648,1 km.
+  - Chuyến thử debug (luôn đi từ Chợ Bến Thành) vẫn ra 23,9 / 23,1 / 26,3 phút như QĐ-041.

@@ -20,7 +20,8 @@ class LoiApi(val loai: Loai, message: String) : Exception(message) {
     enum class Loai { KHONG_KET_NOI, CAN_MAT_KHAU, YEU_CAU_SAI, MAY_CHU }
 }
 
-data class ThongTin(val moiNhat: String, val khoangDuBao: Pair<String, String>?)
+/** vung: nam, tây, bắc, đông của vùng bản đồ có dữ liệu (30 ô TomTom). */
+data class ThongTin(val moiNhat: String, val khoangDuBao: Pair<String, String>?, val vung: DoubleArray?)
 
 /** Đoạn đường chính (API /api/hinh-doan): hình [vĩ, kinh] + chiều dài và điểm giữa để tính "quanh bạn". */
 class Doan(val id: Int, val vi: DoubleArray, val kinh: DoubleArray) {
@@ -82,6 +83,40 @@ data class KetQuaTinhLai(
     val moi: DanDuong?,
 )
 
+/**
+ * Một kết quả tìm (/api/tim-dia-diem, QĐ-042) hoặc tên một điểm (/api/ten-diem). Nguồn OSM, tìm ngay trên API.
+ * nhom: hoc | y_te | mua_sam | tho_tu | xe | duong | khac (chọn icon). dam: các khúc của tên khớp câu gõ (in đậm).
+ */
+data class DiaDiem(
+    val ten: String, val nhan: String, val nhom: String, val phu: String,
+    val vi: Double, val kinh: Double, val cachM: Int? = null, val dam: List<IntRange> = emptyList(),
+) {
+    val diem: Pair<Double, Double> get() = vi to kinh
+
+    /** Lưu "gần đây" trên máy (không gửi đi đâu). */
+    fun json(): JSONObject = JSONObject().put("ten", ten).put("nhan", nhan).put("nhom", nhom).put("phu", phu)
+        .put("vi", vi).put("kinh", kinh)
+
+    companion object {
+        fun tuJson(j: JSONObject) = DiaDiem(
+            ten = j.getString("ten"), nhan = j.optString("nhan"), nhom = j.optString("nhom", "khac"),
+            phu = j.optString("phu"), vi = j.getDouble("vi"), kinh = j.getDouble("kinh"),
+            cachM = if (j.isNull("cach_m") || !j.has("cach_m")) null else j.getInt("cach_m"),
+            dam = j.optJSONArray("dam")?.let { a -> (0 until a.length()).map { a.getJSONArray(it).let { k -> k.getInt(0) until k.getInt(1) } } }
+                ?: emptyList(),
+        )
+    }
+}
+
+/** Khoảng cách theo mặt cầu (haversine), cho khoảng xa: công thức phẳng ở dưới sai hẳn khi cách hàng nghìn km. */
+fun khoangCachCauM(a1: Double, b1: Double, a2: Double, b2: Double): Double {
+    val p1 = Math.toRadians(a1); val p2 = Math.toRadians(a2)
+    val dp = p2 - p1; val dl = Math.toRadians(b2 - b1)
+    val h = Math.sin(dp / 2).let { it * it } + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2).let { it * it }
+    return 2 * 6_371_000.0 * Math.asin(Math.sqrt(h.coerceIn(0.0, 1.0)))
+}
+
+/** Xấp xỉ phẳng, đủ cho trong thành phố (vài chục km). */
 fun khoangCachM(a1: Double, b1: Double, a2: Double, b2: Double): Double {
     val dy = (a2 - a1) * 110574.0
     val dx = (b2 - b1) * 111320.0 * cos(Math.toRadians((a1 + a2) / 2))
@@ -122,7 +157,9 @@ class ApiNeKet(private val goc: String, private val matKhau: String) {
     suspend fun thongTin(): ThongTin {
         val j = JSONObject(goi("/api/thong-tin"))
         val kd = j.optJSONArray("khoang_du_bao")
-        return ThongTin(j.getString("moi_nhat"), kd?.let { it.getString(0) to it.getString(1) })
+        val v = j.optJSONArray("vung")?.takeIf { it.length() == 4 }
+        return ThongTin(j.getString("moi_nhat"), kd?.let { it.getString(0) to it.getString(1) },
+            v?.let { a -> DoubleArray(4) { a.getDouble(it) } })
     }
 
     suspend fun hinhDoan(): List<Doan> = withContext(Dispatchers.Default) {
@@ -191,6 +228,23 @@ class ApiNeKet(private val goc: String, private val matKhau: String) {
             rBiet = j.optJSONArray("r_biet")?.let { a -> IntArray(a.length()) { if (a.isNull(it)) 100 else a.getInt(it) } },
             moi = j.optJSONObject("dan_duong")?.let { docDanDuong(it) },
         )
+    }
+
+    /**
+     * Tìm địa điểm / đường theo tên. gan: điểm tham chiếu để xếp chỗ gần lên trước và tính cach_m.
+     * Gửi bằng POST: câu gõ và toạ độ không nằm trên URL (không vào nhật ký truy cập của API).
+     */
+    suspend fun timDiaDiem(q: String, gan: Pair<Double, Double>?, so: Int = 8): List<DiaDiem> {
+        val yc = JSONObject().put("q", q).put("so", so)
+        if (gan != null) yc.put("vi", gan.first).put("kinh", gan.second)
+        val a = JSONObject(goi("/api/tim-dia-diem", yc)).getJSONArray("ket_qua")
+        return (0 until a.length()).map { DiaDiem.tuJson(a.getJSONObject(it)) }
+    }
+
+    /** Tên chỗ gần một điểm: địa điểm trong 70 m, không thì đường gần nhất, không nữa thì "Điểm đã chọn". */
+    suspend fun tenDiem(p: Pair<Double, Double>): DiaDiem {
+        val j = JSONObject(goi("/api/ten-diem", JSONObject().put("vi", p.first).put("kinh", p.second)))
+        return DiaDiem.tuJson(j.put("phu", j.optString("nhan")))
     }
 
     /** 3 phương án (/api/tuyen) + km đang kẹt của từng phương án (/api/dan-duong, gọi song song). */

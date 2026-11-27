@@ -16,6 +16,9 @@ Mật khẩu (QĐ-017; dữ liệu TomTom gói Evaluation không được mở c
   GET  /api/tinh-trang?luc=     r từng đoạn ở lần chụp gần thời điểm đó
   GET  /api/du-bao?luc=&tam=30  r dự báo (GBM + hồ sơ, ngoài mẫu) từng đoạn cho 15/30/45/60 phút tới (QĐ-028)
   GET  /api/ngap                điểm dễ ngập đã ghép vào bản đồ
+  POST /api/tim-dia-diem        tìm địa điểm / đường theo tên (OSM, không gọi dịch vụ ngoài; QĐ-042)
+  POST /api/ten-diem            tên chỗ gần một điểm (địa điểm trong 70 m, không thì đường gần nhất)
+  (Hai đường này dùng POST để câu gõ và tọa độ — có thể là vị trí người dùng — không nằm trên URL / nhật ký truy cập.)
   POST /api/dan-duong           chỉ dẫn từng chặng + xe ảo chạy lại trên số đo thật của một tuyến
   POST /api/tinh-lai            xe đang chạy, có lần chụp mới: giữ tuyến hay đổi tuyến
 
@@ -190,6 +193,28 @@ def du_bao(luc: Optional[str] = Query(None), tam: int = Query(30)):
 @app.get('/api/ngap')
 def ngap():
     return dv.ngap()
+
+
+class YeuCauTim(BaseModel):
+    q: str = Field(..., min_length=1, max_length=80)
+    vi: Optional[float] = None          # điểm tham chiếu (vị trí / tâm bản đồ): xếp chỗ gần lên trước, trả cach_m
+    kinh: Optional[float] = None
+    so: int = Field(8, ge=1, le=20)
+
+
+class YeuCauTenDiem(BaseModel):
+    vi: float
+    kinh: float
+
+
+@app.post('/api/tim-dia-diem')
+def tim_dia_diem(y: YeuCauTim):
+    return dv.tim_dia_diem(y.q, y.vi, y.kinh, y.so)
+
+
+@app.post('/api/ten-diem')
+def ten_diem(y: YeuCauTenDiem):
+    return dv.ten_diem(y.vi, y.kinh)
 
 
 @app.get('/')

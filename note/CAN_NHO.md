@@ -139,6 +139,24 @@
 - MapLibre: gọi `animateCamera(newLatLngZoom)` rồi ngay sau đó `animateCamera(newLatLng)` liên tục (bám xe 5 lần / giây) thì mức zoom không bao giờ tới; lần đầu dùng `moveCamera`.
 - **MapLibre văng trên máy ảo** (26/11): SIGSEGV "fault addr 0x18" ở RenderThread ngay khung hình đầu, cả khi dùng TextureView hay kiểu bản đồ tối giản, cả MapLibre 11.8 lẫn 11.13. Cách chữa: chạy máy ảo với `-gpu host -feature GLESDynamicVersion` (OpenGL ES 3.1). Chạy ẩn (`-no-window`) thì bị ép SwiftShader, vẫn văng → muốn thử app có bản đồ phải mở cửa sổ máy ảo.
 - Build app Android thực tập: `export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"` (java trong PATH là bản 19, AGP 8.7 cần 17+, jbr là 21). `local.properties` dùng dấu `/` (C:/Users/...), dấu `\` bị Java hiểu là ký tự thoát.
+- `MSYS_NO_PATHCONV=1` (cần cho `adb shell ... /sdcard/...` trong Git Bash) mà `export` cho cả chuỗi lệnh thì `./gradlew` hỏng:
+  "Could not find or load main class org.gradle.wrapper.GradleWrapperMain". Chỉ đặt trước riêng lệnh adb (27/11).
+- Heredoc dài có nhiều dấu nháy `'` trong công cụ Bash có lúc vỡ ("unexpected EOF while looking for matching"): viết script ra tệp
+  bằng Write rồi chạy.
+- `adb shell input text` đi qua bàn phím ảo nên bị tự sửa chữ ("bv tu du" → "b to du"). Ô tìm của app đã tắt tự sửa
+  (`autoCorrectEnabled = false`): bàn phím tiếng Anh cũng sửa sai tên đường tiếng Việt.
+- Vị trí máy ảo: `adb emu geo fix <KINH> <VĨ>` (kinh độ trước).
+  - LocationManager chỉ nhận vị trí mới khi đang có ai nghe GPS.
+  - App dùng vị trí biết trong 30 s, nên vừa đổi geo fix rồi bấm nút vị trí ngay có thể vẫn ra chỗ cũ. "Thử lại" thì luôn lấy mới.
+- Khoảng cách phẳng `khoangCachM` (app) / `khoang_cach_m` (API) chỉ đúng trong thành phố.
+  - Mountain View → Bến Thành từng báo 23.435 km; đúng là ~12.640 km (kinh độ chênh qua 180°).
+  - Xa thì dùng `khoangCachCauM` (haversine).
+- `LocationListener` trên Android ≤ 10: tự viết đủ `onStatusChanged` / `onProviderEnabled` / `onProviderDisabled`.
+  - Lý do: thân mặc định chỉ có từ API 30; build với SDK 35 mà thiếu là văng AbstractMethodError trên API 29.
+  - Đây là phòng trước, chưa gặp văng thật.
+- `.gitignore` gốc từng ghi `du_lieu/` → chặn luôn package Kotlin `vn/neket/app/du_lieu` (3 tệp suýt không vào commit 26bfa12).
+  Đã đổi `/du_lieu/`. Trước khi commit chạy `git add -n` / `git check-ignore -v` xem có tệp mã nào bị bỏ sót.
+- `python -I` bỏ thư mục chứa script khỏi `sys.path`: script tự viết mà import tệp cạnh nó (`from chung import ...`) thì chạy không `-I`.
 
 - **Dữ liệu ngoài mẫu lớn dần → dựng X một lần cho cả phần kiểm sẽ tràn RAM 16 GB** (26/11: 12,46 triệu dòng). `du_bao_moi.py` và `kiem_tuan_moi.py` đã dự báo theo lô (`LO_DU_BAO`). Script mới nào gọi `bang.X(...)` trên cả phần kiểm (vd `moc_so_sanh.py`) thì cũng phải chia lô. Đừng chạy script đọc nhiều ngày `tomtom_canh` song song với `cap_nhat_du_lieu.sh`.
 - **Figma gói Starter giới hạn số lần gọi MCP** (hết lượt 26/11 ~21:2x sau ~20 lần gọi trong một buổi). Gom việc: xem trước HTML trên trình duyệt trong app cho thật ổn rồi mới `html_to_figma`; đổi tên / dời bằng một `use_figma` cho mỗi trang; tối đa 3 trang / tệp.

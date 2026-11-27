@@ -1,11 +1,14 @@
 package vn.neket.app
 
+import android.app.Application
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -13,7 +16,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
+import org.json.JSONArray
 import vn.neket.app.du_lieu.ApiNeKet
+import vn.neket.app.du_lieu.DiaDiem
 import vn.neket.app.du_lieu.Doan
 import vn.neket.app.du_lieu.KetQuaTinhLai
 import vn.neket.app.du_lieu.KetQuaTuyen
@@ -21,6 +26,8 @@ import vn.neket.app.du_lieu.LoiApi
 import vn.neket.app.du_lieu.LopMuc
 import vn.neket.app.du_lieu.ThongTin
 import vn.neket.app.du_lieu.ViTriTrenTuyen
+import vn.neket.app.du_lieu.khoangCachCauM
+import vn.neket.app.du_lieu.khoangCachM
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -33,7 +40,21 @@ sealed interface TrangThai {
     data object SanSang : TrangThai
 }
 
-class MoHinhManHinh : ViewModel() {
+/** Điểm đi lấy từ đâu: điểm mẫu (chưa có vị trí), vị trí thật (GPS), hay người dùng tự chọn (tìm / giữ lâu). */
+enum class NguonDi { MAU, VI_TRI, CHON }
+
+/** Ô đang tìm cho điểm nào (màn 06). Giữ lâu trên bản đồ cũng đặt theo ô này. */
+enum class OTim { DI, DEN }
+
+/** Thẻ vị trí đang hiện (màn 07). */
+sealed interface TheViTri {
+    data object XinQuyen : TheViTri
+    data object TuChoi : TheViTri
+    data object KhongLayDuoc : TheViTri
+    data class NgoaiVung(val cachKm: Double) : TheViTri
+}
+
+class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
     val api = ApiNeKet(BuildConfig.API_GOC, BuildConfig.API_MAT_KHAU)
 
     var trangThai by mutableStateOf<TrangThai>(TrangThai.DangNap); private set
@@ -45,10 +66,13 @@ class MoHinhManHinh : ViewModel() {
     var loiDuBao by mutableStateOf<String?>(null); private set
     var khungNhin by mutableStateOf<LatLngBounds?>(null)
 
-    // Chọn tuyến. Chưa có GPS / tìm địa chỉ (bước sau): điểm đi mẫu là Chợ Bến Thành, điểm đến chọn bằng giữ lâu trên bản đồ.
-    val diemDi = 10.77210 to 106.69830
-    val tenDiemDi = "Chợ Bến Thành"
+    // Chọn tuyến. Điểm đi: vị trí thật nếu đã cho quyền và ở trong vùng, hoặc tự chọn; không thì điểm mẫu Chợ Bến Thành.
+    // Điểm đến: ô tìm (màn 06) hoặc giữ lâu trên bản đồ.
+    var diemDi by mutableStateOf(DIEM_MAU); private set
+    var tenDiemDi by mutableStateOf(TEN_DIEM_MAU); private set
+    var nguonDi by mutableStateOf(NguonDi.MAU); private set
     var diemDen by mutableStateOf<Pair<Double, Double>?>(null); private set
+    var tenDiemDen by mutableStateOf<String?>(null); private set
     var tuyen by mutableStateOf<KetQuaTuyen?>(null); private set
     var dangTimTuyen by mutableStateOf(false); private set
     var loiTuyen by mutableStateOf<String?>(null); private set
@@ -64,6 +88,9 @@ class MoHinhManHinh : ViewModel() {
     fun moChuyenThu(den: Pair<Double, Double>, gio: String?) {
         gioDi = gio
         lopTuyen = null
+        // Luôn đi từ Chợ Bến Thành để số khớp chuyến thử ghi trong README / QĐ-041, kể cả khi máy đã có vị trí
+        // (nguồn CHON: vị trí thật tới sau cũng không đè).
+        diemDi = DIEM_MAU; tenDiemDi = TEN_DIEM_MAU; nguonDi = NguonDi.CHON
         gio?.let { g -> viewModelScope.launch { runCatching { lopTuyen = api.tinhTrang(g) } } }
         chonDiemDen(den)
     }
@@ -73,7 +100,118 @@ class MoHinhManHinh : ViewModel() {
         gioDi = GIO_MAU[(k + 1) % GIO_MAU.size].first
         lopTuyen = null
         gioDi?.let { g -> viewModelScope.launch { runCatching { lopTuyen = api.tinhTrang(g) } } }
-        diemDen?.let { chonDiemDen(it) }
+        diemDen?.let { chonDiemDen(it, tenDiemDen) }
+    }
+
+    // ── Tìm điểm (màn 06, QĐ-042) ──
+    var dangTim by mutableStateOf<OTim?>(null); private set
+    var cauTim by mutableStateOf(""); private set
+    var ketQuaTim by mutableStateOf<List<DiaDiem>>(emptyList()); private set
+    var dangGoiTim by mutableStateOf(false); private set
+    var loiTim by mutableStateOf<String?>(null); private set
+    var giuLauLa by mutableStateOf(OTim.DEN); private set
+    var goiYGiuLau by mutableStateOf<String?>(null); private set
+    val ganDay = mutableStateListOf<DiaDiem>()
+    private var viecTim: Job? = null
+    private val kho = app.getSharedPreferences("ne_ket", Context.MODE_PRIVATE)
+
+    fun moTim(o: OTim) {
+        dangTim = o; cauTim = ""; ketQuaTim = emptyList(); loiTim = null; goiYGiuLau = null
+    }
+
+    fun dongTim() { viecTim?.cancel(); dangTim = null; dangGoiTim = false }
+
+    /** Chỗ để xếp kết quả gần trước: vị trí thật (nếu trong vùng), không thì điểm đi. */
+    private fun diemThamChieu(): Pair<Double, Double> = viTri?.takeIf { trongVung(it) } ?: diemDi
+
+    fun goTim(s: String) {
+        cauTim = s; loiTim = null
+        viecTim?.cancel()
+        if (s.isBlank()) { ketQuaTim = emptyList(); dangGoiTim = false; return }
+        viecTim = viewModelScope.launch {
+            delay(220)                                   // gõ liền tay thì chỉ gọi lần cuối
+            dangGoiTim = true
+            try { ketQuaTim = api.timDiaDiem(s, diemThamChieu()) }
+            catch (e: LoiApi) { loiTim = e.message }
+            finally { dangGoiTim = false }
+        }
+    }
+
+    fun chonKetQua(d: DiaDiem) {
+        luuGanDay(d)
+        val o = dangTim ?: OTim.DEN
+        dongTim()
+        if (o == OTim.DI) datDiemDi(d.diem, d.ten, NguonDi.CHON) else chonDiemDen(d.diem, d.ten)
+    }
+
+    /** "Chọn trên bản đồ": đóng ô tìm, lần giữ lâu tới đặt điểm của ô vừa mở. */
+    fun chonTrenBanDo() {
+        giuLauLa = dangTim ?: OTim.DEN
+        goiYGiuLau = "Giữ lâu trên bản đồ để chọn " + if (giuLauLa == OTim.DI) "điểm đi" else "điểm giao"
+        dongTim()
+    }
+
+    fun giuLau(p: Pair<Double, Double>) {
+        if (chuyen != null) return
+        goiYGiuLau = null
+        if (giuLauLa == OTim.DI) { giuLauLa = OTim.DEN; datDiemDi(p, null, NguonDi.CHON) } else chonDiemDen(p)
+    }
+
+    private fun datDiemDi(p: Pair<Double, Double>, ten: String?, nguon: NguonDi) {
+        diemDi = p; nguonDi = nguon
+        tenDiemDi = ten ?: if (nguon == NguonDi.VI_TRI) "Vị trí của bạn" else "Điểm đã chọn"
+        if (ten == null) viewModelScope.launch {
+            runCatching { api.tenDiem(p) }.onSuccess { if (diemDi == p) tenDiemDi = it.ten }
+        }
+        diemDen?.let { chonDiemDen(it, tenDiemDen) }     // đổi điểm đi thì tính lại tuyến
+    }
+
+    fun dungDiemMau() {
+        theViTri = null
+        if (nguonDi != NguonDi.MAU) datDiemDi(DIEM_MAU, TEN_DIEM_MAU, NguonDi.MAU)
+    }
+
+    private fun napGanDay() {
+        runCatching {
+            val a = JSONArray(kho.getString("gan_day", "[]"))
+            ganDay.clear()
+            for (i in 0 until a.length()) ganDay.add(DiaDiem.tuJson(a.getJSONObject(i)))
+        }
+    }
+
+    private fun luuGanDay(d: DiaDiem) {
+        ganDay.removeAll { it.ten == d.ten && khoangCachM(it.vi, it.kinh, d.vi, d.kinh) < 50 }
+        ganDay.add(0, d.copy(cachM = null, dam = emptyList()))
+        while (ganDay.size > GAN_DAY_TOI_DA) ganDay.removeAt(ganDay.lastIndex)
+        kho.edit().putString("gan_day", JSONArray(ganDay.map { it.json() }).toString()).apply()
+    }
+
+    // ── Vị trí thật (màn 07) ──
+    var theViTri by mutableStateOf<TheViTri?>(null)
+    var viTri by mutableStateOf<Pair<Double, Double>?>(null); private set
+    var dangLayViTri by mutableStateOf(false); private set
+    var nhinViTri by mutableIntStateOf(0); private set               // tăng khi cần đưa bản đồ về chỗ người dùng
+
+    fun trongVung(p: Pair<Double, Double>): Boolean {
+        val v = thongTin?.vung ?: VUNG
+        return p.first in v[0]..v[2] && p.second in v[1]..v[3]
+    }
+
+    fun batDauLayViTri() { dangLayViTri = true; theViTri = null }
+
+    /** imLang: lần lấy tự động lúc mở app — không được thì thôi, không bật thẻ nào. */
+    fun nhanViTri(p: Pair<Double, Double>?, imLang: Boolean = false) {
+        dangLayViTri = false
+        if (p == null) { if (!imLang) theViTri = TheViTri.KhongLayDuoc; return }
+        viTri = p
+        if (!trongVung(p)) {
+            if (nguonDi == NguonDi.VI_TRI) datDiemDi(DIEM_MAU, TEN_DIEM_MAU, NguonDi.MAU)   // vị trí cũ không còn đúng
+            if (!imLang) theViTri = TheViTri.NgoaiVung(khoangCachCauM(p.first, p.second, DIEM_MAU.first, DIEM_MAU.second) / 1000)
+            return
+        }
+        theViTri = null
+        nhinViTri++
+        if (nguonDi != NguonDi.CHON) datDiemDi(p, null, NguonDi.VI_TRI)
     }
 
     // ── Dẫn đường (màn 03) + đổi tuyến (màn 04) ──
@@ -176,7 +314,7 @@ class MoHinhManHinh : ViewModel() {
 
     val lopDangXem: LopMuc? get() = if (tam == 0) lopBayGio else lopDuBao[tam]
 
-    init { napLai() }
+    init { napLai(); napGanDay() }
 
     fun napLai() {
         trangThai = TrangThai.DangNap
@@ -221,8 +359,12 @@ class MoHinhManHinh : ViewModel() {
         return TyLe(100 * ket / tong, 100 * dg / tong, 100 * th / tong, tong / 1000)
     }
 
-    fun chonDiemDen(p: Pair<Double, Double>) {
+    fun chonDiemDen(p: Pair<Double, Double>, ten: String? = null) {
         diemDen = p
+        tenDiemDen = ten
+        if (ten == null) viewModelScope.launch {
+            runCatching { api.tenDiem(p) }.onSuccess { if (diemDen == p) tenDiemDen = it.ten }
+        }
         tuyen = null; loiTuyen = null; chon = "toi_uu"; dangTimTuyen = true
         viecTuyen?.cancel()
         viecTuyen = viewModelScope.launch {
@@ -241,10 +383,16 @@ class MoHinhManHinh : ViewModel() {
     fun boChonTuyen() {
         viecTuyen?.cancel()
         ketThucDi()
-        diemDen = null; tuyen = null; loiTuyen = null; dangTimTuyen = false; thongBao = null
+        diemDen = null; tenDiemDen = null; tuyen = null; loiTuyen = null; dangTimTuyen = false; thongBao = null
+        giuLauLa = OTim.DEN; goiYGiuLau = null
     }
 
     companion object {
+        val DIEM_MAU = 10.77210 to 106.69830
+        const val TEN_DIEM_MAU = "Chợ Bến Thành"
+        /** Vùng 30 ô TomTom (nam, tây, bắc, đông): lấy theo /api/thong-tin, đây là giá trị dự phòng. */
+        val VUNG = doubleArrayOf(10.721, 106.607, 10.838, 106.748)
+        const val GAN_DAY_TOI_DA = 6
         /** Giờ đi mẫu để chạy lại dữ liệu đã thu (thứ Tư 25/11: ngày thường, đủ 288/288 lượt). */
         val GIO_MAU = listOf<Pair<String?, String>>(
             null to "Mới nhất",

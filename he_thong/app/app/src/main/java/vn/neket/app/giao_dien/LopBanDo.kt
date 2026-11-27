@@ -43,6 +43,7 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style) {
     private val nguonDdQua = GeoJsonSource("dd-qua", RONG)
     private val nguonDdCon = GeoJsonSource("dd-con", RONG)
     private val nguonXe = GeoJsonSource("xe", RONG)
+    private val nguonBan = GeoJsonSource("ban", RONG)            // vị trí thật của người dùng (màn 07)
     private val lopKet: LineLayer
 
     init {
@@ -70,6 +71,12 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style) {
             circleRadius(7f), circleStrokeWidth(3f), circleStrokeColor("#FFFFFF"),
             circleColor(step(get("loai"), color(Color.parseColor(Mau.HEX_MUC)),
                 stop(1, color(Color.parseColor(Mau.HEX_KET)))))))
+        // Ghim "Bạn" như Figma trang 01: chấm xanh viền trắng, quầng nhạt.
+        style.addSource(nguonBan)
+        style.addLayer(CircleLayer("ban-quang", "ban").withProperties(circleRadius(16f), circleColor(Mau.HEX_NHAN),
+            org.maplibre.android.style.layers.PropertyFactory.circleOpacity(0.18f)))
+        style.addLayer(CircleLayer("ban", "ban").withProperties(circleRadius(8f), circleColor(Mau.HEX_NHAN),
+            circleStrokeWidth(3f), circleStrokeColor("#FFFFFF")))
 
         // Dẫn đường (màn 03): đã đi xám; phía trước tô theo điều hệ thống biết (rBiet); chấm xe ảo.
         style.addSource(nguonDdQua); style.addSource(nguonDdCon); style.addSource(nguonXe)
@@ -112,6 +119,14 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style) {
         }
         nguonDdCon.setGeoJson(con.append("]}").toString())
         nguonXe.setGeoJson("{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Point\",\"coordinates\":[$pk,$pv]}}")
+    }
+
+    fun datViTri(p: Pair<Double, Double>?) {
+        nguonBan.setGeoJson(p?.let { "{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Point\",\"coordinates\":[${it.second},${it.first}]}}" } ?: RONG)
+    }
+
+    fun bayToi(p: Pair<Double, Double>, muc: Double = 15.0) {
+        map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.first, p.second), muc), 700)
     }
 
     fun theoXe(p: Pair<Double, Double>, coZoom: Boolean) {
