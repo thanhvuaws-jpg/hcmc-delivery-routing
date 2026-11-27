@@ -156,6 +156,13 @@
   - Đây là phòng trước, chưa gặp văng thật.
 - `.gitignore` gốc từng ghi `du_lieu/` → chặn luôn package Kotlin `vn/neket/app/du_lieu` (3 tệp suýt không vào commit 26bfa12).
   Đã đổi `/du_lieu/`. Trước khi commit chạy `git add -n` / `git check-ignore -v` xem có tệp mã nào bị bỏ sót.
+- Thử GPS trên máy ảo:
+  - `emu geo fix` chỉ tới app khi app ĐANG nghe GPS; gửi trước đó thì app vẫn thấy chỗ cũ.
+  - Ngừng gửi `geo fix` KHÔNG giả được mất GPS: máy ảo tự phát lại vị trí cuối, cách 1–7 s.
+    Muốn giả mất GPS: `adb shell settings put secure location_providers_allowed -gps` (và `-network`), xong `+gps`, `+network` để bật lại.
+  - Script bơm GPS dọc tuyến: lấy tuyến bằng CÙNG tham số app gửi (lần chụp mới nhất, mưa `/api/thoi-tiet`), 1 vị trí / giây.
+  - Build xong nhớ `adb install -r` rồi mới thử: từng thử nhầm bản cũ (27/11).
+- Tuyến API bắt đầu ở nút đường gần điểm đi nhất, có thể cách chỗ đứng hàng chục mét. Mọi phép đo lệch tuyến phải tính khoảng cách ban đầu này.
 - Lớp vẽ chồng nằm DƯỚI tuyến mà hẹp hơn viền tuyến thì bị che hết đúng chỗ tuyến đi qua (vệt ngập, 27/11): làm rộng hơn để lộ hai bên.
   Đoạn ngập trên tuyến có thể là cạnh CUỐI (điểm đến nằm trên đường ngập) → bị ghim điểm đến che; tra `canh` của tuyến trước khi kết luận lỗi.
 - Quy trình `cap_nhat_du_lieu.sh` in MAE từng ngày của dự báo ngoài mẫu: trước đợt train đã đăng ký (QĐ-040) thì ghi log ra tệp và chỉ đọc

@@ -86,8 +86,9 @@ def main():
         return (f'<div style="position:absolute;left:0;top:0;width:360px;height:30px;background:var(--muc)"></div>{tt_bar(True)}')
 
     def the_lenh(mo=False):
-        return (f'<div class="chi-duong" style="top:34px;{"opacity:.5" if mo else ""}"><div class="tren">'
-                f'<div class="o-mui-ten">{ic("re_phai", "#FFFFFF", 40, 2.6)}</div>'
+        nen, o = ('#4A5368', '#6B7488') if mo else ('var(--muc)', 'var(--nhan)')   # mất GPS: thẻ đặc, dịu màu (không trong suốt)
+        return (f'<div class="chi-duong" style="top:34px;background:{nen}"><div class="tren">'
+                f'<div class="o-mui-ten" style="background:{o}">{ic("re_phai", "#FFFFFF", 40, 2.6)}</div>'
                 f'<div><div style="font-size:34px;font-weight:600;letter-spacing:-.02em;line-height:1">{b1["con_m"]} m</div>'
                 f'<div style="font-size:17px;font-weight:500;margin-top:6px;line-height:1.3">Rẽ phải vào {sach(b1["ten"])}</div></div></div>'
                 f'<div class="duoi">{ic("re_trai", "#C9D1E3", 18)}<span>Rồi rẽ trái vào {sach(b2["ten"])}</span>'

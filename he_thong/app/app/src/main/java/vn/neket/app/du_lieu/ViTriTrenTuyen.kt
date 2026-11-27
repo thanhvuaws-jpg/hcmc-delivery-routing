@@ -1,5 +1,8 @@
 package vn.neket.app.du_lieu
 
+import kotlin.math.cos
+import kotlin.math.hypot
+
 /**
  * Vị trí xe ảo dọc một tuyến (chưa có GPS thật — "xe ảo chạy lại tốc độ thật" như web demo, QĐ-018).
  *  - Xe DI CHUYỂN theo `giay` (thời gian thật đã đo khi chạy lại dữ liệu); cạnh không có số thì theo `duKien`.
@@ -99,7 +102,37 @@ class ViTriTrenTuyen(dd: DanDuong) {
         dd = moi; i = 0; tCanh = 0.0
     }
 
+    /**
+     * GPS thật (màn 09): bắt điểm (vĩ, kinh) vào tuyến. Tìm từ LUI_M mét phía sau tới cuaSoM mét phía trước chỗ đang đứng,
+     * lấy điểm gần nhất trên tuyến; GPS nhảy lùi quá LUI_M thì giữ chỗ cũ. Còn dưới DEN_NOI_M mét là tới nơi.
+     * Trả khoảng cách (m) từ điểm GPS tới tuyến — lớn hơn ngưỡng lệch thì nơi gọi tìm đường mới.
+     */
+    fun batVaoTuyen(vi: Double, kinh: Double, cuaSoM: Double = 600.0): Double {
+        if (xong || soCanh == 0) return 0.0
+        val m0 = daDiM
+        val ky = 110574.0
+        val kx = 111320.0 * cos(Math.toRadians(vi))
+        val px = kinh * kx; val py = vi * ky
+        var k = i
+        while (k > 0 && dd.tichLuyM[k] > m0 - LUI_M) k--
+        var tot = Double.MAX_VALUE; var kTot = i; var fTot = 0.0
+        while (k < soCanh && dd.tichLuyM[k] <= m0 + cuaSoM) {
+            val ax = dd.kinh[k] * kx; val ay = dd.vi[k] * ky
+            val dx = dd.kinh[k + 1] * kx - ax; val dy = dd.vi[k + 1] * ky - ay
+            val l2 = dx * dx + dy * dy
+            val f = if (l2 < 1e-9) 0.0 else (((px - ax) * dx + (py - ay) * dy) / l2).coerceIn(0.0, 1.0)
+            val d = hypot(px - ax - f * dx, py - ay - f * dy)
+            if (d < tot - 0.01) { tot = d; kTot = k; fTot = f }
+            k++
+        }
+        if (dd.tichLuyM[kTot] + fTot * dd.dai[kTot] >= m0 - LUI_M) { i = kTot; tCanh = fTot * giayCanh(kTot) }
+        if (conLaiM < DEN_NOI_M) { i = soCanh; tCanh = 0.0 }
+        return tot
+    }
+
     companion object {
+        const val LUI_M = 30.0
+        const val DEN_NOI_M = 20.0
         fun muc(r: Int) = when { r < 0 -> 3; r < 40 -> 0; r < 75 -> 1; else -> 2 }
     }
 }

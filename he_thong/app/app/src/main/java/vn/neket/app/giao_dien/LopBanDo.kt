@@ -168,10 +168,10 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style) {
         map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.first, p.second), muc), 700)
     }
 
-    fun theoXe(p: Pair<Double, Double>, coZoom: Boolean) {
+    fun theoXe(p: Pair<Double, Double>, coZoom: Boolean, ms: Int = 190) {
         // Lần đầu nhảy thẳng tới mức phóng to: hoạt ảnh zoom bị các lệnh bám xe kế tiếp (5 lần/giây) cắt ngang.
         if (coZoom) map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.first, p.second), 16.3))
-        else map.animateCamera(CameraUpdateFactory.newLatLng(LatLng(p.first, p.second)), 190)
+        else map.animateCamera(CameraUpdateFactory.newLatLng(LatLng(p.first, p.second)), ms)
     }
 
     fun nhinDanDuong(c: vn.neket.app.du_lieu.ViTriTrenTuyen, tren: Int, duoi: Int, ngang: Int) {

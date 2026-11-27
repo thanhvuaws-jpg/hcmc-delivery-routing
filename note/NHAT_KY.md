@@ -4,6 +4,23 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 27/11/2026 ~17:55 → 18:30 — commit 4773ddf (mục 1); mục 2: dẫn đường bằng GPS thật (QĐ-044)
+
+- Người dùng "ok": đồng ý lệch tuyến tự tìm lại + commit mục 1 → commit `4773ddf`.
+- Mới / sửa:
+  - `ViTriTrenTuyen.batVaoTuyen`, test `BatGpsTest`;
+  - `ViTriThat.theoDoi` (nghe GPS liên tục);
+  - `MoHinhManHinh`: CheDoDan, nhanViTriDan, timLai, theoDoiGps, kiemLaiGps, chưa-vào-tuyến; điểm đi lấy vị trí mới nhất;
+  - `ManDanDuong`: TheLech, ChipGps, thẻ lệnh dịu màu khi mất GPS, khay ghi GPS;
+  - `ManHinhChinh`: nghe GPS suốt chuyến, camera bám chỗ đứng khi lệch, ghi chú chế độ ở màn chọn tuyến;
+  - `LopBanDo.theoXe(ms)`.
+  - Thiết kế 09c đổi thẻ mờ trong suốt → thẻ đặc dịu màu.
+  - Log debug `NeKetGps` (chỉ bản debug) để soi bắt tuyến.
+- Thử máy ảo: số ở QĐ-044. Hai lỗi bắt được nhờ log:
+  - tìm lại liên tục khi đứng ở điểm đi cách tuyến 54 m;
+  - điểm đi kẹt ở chỗ cũ sau một chuyến.
+- Chưa commit mục 2.
+
 ## 27/11/2026 ~16:15 → 17:50 — kéo dữ liệu hôm nay; mục 1 app: mưa / triều / lớp ngập (QĐ-043); thiết kế mục 2; dọn ổ C
 
 - Người dùng:

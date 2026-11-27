@@ -115,6 +115,13 @@ fun UngDung(vm: MoHinhManHinh = viewModel(), chuyenThu: Triple<Double, Double, S
     val bamViTri: () -> Unit = { if (ViTriThat.coQuyen(ctx)) layViTri(false, false) else vm.theViTri = TheViTri.XinQuyen }
     LaunchedEffect(Unit) { if (ViTriThat.coQuyen(ctx)) layViTri(true, false) }
 
+    // Dẫn bằng GPS thật (màn 09): nghe vị trí liên tục suốt chuyến, dừng khi kết thúc.
+    val danGps = vm.chuyen != null && vm.cheDoDan == CheDoDan.GPS
+    androidx.compose.runtime.DisposableEffect(danGps) {
+        val dung = if (danGps) ViTriThat.theoDoi(ctx) { vm.nhanViTriDan(it) } else ({})
+        onDispose { dung() }
+    }
+
     BackHandler(enabled = vm.diemDen != null || vm.dangTim != null || vm.theViTri != null) {
         when {
             vm.theViTri != null -> vm.theViTri = null
@@ -214,7 +221,11 @@ private fun BanDo(vm: MoHinhManHinh) {
         val c = vm.chuyen
         l?.datDanDuong(c)
         if (c == null) { daZoom = false; return@LaunchedEffect }
-        if (vm.theoXe) { l?.theoXe(c.viTri(), !daZoom); daZoom = true }
+        if (vm.theoXe) {
+            // GPS: lệch tuyến thì bám chỗ người đang đứng, không bám điểm bắt trên tuyến cũ; GPS 1 lần/giây nên lướt chậm hơn.
+            val p = if (vm.lechTuyen) vm.viTri ?: c.viTri() else c.viTri()
+            l?.theoXe(p, !daZoom, if (vm.cheDoDan == CheDoDan.GPS) 900 else 190); daZoom = true
+        }
     }
     LaunchedEffect(l, vm.theoXe) {
         val c = vm.chuyen ?: return@LaunchedEffect
@@ -394,10 +405,17 @@ private fun ChonTuyen(vm: MoHinhManHinh) {
                     }
                     Spacer(Modifier.height(10.dp))
                     vm.loiDanDuong?.let { Text(it, style = Chu.phu, color = Mau.chuKet); Spacer(Modifier.height(8.dp)) }
-                    if (vm.gioDi == null) {
-                        Text("Dữ liệu mới nhất không còn lần chụp nào sau đó, nên xe ảo sẽ không có lần kiểm tra lại. " +
-                            "Bấm ô giờ ở trên để chạy lại một lúc trong dữ liệu đã thu.", style = Chu.chuThich)
-                        Spacer(Modifier.height(8.dp))
+                    when {
+                        vm.coTheDanGps -> {
+                            Text("Dẫn theo GPS thật từ chỗ bạn đứng, kẹt xe lần chụp mới nhất. Lệch tuyến thì tự tìm đường mới; " +
+                                "có đường nhanh hơn thì vẫn hỏi.", style = Chu.chuThich)
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        vm.gioDi == null -> {
+                            Text("Điểm đi không phải chỗ bạn đứng nên chạy bằng xe ảo. Dữ liệu mới nhất không còn lần chụp nào sau đó, " +
+                                "nên sẽ không có lần kiểm tra lại: bấm ô giờ ở trên để chạy lại một lúc trong dữ liệu đã thu.", style = Chu.chuThich)
+                            Spacer(Modifier.height(8.dp))
+                        }
                     }
                     NutChinh(if (vm.dangMoDanDuong) "Đang mở dẫn đường…" else "Bắt đầu đi", icon = R.drawable.ic_xe_may,
                         bat = !vm.dangMoDanDuong) { vm.batDauDi() }

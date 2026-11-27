@@ -1650,3 +1650,38 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
   - vệt ngập nằm dưới tuyến bị tuyến che (cùng bề rộng) → làm rộng hơn viền tuyến (13 ở z15) để lộ hai bên;
   - hàng 3 ô ở màn chọn tuyến bị cắt chữ "Triều tắt" → cho vuốt ngang;
   - câu giải thích phương án thêm lý do "tránh … đường dễ ngập".
+
+## QĐ-044 — Dẫn đường bằng GPS thật (màn 09): lệch tuyến thì TỰ tìm lại, đường nhanh hơn vẫn hỏi (27/11/2026)
+
+- **Người dùng** (27/11): duyệt thiết kế `thiet_ke_app/man_gps.py` (09a / 09b / 09c). Hỏi "lệch tuyến tự tìm lại không hỏi?" → "ok".
+- **Khi nào dẫn bằng GPS:** điểm đi là vị trí thật (trong vùng) và giờ đi "mới nhất". Còn lại vẫn chạy xe ảo như màn 03.
+  - Màn chọn tuyến ghi rõ sẽ chạy bằng gì.
+  - Chọn điểm đến mà điểm đi là "vị trí của bạn" thì lấy vị trí MỚI NHẤT. Trước đó sau một chuyến GPS, điểm đi còn kẹt ở chỗ cũ.
+- **Bắt vị trí vào tuyến** (`ViTriTrenTuyen.batVaoTuyen`):
+  - tìm điểm gần nhất trên tuyến, từ 30 m phía sau tới 600 m phía trước;
+  - GPS nhảy lùi quá 30 m thì giữ chỗ cũ;
+  - còn dưới 20 m là tới nơi.
+  - Số hiển thị (giờ đến, kẹt phía trước, dải màu) vẫn theo `du_kien` / `r_biet` như màn 03.
+- **Lệch tuyến:**
+  - Hai lần GPS liền cách tuyến quá 40 m → TỰ tìm lại tuyến Tối ưu từ chỗ đứng, không hỏi. Lý do: tuyến cũ không đi theo được nữa, và bắt người đang lái bấm nút thì nguy hiểm.
+  - Có đường nhanh hơn trên tuyến đang đi thì VẪN HỎI (QĐ-039).
+  - Chỉ xét lệch SAU KHI đã vào tuyến (cách dưới 40 m một lần). Trước đó chỉ coi là lệch khi càng đi càng xa hơn lúc đầu thêm 40 m.
+    - Lý do: tuyến bắt đầu ở nút đường gần nhất; điểm đi giữa Chợ Bến Thành cách đó 54 m.
+    - Bản đầu chưa có điều này: đứng yên ở chợ thì tìm lại liên tục, 7 lần trong 1 phút.
+- **Mất GPS:** quá 10 s không có vị trí mới:
+  - thẻ lệnh rẽ dịu màu (vẫn đặc, không trong suốt), ô "Mất tín hiệu GPS · đang chờ lại";
+  - không tự đổi, không kiểm tra lại cho tới khi có tín hiệu.
+- **Lần chụp mới:** mỗi 60 s hỏi `/api/thong-tin`. Có lần chụp mới thì `/tinh-lai` từ CUỐI cạnh đang đi (xe đang ở giữa cạnh) và vẫn hỏi nếu nhanh hơn.
+  - Local hiện chưa tự kéo dữ liệu nên lần chụp không đổi. Cần đường cập nhật 5 phút trên VPS, chưa làm.
+- **Kiểm** (27/11 18:07 → 18:24, máy ảo + script bơm GPS giả 20 m/s, `scratchpad/chay_gps_gia.py`, không lên git):
+  - Bến Thành → ĐH Bách khoa (tuyến 5.749 m), đứng yên ở chợ 9 s trước khi đi: không tìm lại lần nào.
+    Ra tới đường: cách tuyến 0,0–0,3 m suốt chặng.
+  - Quên chếch phải vào Lương Hữu Khánh, đi thẳng: 2 lần GPS cách tuyến 43,6 / 57,8 m → tìm lại đúng 1 lần (tuyến mới 4.466 m) → tới nơi.
+    Thẻ "Đã đến nơi" ghi tìm lại / đổi 1 / 0.
+  - Lệch ngang 70 m: thẻ "Bạn đã ra khỏi tuyến · Cách tuyến 70 m · sắp tìm / đang tìm đường mới…" rồi sang tuyến mới.
+  - Mất GPS: tắt dịch vụ vị trí của máy ảo 11,5 s → hiện đúng trạng thái 09c; đã bật lại (gps,network).
+  - Unit test app 12/12 (thêm `BatGpsTest` 4 test).
+- **Phương án bỏ:**
+  - hỏi trước khi tìm lại lúc lệch tuyến;
+  - ngưỡng lệch 1 lần GPS (một điểm nhiễu là tìm lại);
+  - dùng Google Play Services (FusedLocation): app chạy bằng LocationManager, không phụ thuộc dịch vụ Google.

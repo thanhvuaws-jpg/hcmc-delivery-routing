@@ -25,6 +25,23 @@ object ViTriThat {
 
     fun coQuyen(ctx: Context): Boolean = QUYEN.any { ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED }
 
+    /** Theo dõi liên tục (~1 giây/lần) khi dẫn đường GPS; trả hàm dừng. GPS tắt thì dùng mạng. */
+    @SuppressLint("MissingPermission")
+    fun theoDoi(ctx: Context, nhan: (Pair<Double, Double>) -> Unit): () -> Unit {
+        if (!coQuyen(ctx)) return {}
+        val lm = ctx.getSystemService(LocationManager::class.java)
+        val nghe = object : LocationListener {
+            override fun onLocationChanged(l: Location) = nhan(l.latitude to l.longitude)
+            @Deprecated("API cũ") override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
+            override fun onProviderEnabled(p: String) {}
+            override fun onProviderDisabled(p: String) {}
+        }
+        val nhaCC = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).firstOrNull { lm.isProviderEnabled(it) }
+            ?: return {}
+        runCatching { lm.requestLocationUpdates(nhaCC, 1000L, 0f, nghe, Looper.getMainLooper()) }
+        return { lm.removeUpdates(nghe) }
+    }
+
     /** Gọi xong(vĩ, kinh) đúng MỘT lần trên luồng giao diện; null nếu tắt định vị / quá CHO_TOI_DA_MS không có. */
     @SuppressLint("MissingPermission")
     fun lay(ctx: Context, layMoi: Boolean = false, xong: (Pair<Double, Double>?) -> Unit) {

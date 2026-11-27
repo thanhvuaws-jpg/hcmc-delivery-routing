@@ -63,9 +63,17 @@ kể cả khi máy ảo đã có vị trí.)
   - Trang chủ có hai nút "Điểm dễ ngập", "Triều cường" để vẽ lớp ngập (danh sách PC08 06/10/2026, `/api/ngap`).
     Mưa nét liền, triều nét đứt. Bấm vào đoạn tô để đọc mô tả.
 
+- Dẫn đường bằng GPS thật (27/11, QĐ-044):
+  - Điểm đi là vị trí của bạn và giờ đi "mới nhất" thì dẫn theo GPS; còn lại vẫn xe ảo.
+  - Lệch tuyến quá 40 m (2 lần liền) thì tự tìm đường mới. Có đường nhanh hơn thì vẫn hỏi.
+  - Quá 10 giây không có GPS: báo mất tín hiệu, không tự đổi tuyến.
+  - Thử trên máy ảo: bơm vị trí bằng `adb emu geo fix <kinh> <vĩ>` mỗi giây dọc tuyến. Giả mất GPS bằng cách tắt dịch vụ vị trí
+    (`settings put secure location_providers_allowed -gps`), xem `note/CAN_NHO.md`.
+
 ## Chưa có (bước sau)
 
 - Lịch sử, cài đặt.
+- Đường cập nhật 5 phút trên máy chủ (để lần chụp mới tới được app khi dẫn GPS).
 - Lớp điểm ngập.
 - Gói bản đồ offline.
 

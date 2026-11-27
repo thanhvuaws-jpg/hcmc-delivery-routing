@@ -51,6 +51,9 @@ enum class OTim { DI, DEN }
 /** Mưa đưa vào bộ định tuyến: theo trời lúc đi (Open-Meteo, /api/thoi-tiet) hoặc người dùng giả sử. */
 enum class CheDoMua(val mm: Double?) { THEO_TROI(null), KHONG(0.0), VUA(3.0), TO(10.0) }
 
+/** Dẫn đường bằng xe ảo chạy lại dữ liệu đã thu (màn 03) hay bằng GPS thật (màn 09). */
+enum class CheDoDan { XE_AO, GPS }
+
 /** Thẻ vị trí đang hiện (màn 07). */
 sealed interface TheViTri {
     data object XinQuyen : TheViTri
@@ -287,11 +290,37 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
     private var duKienBanDauPhut = 0.0
     private var viecChay: Job? = null
 
-    val gioAo: LocalDateTime get() = gioBatDau.plusNanos((tAo * 1e9).toLong())
+    // ── GPS thật (màn 09) ──
+    var cheDoDan by mutableStateOf(CheDoDan.XE_AO); private set
+    var cachTuyenM by mutableStateOf(0.0); private set                // GPS cách tuyến bao xa (m)
+    var dangTimLai by mutableStateOf(false); private set
+    var soLanTimLai by mutableIntStateOf(0); private set
+    var matGps by mutableStateOf(false); private set
+    var lanChupBiet by mutableStateOf<String?>(null); private set     // lần chụp kẹt xe tuyến đang theo
+    private var lanCuoiGps = 0L
+    private var demLech = 0
+    // Tuyến bắt đầu ở nút đường gần điểm đi nhất, có thể cách chỗ đứng hàng chục mét (giữa Chợ Bến Thành: 54 m, thử 27/11).
+    // Chưa "vào tuyến" (chưa lần nào cách dưới LECH_M) thì chỉ coi là lệch khi càng đi càng xa hơn lúc đầu thêm LECH_M.
+    private var daVaoTuyen = false
+    private var cachBanDau = -1.0
+    var dangLech by mutableStateOf(false); private set
+    private var batDauThatMs = 0L
+
+    /** Điểm đi là chỗ đang đứng (GPS, trong vùng) và giờ đi "mới nhất" thì dẫn bằng GPS thật; còn lại chạy xe ảo. */
+    val coTheDanGps: Boolean
+        get() = nguonDi == NguonDi.VI_TRI && gioDi == null && viTri?.let { trongVung(it) } == true
+
+    val lechTuyen: Boolean get() = cheDoDan == CheDoDan.GPS && (dangTimLai || dangLech)
+
+    private fun tuyenMoiChoGps() { daVaoTuyen = false; cachBanDau = -1.0; demLech = 0; dangLech = false }
+
+    val gioAo: LocalDateTime
+        get() = if (cheDoDan == CheDoDan.GPS) LocalDateTime.now() else gioBatDau.plusNanos((tAo * 1e9).toLong())
     val tongDaDiM: Double get() = tongTruocM + (chuyen?.daDiM ?: 0.0)
     val lanKiemTiepChu: String get() = lanKiemTiep.format(GIO)
     val duKienBanDau: Double get() = duKienBanDauPhut
-    val phutThat: Double get() = tAo / 60
+    val phutThat: Double
+        get() = if (cheDoDan == CheDoDan.GPS) (System.currentTimeMillis() - batDauThatMs) / 60000.0 else tAo / 60
 
     fun batDauDi() {
         val t = tuyen ?: return
@@ -304,8 +333,11 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
                 lanKiemTiep = thoiDiem(dd.lanChup).plusMinutes(5)
                 duKienBanDauPhut = dd.duKien.sum() / 60
                 hetDuLieu = false; hoiDoi = null; theoXe = true
+                soLanTimLai = 0; cachTuyenM = 0.0; demLech = 0
+                cheDoDan = if (coTheDanGps) CheDoDan.GPS else CheDoDan.XE_AO
+                tuyenMoiChoGps()
                 chuyen = ViTriTrenTuyen(dd)
-                chayXe()
+                if (cheDoDan == CheDoDan.GPS) theoDoiGps(dd.lanChup) else chayXe()
             } catch (e: LoiApi) {
                 loiDanDuong = e.message
             } finally {
@@ -352,11 +384,94 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Mỗi lần GPS báo vị trí (khoảng 1 giây): bắt vào tuyến; lệch quá LECH_M hai lần liền thì tự tìm đường mới (không hỏi). */
+    fun nhanViTriDan(p: Pair<Double, Double>) {
+        val c = chuyen ?: return
+        if (cheDoDan != CheDoDan.GPS || c.xong) return
+        lanCuoiGps = System.currentTimeMillis(); matGps = false; viTri = p
+        if (!dangTimLai) {
+            cachTuyenM = c.batVaoTuyen(p.first, p.second)
+            if (!daVaoTuyen) {
+                if (cachBanDau < 0) cachBanDau = cachTuyenM
+                if (cachTuyenM <= LECH_M) daVaoTuyen = true
+            }
+            dangLech = if (daVaoTuyen) cachTuyenM > LECH_M else cachTuyenM > cachBanDau + LECH_M
+            if (BuildConfig.DEBUG) android.util.Log.d("NeKetGps", "cach=${"%.1f".format(cachTuyenM)} i=${c.i}/${c.soCanh} " +
+                "daDi=${"%.0f".format(c.daDiM)} vao=$daVaoTuyen lech=$dangLech")
+            if (dangLech) { if (++demLech >= 2) timLai(p) } else demLech = 0
+        }
+        nhip++
+    }
+
+    /** Lệch tuyến: tuyến cũ không đi theo được nữa nên tìm lại ngay từ chỗ đứng (khác đổi sang đường nhanh hơn — vẫn hỏi). */
+    private fun timLai(p: Pair<Double, Double>) {
+        val den = diemDen ?: return
+        if (!trongVung(p)) return
+        dangTimLai = true; demLech = 0
+        viewModelScope.launch {
+            try {
+                val kq = api.tuyen(p, den, null, muaTuyen, trieuCuong)
+                val pa = kq.phuongAn["toi_uu"] ?: kq.phuongAn.values.first()
+                val dd = api.danDuong(pa.canh, kq.lanChup)
+                if (BuildConfig.DEBUG) android.util.Log.d("NeKetGps", "timLai: tuyen moi ${"%.0f".format(dd.tongM)} m")
+                chuyen?.let { c -> tongTruocM += c.daDiM; c.doiTuyen(dd) }
+                tuyenMoiChoGps()
+                lanChupBiet = dd.lanChup
+                soLanTimLai++
+                cachTuyenM = 0.0
+                hoiDoi = null
+            } catch (e: LoiApi) {
+                loiDanDuong = e.message
+            } finally {
+                dangTimLai = false; nhip++
+            }
+        }
+    }
+
+    /** Nhịp 1 giây khi dẫn GPS: báo mất GPS; mỗi phút hỏi API có lần chụp mới không, có thì kiểm tra lại đường phía trước. */
+    private fun theoDoiGps(lanChup: String) {
+        lanChupBiet = lanChup; lanCuoiGps = System.currentTimeMillis(); batDauThatMs = lanCuoiGps; matGps = false
+        viecChay?.cancel()
+        viecChay = viewModelScope.launch {
+            var giay = 0
+            while (isActive) {
+                delay(1000); giay++
+                val c = chuyen ?: break
+                if (c.xong) { nhip++; break }
+                matGps = System.currentTimeMillis() - lanCuoiGps > MAT_GPS_MS
+                if (giay % 60 == 0 && hoiDoi == null && !dangTimLai && !dangKiem && !matGps && c.i < c.soCanh - 1) {
+                    val moi = runCatching { api.thongTin().moiNhat }.getOrNull()
+                    if (moi != null && moi != lanChupBiet) { lanChupBiet = moi; kiemLaiGps(c, moi) }
+                }
+                nhip++
+            }
+        }
+    }
+
+    /** Như kiemLai nhưng xe đang ở GIỮA cạnh i: tính lại từ cuối cạnh i (chỗ xe sắp tới), vẫn hỏi nếu có đường nhanh hơn. */
+    private suspend fun kiemLaiGps(c: ViTriTrenTuyen, luc: String) {
+        dangKiem = true
+        try {
+            val kq = api.tinhLai(c.dd.canh[c.i], c.dd.canh.copyOfRange(c.i + 1, c.soCanh), diemDen ?: return, luc.take(19),
+                muaTuyen, trieuCuong)
+            if (kq.hetDuLieu) return
+            val du = kq.duKien; val rb = kq.rBiet
+            if (du != null && du.size == c.soCanh - c.i - 1) du.copyInto(c.dd.duKien, c.i + 1)
+            if (rb != null && rb.size == c.soCanh - c.i - 1) rb.copyInto(c.dd.rBiet, c.i + 1)
+            if (kq.doi && kq.moi != null) { hoiDoi = kq; hoiDoiDaDiM = tongDaDiM }
+        } catch (e: LoiApi) {
+            loiDanDuong = e.message
+        } finally {
+            dangKiem = false
+        }
+    }
+
     fun dongYDoi() {
         val c = chuyen ?: return
         val moi = hoiDoi?.moi ?: return
         tongTruocM += c.daDiM
         c.doiTuyen(moi)
+        tuyenMoiChoGps()
         soLanDoi++
         hoiDoi = null; nhip++
     }
@@ -416,6 +531,13 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
     }
 
     fun chonDiemDen(p: Pair<Double, Double>, ten: String? = null) {
+        // Điểm đi "vị trí của bạn": lấy chỗ đứng MỚI NHẤT — sau một chuyến dẫn GPS, viTri đã ở xa điểm đi cũ (thử 27/11).
+        if (nguonDi == NguonDi.VI_TRI) viTri?.let { v ->
+            if (trongVung(v) && khoangCachM(v.first, v.second, diemDi.first, diemDi.second) > 30) {
+                diemDi = v; tenDiemDi = "Vị trí của bạn"
+                viewModelScope.launch { runCatching { api.tenDiem(v) }.onSuccess { if (diemDi == v) tenDiemDi = it.ten } }
+            }
+        }
         diemDen = p
         tenDiemDen = ten
         if (ten == null) viewModelScope.launch {
@@ -447,6 +569,8 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        const val LECH_M = 40.0          // GPS cách tuyến quá chừng này (2 lần liền) thì tìm đường mới
+        const val MAT_GPS_MS = 10_000L    // không có vị trí mới quá chừng này thì báo mất GPS
         val DIEM_MAU = 10.77210 to 106.69830
         const val TEN_DIEM_MAU = "Chợ Bến Thành"
         /** Vùng 30 ô TomTom (nam, tây, bắc, đông): lấy theo /api/thong-tin, đây là giá trị dự phòng. */

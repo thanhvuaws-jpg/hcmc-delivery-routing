@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import vn.neket.app.CheDoDan
 import vn.neket.app.MoHinhManHinh
 import vn.neket.app.R
 import vn.neket.app.du_lieu.ViTriTrenTuyen
@@ -57,9 +58,11 @@ fun khoangCach(m: Double): String = when {
 fun ManDanDuong(vm: MoHinhManHinh) {
     val nhip = vm.nhip
     val c = vm.chuyen ?: return
+    val gps = vm.cheDoDan == CheDoDan.GPS
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding().padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!c.xong) TheLenh(c, nhip)
+            if (!c.xong) { if (vm.lechTuyen) TheLech(vm) else TheLenh(c, nhip, mo = gps && vm.matGps) }
+            if (gps && !c.xong) ChipGps(vm)
             c.ketPhiaTruoc()?.let { (sau, dai) ->
                 Row(Modifier.clip(RoundedCornerShape(17.dp)).background(Mau.ketNhat)
                     .border(1.dp, Color(0xFFF0C3BD), RoundedCornerShape(17.dp)).padding(horizontal = 12.dp, vertical = 7.dp),
@@ -72,12 +75,14 @@ fun ManDanDuong(vm: MoHinhManHinh) {
         Column(Modifier.align(Alignment.BottomCenter)) {
             Row(Modifier.fillMaxWidth().padding(end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.height(40.dp).shadow(6.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
-                    .background(Mau.mat).bamDuoc { vm.doiTocDo() }.padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("Tua ×${vm.tocDo}", style = Chu.thanVua.copy(fontSize = 14.sp), color = Mau.muc)
+                if (!gps) {
+                    Row(Modifier.height(40.dp).shadow(6.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
+                        .background(Mau.mat).bamDuoc { vm.doiTocDo() }.padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("Tua ×${vm.tocDo}", style = Chu.thanVua.copy(fontSize = 14.sp), color = Mau.muc)
+                    }
+                    Spacer(Modifier.width(10.dp))
                 }
-                Spacer(Modifier.width(10.dp))
                 NutTron(R.drawable.ic_tong_quan, if (vm.theoXe) Mau.muc else Mau.nhan) { vm.theoXe = !vm.theoXe }
             }
             val hoi = vm.hoiDoi
@@ -90,20 +95,55 @@ fun ManDanDuong(vm: MoHinhManHinh) {
     }
 }
 
+/** Màn 09b: GPS lệch tuyến quá LECH_M — đang tự tìm đường mới từ chỗ đứng. */
 @Composable
-private fun TheLenh(c: ViTriTrenTuyen, nhip: Int) {
+private fun TheLech(vm: MoHinhManHinh) {
+    Row(Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(22.dp), spotColor = Mau.muc).clip(RoundedCornerShape(22.dp))
+        .background(Mau.muc).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF2A3A5E)), contentAlignment = Alignment.Center) {
+            Icon24(R.drawable.ic_thu_lai, Color.White, 34.dp)
+        }
+        Column {
+            Text("Bạn đã ra khỏi tuyến", style = Chu.lenh.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold), color = Color.White)
+            Text("Cách tuyến ${khoangCach(vm.cachTuyenM)} · " + if (vm.dangTimLai) "đang tìm đường mới từ chỗ bạn đứng…" else "sắp tìm đường mới",
+                style = Chu.phu, color = Color(0xFFC9D1E3))
+        }
+    }
+}
+
+/** Màn 09a / 09c: nguồn vị trí — GPS thật, hay mất tín hiệu. */
+@Composable
+private fun ChipGps(vm: MoHinhManHinh) {
+    val mat = vm.matGps
+    Row(Modifier.clip(RoundedCornerShape(16.dp)).background(if (mat) Mau.muc else Color.White.copy(alpha = 0.96f))
+        .border(1.dp, Mau.muc.copy(alpha = 0.08f), RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (mat) Icon24(R.drawable.ic_dinh_vi, Color.White, 16.dp)
+        else Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Mau.thong))
+        Text(if (mat) "Mất tín hiệu GPS · đang chờ lại"
+             else "GPS thật · kẹt xe lúc ${vm.lanChupBiet?.let { MoHinhManHinh.gio(it) } ?: "—"}",
+            style = Chu.phu.copy(fontSize = 12.5.sp, fontWeight = if (mat) FontWeight.Medium else FontWeight.Normal),
+            color = if (mat) Color.White else Mau.mucPhu)
+    }
+}
+
+@Composable
+private fun TheLenh(c: ViTriTrenTuyen, nhip: Int, mo: Boolean = false) {
     // c là cùng một đối tượng suốt chuyến: phải ĐỌC nhip trong thân hàm, Compose mới vẽ lại (tham số không dùng bị bỏ qua khi so).
     val ds = remember(nhip) { c.buocToi() }
     val (b1, m1) = ds.firstOrNull() ?: return
+    // Mất GPS: thẻ vẫn ĐẶC (làm trong suốt thì đường trên bản đồ lộ qua chữ, khó đọc — thử 27/11), chỉ dịu màu.
+    val chu = if (mo) Color.White.copy(alpha = 0.7f) else Color.White
     Column(Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(22.dp), spotColor = Mau.muc)
-        .clip(RoundedCornerShape(22.dp)).background(Mau.muc)) {
+        .clip(RoundedCornerShape(22.dp)).background(if (mo) Color(0xFF4A5368) else Mau.muc)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(Mau.nhan), contentAlignment = Alignment.Center) {
-                Icon24(iconLenh(b1.kieu), Color.White, 40.dp)
+            Box(Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(if (mo) Color(0xFF6B7488) else Mau.nhan),
+                contentAlignment = Alignment.Center) {
+                Icon24(iconLenh(b1.kieu), chu, 40.dp)
             }
             Column {
-                Text(khoangCach(m1), style = Chu.khoangCachRe, color = Color.White)
-                Text(sachTen(b1.chu), style = Chu.lenh, color = Color.White, lineHeight = 22.sp)
+                Text(khoangCach(m1), style = Chu.khoangCachRe, color = chu)
+                Text(sachTen(b1.chu), style = Chu.lenh, color = chu, lineHeight = 22.sp)
             }
         }
         ds.getOrNull(1)?.let { (b2, m2) ->
@@ -141,16 +181,22 @@ private fun KhayDanDuong(vm: MoHinhManHinh, c: ViTriTrenTuyen, nhip: Int) {
             Text("Bạn đang ở đây", style = Chu.chuThich); Text("Điểm giao", style = Chu.chuThich)
         }
         Spacer(Modifier.height(10.dp))
+        val gps = vm.cheDoDan == CheDoDan.GPS
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Mau.nen).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon24(R.drawable.ic_thu_lai, Mau.nhan, 18.dp)
+            Icon24(when { !gps -> R.drawable.ic_thu_lai; vm.matGps -> R.drawable.ic_canh_bao; else -> R.drawable.ic_dinh_vi },
+                if (gps && vm.matGps) Mau.muc else Mau.nhan, 18.dp)
             Column {
                 Text(when {
                     vm.dangKiem -> "Đang kiểm tra lại đường phía trước…"
+                    gps && vm.matGps -> "Không có GPS quá 10 giây: lệnh rẽ mờ đi, giữ vị trí cuối, không tự đổi tuyến."
+                    gps -> "Lệch tuyến quá ${MoHinhManHinh.LECH_M.toInt()} m thì tự tìm đường mới. Có đường nhanh hơn thì vẫn hỏi trước."
                     vm.hetDuLieu -> "Hết dữ liệu đã thu sau lúc này: không kiểm tra lại được nữa"
                     else -> "Mỗi lần chụp mới (5 phút) sẽ kiểm tra lại đường phía trước"
                 }, style = Chu.phu)
-                Text("Chạy lại dữ liệu lúc ${vm.gioAo.format(GIO_GIAY)} · lần kiểm kế ${vm.lanKiemTiepChu}", style = Chu.chuThich)
+                Text(if (gps) "Kẹt xe theo lần chụp ${vm.lanChupBiet?.let { MoHinhManHinh.gio(it) } ?: "—"} · hỏi lần chụp mới mỗi phút" +
+                        if (vm.soLanTimLai > 0) " · đã tìm lại ${vm.soLanTimLai} lần" else ""
+                     else "Chạy lại dữ liệu lúc ${vm.gioAo.format(GIO_GIAY)} · lần kiểm kế ${vm.lanKiemTiepChu}", style = Chu.chuThich)
             }
         }
         vm.loiDanDuong?.let { Spacer(Modifier.height(6.dp)); Text(it, style = Chu.phu, color = Mau.chuKet) }
@@ -226,8 +272,10 @@ private fun KhayDenNoi(vm: MoHinhManHinh) {
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Thời gian chạy lại" to "${soVn(vm.phutThat)} phút", "Dự kiến lúc đi" to "${soVn(vm.duKienBanDau)} phút",
-                "Đổi tuyến" to "${vm.soLanDoi} lần").forEach { (k, v) ->
+            val gps = vm.cheDoDan == CheDoDan.GPS
+            listOf((if (gps) "Thời gian đi" else "Thời gian chạy lại") to "${soVn(vm.phutThat)} phút",
+                "Dự kiến lúc đi" to "${soVn(vm.duKienBanDau)} phút",
+                (if (gps) "Tìm lại / đổi" else "Đổi tuyến") to (if (gps) "${vm.soLanTimLai} / ${vm.soLanDoi}" else "${vm.soLanDoi} lần")).forEach { (k, v) ->
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Mau.nen).padding(horizontal = 10.dp, vertical = 9.dp)) {
                     Text(k, style = Chu.chuThich, maxLines = 1)
                     Text(v, style = Chu.thanVua.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), color = Mau.muc, maxLines = 1)
@@ -235,7 +283,8 @@ private fun KhayDenNoi(vm: MoHinhManHinh) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text("Xe ảo đi theo tốc độ TomTom đã đo ở từng đoạn (chạy lại dữ liệu đã thu), chưa phải GPS thật.", style = Chu.chuThich)
+        Text(if (vm.cheDoDan == CheDoDan.GPS) "Dẫn theo GPS thật; giờ đến dự kiến theo kẹt xe lần chụp mới nhất API có."
+             else "Xe ảo đi theo tốc độ TomTom đã đo ở từng đoạn (chạy lại dữ liệu đã thu), chưa phải GPS thật.", style = Chu.chuThich)
         Spacer(Modifier.height(12.dp))
         NutChinh("Xong") { vm.boChonTuyen() }
     }
