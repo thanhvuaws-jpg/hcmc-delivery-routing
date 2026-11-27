@@ -82,6 +82,9 @@ kể cả khi máy ảo đã có vị trí.)
 
 ## Ghi chú
 
+- Font Lexend (© The Lexend Project Authors) theo SIL Open Font License 1.1: nguyên văn giấy phép ở
+  `app/src/main/assets/giay_phep/OFL_Lexend.txt` (tải từ github.com/googlefonts/lexend, đi kèm trong APK). Dùng nguyên tệp font, không sửa.
+
 - Nền bản đồ: ô vector OpenFreeMap (miễn phí, không khóa), kiểu màu riêng `app/src/main/assets/ban_do_nen.json`.
   Ghi nguồn bằng chữ trong khay dưới.
 - Phiên bản thư viện chọn bản ổn định đã kiểm có trên Maven: AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.12.01,

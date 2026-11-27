@@ -270,7 +270,7 @@ fun ManCaiDat(vm: MoHinhManHinh) {
             }
             item {
                 Text("Né Kẹt ${BuildConfig.VERSION_NAME} · Bản đồ © OpenStreetMap, OpenFreeMap · Kẹt xe: TomTom · Mưa: Open-Meteo · " +
-                    "Điểm ngập: PC08 · Tìm địa điểm: OpenStreetMap", style = Chu.chuThich,
+                    "Điểm ngập: PC08 · Tìm địa điểm: OpenStreetMap · Chữ: Lexend (SIL Open Font License 1.1)", style = Chu.chuThich,
                     modifier = Modifier.padding(horizontal = 4.dp).navigationBarsPadding())
             }
         }

@@ -16,7 +16,13 @@ Mục mới nhất ở trên cùng.
   - versionName 0.2.
 - Thử máy ảo: số ở QĐ-045.
 - Sửa khi thử: chuyến dừng giữa đường bị so với dự kiến cả tuyến → bỏ so.
-- Chưa commit mục 3.
+- Commit `d0c82f7` (mục 3).
+- Push 8 commit lên `origin/train-chinh-12-11` (`11f0d3b..d0c82f7`, người dùng "push đi").
+  - Trước khi push đã quét: không có khóa, tên bucket thật hay email; IP duy nhất là `203.0.113.9` (dải mẫu RFC 5737, trong test).
+  - Không có tệp dữ liệu / ảnh TomTom.
+  - Font Lexend thiếu nguyên văn giấy phép OFL (trong font chỉ ghi bản quyền + đường dẫn).
+    Người dùng "ok tải ofl" → tải `OFL.txt` từ github.com/googlefonts/lexend (nhánh main, 4.436 byte, đã đọc lại: đúng SIL OFL 1.1).
+    Đặt ở `he_thong/app/app/src/main/assets/giay_phep/OFL_Lexend.txt` (có trong APK); ghi ở README và cuối màn cài đặt.
 
 ## 27/11/2026 ~21:30 → 21:40 — commit c47edfb (mục 2); bản đồ xoay theo hướng đi + nghiêng nhìn từ phía sau
 
