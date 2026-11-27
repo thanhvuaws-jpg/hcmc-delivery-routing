@@ -4,6 +4,23 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 27/11/2026 23:40 → 28/11 00:10 — commit cb6c5fa; chạy thử train giữa kỳ xong; hình đoạn lưu tạm trên app (QĐ-047)
+
+- Người dùng: "commit rồi làm tiếp đi" → `cb6c5fa` (phần chuẩn bị train, chưa push).
+- Chạy thử `train_giua_ky.py --thu` XONG, mất 2.283 s (38 phút), RAM ~6 GB, không lỗi.
+  - Học tới 19/11 19:45, kiểm 20/11 → 26/11 18:45 (4,68 triệu dòng).
+  - Học GBM: 585 / 581 / 783 s cho 15 / 30 / 60 phút.
+  - Đường ống ra đủ: bảng MAE, bootstrap, so mô hình cũ, mưa (tuần đó lớn nhất 2,6 mm/h).
+  - Số chỉ để bắt lỗi, KHÔNG phải số báo cáo: dữ liệu này đã nằm trong phần học của lần chạy thật.
+  - Kết quả ở `mo_hinh/ket_qua/train_giua_ky_thu/` (không lên git).
+  - Sửa sau khi đọc tóm tắt: câu "chấm tuyến sau khi cập nhật HET_HOC của du_bao_moi" SAI. Luật QĐ-031 dùng lần chụp
+    + hồ sơ, không dùng mô hình dự báo → đã sửa câu trong `tom_tat.md` tự sinh.
+- QĐ-047: `/api/hinh-doan` có ETag / 304, các `/api/` khác `no-store`; app có bộ nhớ tạm HTTP 8 MB.
+  - Test `test_hinh_doan_etag.py`; pytest 99/99; app unit test 16/16.
+  - Đo trên máy ảo: số ở QĐ-047.
+- Bẫy gặp lại: mở máy ảo quên `-gpu host -feature GLESDynamicVersion` → MapLibre văng SIGSEGV (CAN_NHO đã ghi từ 26/11).
+- Chưa commit phần QĐ-047.
+
 ## 27/11/2026 ~23:00 → 23:40 — commit b39b1ad + push (QĐ-046); chuẩn bị lần train giữa kỳ 03/12 (QĐ-040)
 
 - Người dùng: "commit rồi push đi" → `b39b1ad` đã push. Rồi "làm tiếp đi", chọn "Chuẩn bị train 03/12".

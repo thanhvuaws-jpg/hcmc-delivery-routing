@@ -137,7 +137,7 @@
 
 - **Compose không vẽ lại thành phần nhận CÙNG một đối tượng** (27/11, app Né Kẹt): thẻ lệnh rẽ đứng yên dù xe ảo chạy. Truyền thêm số đếm `nhip` cũng KHÔNG đủ nếu thân hàm không đọc nó: trình biên dịch Compose bỏ qua tham số không dùng khi so. Phải đọc thật, vd `remember(nhip) { c.buocToi() }`.
 - MapLibre: gọi `animateCamera(newLatLngZoom)` rồi ngay sau đó `animateCamera(newLatLng)` liên tục (bám xe 5 lần / giây) thì mức zoom không bao giờ tới; lần đầu dùng `moveCamera`.
-- **MapLibre văng trên máy ảo** (26/11): SIGSEGV "fault addr 0x18" ở RenderThread ngay khung hình đầu, cả khi dùng TextureView hay kiểu bản đồ tối giản, cả MapLibre 11.8 lẫn 11.13. Cách chữa: chạy máy ảo với `-gpu host -feature GLESDynamicVersion` (OpenGL ES 3.1). Chạy ẩn (`-no-window`) thì bị ép SwiftShader, vẫn văng → muốn thử app có bản đồ phải mở cửa sổ máy ảo.
+- **MapLibre văng trên máy ảo** (26/11): SIGSEGV "fault addr 0x18" ở RenderThread ngay khung hình đầu, cả khi dùng TextureView hay kiểu bản đồ tối giản, cả MapLibre 11.8 lẫn 11.13. Cách chữa: chạy máy ảo với `-gpu host -feature GLESDynamicVersion` (OpenGL ES 3.1). Lệnh đủ: `emulator -avd NeKet_ThucTap -no-boot-anim -gpu host -feature GLESDynamicVersion` (28/11 quên cờ → "Né Kẹt keeps stopping", tưởng lỗi mã mới). Chạy ẩn (`-no-window`) thì bị ép SwiftShader, vẫn văng → muốn thử app có bản đồ phải mở cửa sổ máy ảo.
 - Build app Android thực tập: `export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"` (java trong PATH là bản 19, AGP 8.7 cần 17+, jbr là 21). `local.properties` dùng dấu `/` (C:/Users/...), dấu `\` bị Java hiểu là ký tự thoát.
 - `MSYS_NO_PATHCONV=1` (cần cho `adb shell ... /sdcard/...` trong Git Bash) mà `export` cho cả chuỗi lệnh thì `./gradlew` hỏng:
   "Could not find or load main class org.gradle.wrapper.GradleWrapperMain". Chỉ đặt trước riêng lệnh adb (27/11).
@@ -165,6 +165,8 @@
 - Lần train giữa kỳ: chạy `bash he_thong/train_giua_ky.sh`, đừng ghép tay từng bước (dễ quên `BO_LOI_NGUON=1`, quên
   `--ho-so-bo-ngay`). Thử đường ống thì dùng `python mo_hinh/train_giua_ky.py --thu` (cắt dữ liệu 26/11 18:45).
   Trước 03/12 không chạy chế độ thật và không đọc MAE của bất kỳ khung nào từ 27/11 (QĐ-040: tuần kiểm tra chưa ai nhìn).
+- Thử bộ nhớ tạm OkHttp: đừng dựa vào dòng READ trong `cache/http/journal`, vì dòng này chỉ ghi ra đĩa khi có thao tác
+  ghi khác, `am start -S` giết app thì mất. Xem giờ sửa tệp `.0` / `.1`: nhận 200 hay 304 đều ghi lại, đọc từ máy thì không.
 - App chỉ thấy dữ liệu mới khi API có nó ở máy: thu 5 phút trên S3 ≠ app thấy 5 phút.
   Chạy `python he_thong/cap_nhat_nhanh.py --lap` (tầng nóng) song song với quy trình đầy đủ định kỳ (QĐ-046).
   Tầng nóng chưa có dự báo: lần chụp mới nhất mà dự báo báo "Chưa có" là bình thường.

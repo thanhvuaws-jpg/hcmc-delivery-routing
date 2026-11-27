@@ -5,6 +5,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import okhttp3.Cache
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -141,11 +142,14 @@ fun khoangCachM(a1: Double, b1: Double, a2: Double, b2: Double): Double {
 /**
  * Gọi API của đề tài (he_thong/api/may_chu.py). Làm local: API chạy trên máy tính, máy ảo gọi qua 10.0.2.2.
  * Mật khẩu (QĐ-036) chỉ gửi khi có cấu hình; API local không đặt mật khẩu.
+ * thuMucTam: bộ nhớ tạm HTTP (QĐ-047). Chỉ /api/hinh-doan có Cache-Control + ETag nên chỉ nó được giữ: mở lại app trong
+ * 1 giờ thì không gọi mạng, quá 1 giờ thì hỏi kèm If-None-Match, API trả 304 (vài trăm byte) thay vì 272 KB.
  */
-class ApiNeKet(private val goc: String, private val matKhau: String) {
+class ApiNeKet(private val goc: String, private val matKhau: String, thuMucTam: java.io.File? = null) {
     private val http = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS)     // lần đầu API nạp đồ thị + hồ sơ có thể lâu
+        .apply { if (thuMucTam != null) cache(Cache(java.io.File(thuMucTam, "http"), 8L * 1024 * 1024)) }
         .build()
 
     private suspend fun goi(duong: String, than: JSONObject? = null): String = withContext(Dispatchers.IO) {

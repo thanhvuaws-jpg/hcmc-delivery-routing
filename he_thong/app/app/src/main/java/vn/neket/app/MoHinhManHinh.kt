@@ -67,7 +67,7 @@ sealed interface TheViTri {
 }
 
 class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
-    val api = ApiNeKet(BuildConfig.API_GOC, BuildConfig.API_MAT_KHAU)
+    val api = ApiNeKet(BuildConfig.API_GOC, BuildConfig.API_MAT_KHAU, app.cacheDir)
 
     var trangThai by mutableStateOf<TrangThai>(TrangThai.DangNap); private set
     var thongTin by mutableStateOf<ThongTin?>(null); private set

@@ -197,8 +197,9 @@ def main():
              f' --dau-kiem={cd["dau_kiem"].replace(" ", "T")}' + (f' --cuoi={cd["cuoi"].replace(" ", "T")}`' if cd['cuoi'] else '`'),
              f'- Ablation (~20 phút): `python mo_hinh/ablation.py --het-hoc={het} --dau-kiem={cd["dau_kiem"].replace(" ", "T")}'
              + (f' --cuoi={cd["cuoi"].replace(" ", "T")}`' if cd['cuoi'] else '`'),
-             '- Chấm tuyến (chạy thật, từng ngày 27/11 → 02/12, sau khi cập nhật HET_HOC của du_bao_moi.py và chạy lại nó):',
+             '- Chấm tuyến (chạy thật, từng ngày 27/11 → 02/12; luật QĐ-031 dùng lần chụp + hồ sơ, KHÔNG dùng mô hình dự báo):',
              '  `BO_LOI_NGUON=1 python danh_gia/cham_tuyen_that.py <ngày> --diem=zenodo --ho-so-bo-ngay`',
+             '- `bash he_thong/train_giua_ky.sh` (chạy thật) đã gồm ablation + chấm tuyến; học sâu thêm `--hoc-sau`.',
              f'- Sau khi xong: đổi HET_HOC / KY_VONG của du_bao_moi.py, kiem_tuan_moi.py sang mốc {kq["hoc_toi"][:16]} (QĐ-040).']
     with open(os.path.join(ra, 'tom_tat.md'), 'w', encoding='utf-8') as f:
         f.write('\n'.join(dong) + '\n')

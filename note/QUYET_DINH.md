@@ -1784,3 +1784,28 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
   - chạy quy trình đầy đủ mỗi 5 phút: 46 phút / lượt;
   - ghi thẳng vào tầng bạc: đụng trạng thái `_trang_thai.json` và tầng vàng / dự báo đọc dở;
   - để API đọc thẳng S3: API cần dữ liệu đã ghép vào cạnh đồ thị.
+
+## QĐ-047 — Hình đoạn đường: ETag + bộ nhớ tạm HTTP của app, không tải lại 272 KB mỗi lần mở (27/11/2026)
+
+- **Vấn đề** (đo 27/11 ở QĐ-046): `/api/hinh-doan` 1,42 MB thô / 272 KB nén, app tải lại MỖI lần mở. Nội dung chỉ đổi khi
+  dựng lại đồ thị. Trên 4G là lượt gọi nặng nhất của app.
+- **Cách làm:**
+  - API (`may_chu.py`): tuần tự hóa một lần, ETag = 16 ký tự đầu SHA-1 của thân JSON. `If-None-Match` trùng → 304 không
+    thân. So bỏ tiền tố `W/` (proxy nén như Cloudflare có thể đổi ETag mạnh thành yếu), nhận danh sách nhiều ETag và `*`.
+    Giữ `Cache-Control: max-age=3600`.
+  - App (`ApiNeKet`): OkHttp `Cache` 8 MB ở `cacheDir/http`. Chỉ hình đoạn có Cache-Control + ETag nên chỉ nó được giữ;
+    các lượt khác (tình trạng, dự báo, tuyến) vẫn đi mạng như cũ.
+  - Mọi `/api/` khác chưa tự đặt Cache-Control thì gắn `no-store` (middleware `khong_luu_tam`). Lý do: thử lần đầu thấy
+    OkHttp vẫn GHI `tinh-trang` (18,6 KB) và `thong-tin` xuống máy. Không đọc lại bản cũ, vì OkHttp vẫn hỏi lại bằng
+    If-Modified-Since, nhưng ghi phí chỗ và số theo lần chụp không cần nằm trên máy.
+  - Web demo: trình duyệt tự làm theo ETag, không sửa gì.
+- **Kiểm:**
+  - `kiem_thu/test_hinh_doan_etag.py` 4 test: 200 + ETag; 304 với ETag mạnh / yếu / danh sách, tuần tự hóa một lần;
+    đổi nội dung → ETag khác → 200; API khác gắn `no-store`, `/` giữ nguyên. pytest 99/99.
+  - API thật 28/11 00:05: ETag `"aa153ab523b6effa"`, khởi động lại API vẫn giữ (băm nội dung); hỏi lại → 304, 0 byte.
+  - Máy ảo, 3 lần mở app: lần 1 bộ nhớ tạm chỉ có hình đoạn (272.155 byte), ghi 00:05:30; lần 2 và 3 tệp không đổi giờ
+    (OkHttp ghi lại tệp cả khi nhận 200 lẫn 304), nên hai lần sau không gọi mạng cho hình đoạn. Bản đồ vẫn đủ đường màu.
+- **Phương án bỏ:**
+  - tự ghi tệp JSON trong app + so phiên bản bằng `/api/thong-tin`: thêm mã, thêm trạng thái, mà OkHttp đã làm đúng chuẩn HTTP;
+  - `max-age` rất dài (vd 30 ngày) không ETag: đổi đồ thị thì app giữ bản cũ tới 30 ngày;
+  - gói sẵn hình đoạn vào APK: dữ liệu suy từ OSM thì được, nhưng đổi đồ thị phải phát hành lại app.

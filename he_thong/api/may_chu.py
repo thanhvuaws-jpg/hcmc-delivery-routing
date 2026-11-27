@@ -12,7 +12,7 @@ Mật khẩu (QĐ-017; dữ liệu TomTom gói Evaluation không được mở c
   GET  /api/thong-tin           khoảng dữ liệu, vùng bản đồ
   POST /api/tuyen               3 phương án + thực tế đã xảy ra
   POST /api/tuyen-thay-the      các tuyến khác nhau (tốn 1–3 s, gọi khi người dùng bấm)
-  GET  /api/hinh-doan           hình các đoạn chính (không đổi, trình duyệt giữ lại)
+  GET  /api/hinh-doan           hình các đoạn chính (chỉ đổi khi dựng lại đồ thị; ETag -> 304 khi app đã có, QĐ-047)
   GET  /api/tinh-trang?luc=     r từng đoạn ở lần chụp gần thời điểm đó
   GET  /api/du-bao?luc=&tam=30  r dự báo (GBM + hồ sơ, ngoài mẫu) từng đoạn cho 15/30/45/60 phút tới (QĐ-028)
   GET  /api/ngap                điểm dễ ngập đã ghép vào bản đồ
@@ -26,7 +26,9 @@ Mật khẩu (QĐ-017; dữ liệu TomTom gói Evaluation không được mở c
 Chạy:  python he_thong/api/may_chu.py [--cong=8770] [--host=127.0.0.1]
        python he_thong/api/may_chu.py --dung-ho-so    (tính lại hồ sơ tốc độ sau khi kéo dữ liệu mới)
 """
+import hashlib
 import hmac
+import json
 import os
 import sys
 import threading
@@ -39,7 +41,7 @@ import uvicorn
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -118,6 +120,16 @@ async def can_mat_khau(request: Request, goi_tiep):
     return JSONResponse(status_code=401, content={'loi': 'Can mat khau', 'can_mat_khau': True})
 
 
+@app.middleware('http')
+async def khong_luu_tam(request: Request, goi_tiep):
+    """Số liệu theo lần chụp đổi mỗi 5 phút: mọi /api/ chưa tự đặt Cache-Control thì gắn no-store, để bộ nhớ tạm của app
+    (OkHttp) và trình duyệt không ghi xuống máy. Chỉ /api/hinh-doan tự đặt max-age + ETag (QĐ-047)."""
+    tl = await goi_tiep(request)
+    if request.url.path.startswith('/api/') and 'cache-control' not in tl.headers:
+        tl.headers['Cache-Control'] = 'no-store'
+    return tl
+
+
 # Thêm SAU middleware mật khẩu để nằm NGOÀI cùng: trả lời preflight và gắn tiêu đề CORS cả cho 401 / 429.
 if NGUON_WEB:
     app.add_middleware(CORSMiddleware, allow_origins=NGUON_WEB, allow_methods=['GET', 'POST'],
@@ -176,9 +188,27 @@ def tinh_lai(y: YeuCauTinhLai):
     return dv.tinh_lai(y.canh_vua_qua, y.canh_con_lai, y.den, y.luc, y.mua_mm, y.trieu_cuong)
 
 
+_goi_hinh = None                    # (thân JSON, ETag) của /api/hinh-doan, tính một lần
+
+
+def _hinh_doan_goi():
+    global _goi_hinh
+    if _goi_hinh is None:
+        b = json.dumps(dv.hinh_doan(), ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+        _goi_hinh = (b, '"' + hashlib.sha1(b).hexdigest()[:16] + '"')
+    return _goi_hinh
+
+
 @app.get('/api/hinh-doan')
-def hinh_doan():
-    return JSONResponse(dv.hinh_doan(), headers={'Cache-Control': 'max-age=3600'})
+def hinh_doan(request: Request):
+    """1,42 MB (272 KB nén, đo 27/11) mà chỉ đổi khi dựng lại đồ thị: gửi ETag = băm nội dung. App (bộ nhớ tạm OkHttp) và trình
+    duyệt hỏi lại kèm If-None-Match, trùng thì trả 304 không thân. So bỏ tiền tố W/ vì proxy nén có thể đổi ETag thành yếu."""
+    than, the = _hinh_doan_goi()
+    dau = {'Cache-Control': 'max-age=3600', 'ETag': the}
+    da_co = [x.strip().removeprefix('W/') for x in request.headers.get('if-none-match', '').split(',')]
+    if the in da_co or '*' in da_co:
+        return Response(status_code=304, headers=dau)
+    return Response(than, media_type='application/json', headers=dau)
 
 
 @app.get('/api/tinh-trang')
