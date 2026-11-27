@@ -16,6 +16,7 @@ Mật khẩu (QĐ-017; dữ liệu TomTom gói Evaluation không được mở c
   GET  /api/tinh-trang?luc=     r từng đoạn ở lần chụp gần thời điểm đó
   GET  /api/du-bao?luc=&tam=30  r dự báo (GBM + hồ sơ, ngoài mẫu) từng đoạn cho 15/30/45/60 phút tới (QĐ-028)
   GET  /api/ngap                điểm dễ ngập đã ghép vào bản đồ
+  GET  /api/thoi-tiet?luc=      mưa (mm/h) giờ đó ở 5 điểm thời tiết, lấy số lớn nhất làm mưa mặc định cho định tuyến
   POST /api/tim-dia-diem        tìm địa điểm / đường theo tên (OSM, không gọi dịch vụ ngoài; QĐ-042)
   POST /api/ten-diem            tên chỗ gần một điểm (địa điểm trong 70 m, không thì đường gần nhất)
   (Hai đường này dùng POST để câu gõ và tọa độ — có thể là vị trí người dùng — không nằm trên URL / nhật ký truy cập.)
@@ -193,6 +194,11 @@ def du_bao(luc: Optional[str] = Query(None), tam: int = Query(30)):
 @app.get('/api/ngap')
 def ngap():
     return dv.ngap()
+
+
+@app.get('/api/thoi-tiet')
+def thoi_tiet(luc: Optional[str] = Query(None)):
+    return dv.thoi_tiet(luc)
 
 
 class YeuCauTim(BaseModel):

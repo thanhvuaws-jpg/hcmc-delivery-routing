@@ -51,11 +51,19 @@ data class PhuongAn(
     val soReTraiLon: Int,
     val tenDuong: List<String>,
     val kmKet: Double,              // từ /api/dan-duong: tổng dài các cạnh r < 40 lúc lập tuyến
+    val mNgap: Double = 0.0,        // mét đi qua cạnh dễ ngập đang bị phạt (chỉ > 0 khi tính mưa ≥ 1 mm/h / triều cường)
 ) {
     val soHem: Int get() = tenDuong.filter { it.startsWith("Hẻm") }.toSet().size
 }
 
 data class KetQuaTuyen(val lanChup: String, val phuongAn: Map<String, PhuongAn>)
+
+/** Mưa giờ đó (/api/thoi-tiet): số lớn nhất trong 5 điểm thời tiết; null = chưa có số đo giờ đó. luc: giờ đã hỏi. */
+data class ThoiTiet(val luc: String?, val gio: String, val muaMm: Double?, val nguon: String?)
+
+/** Điểm dễ ngập (/api/ngap, danh sách PC08 06/10/2026) đã ghép vào các cạnh: mỗi cạnh là một đường gấp khúc. */
+data class DiemNgap(val stt: Int, val doMua: Boolean, val duong: String, val moTa: String,
+                    val canh: List<List<Pair<Double, Double>>>)
 
 data class Buoc(val kieu: String, val ten: String, val taiM: Double, val chu: String)
 
@@ -214,9 +222,10 @@ class ApiNeKet(private val goc: String, private val matKhau: String) {
         return docDanDuong(JSONObject(goi("/api/dan-duong", yc)))
     }
 
-    suspend fun tinhLai(vuaQua: Int, conLai: IntArray, den: Pair<Double, Double>, luc: String): KetQuaTinhLai {
+    suspend fun tinhLai(vuaQua: Int, conLai: IntArray, den: Pair<Double, Double>, luc: String,
+                        muaMm: Double = 0.0, trieuCuong: Boolean = false): KetQuaTinhLai {
         val yc = JSONObject().put("canh_vua_qua", vuaQua).put("canh_con_lai", JSONArray(conLai.toList()))
-            .put("den", JSONArray(listOf(den.first, den.second))).put("luc", luc).put("mua_mm", 0.0).put("trieu_cuong", false)
+            .put("den", JSONArray(listOf(den.first, den.second))).put("luc", luc).put("mua_mm", muaMm).put("trieu_cuong", trieuCuong)
         val j = JSONObject(goi("/api/tinh-lai", yc))
         fun so(k: String) = j.optJSONArray(k)?.let { a -> DoubleArray(a.length()) { a.getDouble(it) } }
         return KetQuaTinhLai(
@@ -247,10 +256,32 @@ class ApiNeKet(private val goc: String, private val matKhau: String) {
         return DiaDiem.tuJson(j.put("phu", j.optString("nhan")))
     }
 
+    suspend fun thoiTiet(luc: String?): ThoiTiet {
+        val j = JSONObject(goi("/api/thoi-tiet" + (luc?.let { "?luc=${maHoa(it)}" } ?: "")))
+        return ThoiTiet(luc, j.getString("gio"), if (j.isNull("mua_mm")) null else j.getDouble("mua_mm"),
+            j.optString("nguon").takeIf { it.isNotEmpty() && it != "null" })
+    }
+
+    suspend fun ngap(): List<DiemNgap> {
+        val a = JSONArray(goi("/api/ngap"))
+        return withContext(Dispatchers.Default) {
+            (0 until a.length()).map { k ->
+                val o = a.getJSONObject(k)
+                val c = o.getJSONArray("canh")
+                DiemNgap(o.getInt("stt"), o.getString("nguyen_nhan") == "mua", o.optString("duong"), o.optString("mo_ta"),
+                    (0 until c.length()).map { i ->
+                        val l = c.getJSONArray(i)
+                        (0 until l.length()).map { m -> l.getJSONArray(m).let { p -> p.getDouble(0) to p.getDouble(1) } }
+                    })
+            }
+        }
+    }
+
     /** 3 phương án (/api/tuyen) + km đang kẹt của từng phương án (/api/dan-duong, gọi song song). */
-    suspend fun tuyen(di: Pair<Double, Double>, den: Pair<Double, Double>, luc: String? = null): KetQuaTuyen = coroutineScope {
+    suspend fun tuyen(di: Pair<Double, Double>, den: Pair<Double, Double>, luc: String? = null,
+                      muaMm: Double = 0.0, trieuCuong: Boolean = false): KetQuaTuyen = coroutineScope {
         val yc = JSONObject().put("di", JSONArray(listOf(di.first, di.second)))
-            .put("den", JSONArray(listOf(den.first, den.second))).put("mua_mm", 0.0).put("trieu_cuong", false)
+            .put("den", JSONArray(listOf(den.first, den.second))).put("mua_mm", muaMm).put("trieu_cuong", trieuCuong)
         if (luc != null) yc.put("luc", luc)
         val j = JSONObject(goi("/api/tuyen", yc))
         val pa = j.getJSONObject("phuong_an")
@@ -278,6 +309,7 @@ class ApiNeKet(private val goc: String, private val matKhau: String) {
                 soCanhKet = x.optInt("so_canh_ket"), soReTraiLon = x.optInt("so_re_trai_lon"),
                 tenDuong = (0 until ten.length()).map { ten.getString(it) },
                 kmKet = kmKet[k],
+                mNgap = x.optDouble("m_ngap", 0.0),
             )
         }
         KetQuaTuyen(j.getString("lan_chup"), ra)

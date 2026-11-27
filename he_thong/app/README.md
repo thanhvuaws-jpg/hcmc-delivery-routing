@@ -56,6 +56,13 @@ kể cả khi máy ảo đã có vị trí.)
   - Thử trên máy ảo: `adb -s emulator-5600 emu geo fix 106.6952 10.7765` (kinh độ trước). Máy ảo mặc định ở Mỹ nên sẽ ra thẻ "ngoài vùng".
   - Unit test thêm `KhoangCachTest` (2 test).
 
+- Mưa, triều, điểm dễ ngập (27/11):
+  - Ô mưa ở màn chọn tuyến mặc định lấy mưa thật giờ đi (`/api/thoi-tiet`, Open-Meteo, điểm mưa nhiều nhất trong 5 điểm).
+    Bấm để giả sử không mưa, mưa 3 mm/h hoặc mưa 10 mm/h. Ô triều bấm để bật triều cường (bật tay, chưa có lịch triều).
+  - Từ 1 mm/h hoặc bật triều: tuyến Tối ưu né cạnh dễ ngập; thẻ phương án ghi số mét qua chỗ dễ ngập.
+  - Trang chủ có hai nút "Điểm dễ ngập", "Triều cường" để vẽ lớp ngập (danh sách PC08 06/10/2026, `/api/ngap`).
+    Mưa nét liền, triều nét đứt. Bấm vào đoạn tô để đọc mô tả.
+
 ## Chưa có (bước sau)
 
 - Lịch sử, cài đặt.

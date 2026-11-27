@@ -27,6 +27,10 @@ object Mau {
     val dongDuong = Color(0xFF3C3A36)
     val ketNhat = Color(0xFFFBE5E2)
     val chuKet = Color(0xFF9E2418)
+    // Lớp điểm dễ ngập: màu nước, khác 3 màu kẹt / đông / thông và màu tuyến (xanh dương #1846C8).
+    val ngap = Color(0xFF0A8DAF)
+    val ngapNhat = Color(0xFFDDF1F6)
+    val chuNgap = Color(0xFF066A84)
 
     // Dạng chuỗi cho kiểu bản đồ MapLibre.
     const val HEX_THONG = "#2E9E5B"
@@ -38,6 +42,7 @@ object Mau {
     const val HEX_TUYEN_KHAC = "#8E97A8"
     const val HEX_TUYEN_KHAC_VIEN = "#6B7486"
     const val HEX_MUC = "#14213D"
+    const val HEX_NGAP = "#0A8DAF"
 }
 
 /** Thang kẹt (giống web, API, khai phá): r < 40 kẹt, 40–75 đông, ≥ 75 thông; r < 0 = đường đóng. */

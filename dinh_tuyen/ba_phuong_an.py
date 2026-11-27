@@ -428,15 +428,16 @@ class DinhTuyen:
         """Chấm lại tuyến bằng CÙNG thước đo thời gian; đếm cạnh kẹt / dễ ngập / đóng."""
         G = self.bd.G
         idx = [G[a][b]['i'] for a, b in zip(r['nut'], r['nut'][1:])]
-        t, so_ket, so_ngap, so_cam = 0.0, 0, 0, 0
+        t, so_ket, so_ngap, so_cam, m_ngap = 0.0, 0, 0, 0, 0.0
         for i in idx:
             tg, _, ket = self._bang(*self._khoa(t0, t, dung_ht))
             so_ket += ket[i]
             so_ngap += int(phat[i] > 0)
+            m_ngap += float(self.dai[i]) if phat[i] > 0 else 0.0
             so_cam += int(self.mh.cam[i])
             t += tg[i]
         r.update({'phut': round(t / 60, 1), 'canh': idx, 'so_canh_ket': so_ket, 'so_canh_ngap': so_ngap,
-                  'so_canh_dong': so_cam})
+                  'm_ngap': round(m_ngap), 'so_canh_dong': so_cam})
 
 
 if __name__ == '__main__':

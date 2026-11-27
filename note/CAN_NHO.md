@@ -156,6 +156,12 @@
   - Đây là phòng trước, chưa gặp văng thật.
 - `.gitignore` gốc từng ghi `du_lieu/` → chặn luôn package Kotlin `vn/neket/app/du_lieu` (3 tệp suýt không vào commit 26bfa12).
   Đã đổi `/du_lieu/`. Trước khi commit chạy `git add -n` / `git check-ignore -v` xem có tệp mã nào bị bỏ sót.
+- Lớp vẽ chồng nằm DƯỚI tuyến mà hẹp hơn viền tuyến thì bị che hết đúng chỗ tuyến đi qua (vệt ngập, 27/11): làm rộng hơn để lộ hai bên.
+  Đoạn ngập trên tuyến có thể là cạnh CUỐI (điểm đến nằm trên đường ngập) → bị ghim điểm đến che; tra `canh` của tuyến trước khi kết luận lỗi.
+- Quy trình `cap_nhat_du_lieu.sh` in MAE từng ngày của dự báo ngoài mẫu: trước đợt train đã đăng ký (QĐ-040) thì ghi log ra tệp và chỉ đọc
+  dòng `== `, `tu kiem`, pytest, kiểm dữ liệu — không mở dòng MAE của tuần kiểm tra.
+- Ổ C từng còn 9,2 GB (27/11): đề tài + Claude chỉ ~10 GB; Zalo, máy ảo, Docker mới là phần lớn. Quét thư mục to trên ổ này: `du` của Git Bash rất chậm,
+  dùng PowerShell `DirectoryInfo.EnumerateFileSystemInfos` tự duyệt (bỏ ReparsePoint) chạy nền.
 - `python -I` bỏ thư mục chứa script khỏi `sys.path`: script tự viết mà import tệp cạnh nó (`from chung import ...`) thì chạy không `-I`.
 
 - **Dữ liệu ngoài mẫu lớn dần → dựng X một lần cho cả phần kiểm sẽ tràn RAM 16 GB** (26/11: 12,46 triệu dòng). `du_bao_moi.py` và `kiem_tuan_moi.py` đã dự báo theo lô (`LO_DU_BAO`). Script mới nào gọi `bang.X(...)` trên cả phần kiểm (vd `moc_so_sanh.py`) thì cũng phải chia lô. Đừng chạy script đọc nhiều ngày `tomtom_canh` song song với `cap_nhat_du_lieu.sh`.

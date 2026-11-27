@@ -1611,3 +1611,42 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
     → Bảo tàng Chứng tích Chiến tranh; "cong vien" → Tao Đàn 360 m, 30 Tháng 4 380 m…; vị trí máy ảo nay gọi là "gần Dinh Độc Lập".
   - 4 icon mới (máy bay, cây, cốc, tòa nhà cột). pytest 92/92.
   - Dữ liệu OSM có chỗ bẩn, giữ nguyên như nguồn: vd "office_ Ủy ban nhân dân phường Bến Thànhstories 5".
+
+## QĐ-043 — Mưa theo trời lúc đi (Open-Meteo), triều bật tay, lớp điểm dễ ngập PC08 trên app (27/11/2026)
+
+- **Người dùng** (27/11): chọn làm mục 1 ("mưa, triều, lớp điểm ngập") trước GPS thật và lịch sử / cài đặt.
+- **Trước đó:** hai ô "Không mưa", "Triều tắt" ở màn chọn tuyến chỉ để trưng. App luôn gửi `mua_mm = 0`, `trieu_cuong = false`. Hai nút lớp ngập trên Figma màn 01 chưa có.
+- **Mưa:**
+  - API mới `GET /api/thoi-tiet?luc=` (`dich_vu.mua_luc`): mưa giờ chứa thời điểm, lấy từ `bac/thoi_tiet_gio.parquet` (Open-Meteo, 5 điểm).
+    - Lấy điểm mưa NHIỀU NHẤT: né ngập thì tính trường hợp xấu.
+    - Giờ chưa có số đo thì trả null, app ghi "Chưa rõ mưa" và tạm tính không mưa. Không tự coi là 0 mm mà không báo.
+  - App mặc định mưa theo trời lúc đi. Bấm ô mưa để giả sử: không mưa / 3 mm/h / 10 mm/h (chữ "Giả sử" để phân biệt với số thật).
+  - Mưa của chuyến giữ nguyên lúc xuất phát cho cả chuyến, kể cả khi `/tinh-lai` (chưa cập nhật theo từng lần chụp).
+- **Triều:** bật tay, vì chưa có lịch triều.
+- **Định tuyến** (không đổi luật, `ba_phuong_an`): chỉ phương án Tối ưu né cạnh dễ ngập.
+  - Mưa từ 1 mm/h: cộng 180 s mỗi cạnh dễ ngập do mưa; từ 5 mm/h: cộng 600 s.
+  - Bật triều: cộng 600 s mỗi cạnh dễ ngập do triều.
+  - Thêm `m_ngap` (mét qua cạnh đang bị phạt) vào kết quả để thẻ phương án ghi "… qua chỗ dễ ngập". Không đổi cách chọn tuyến.
+- **Lớp ngập** (`/api/ngap`, danh sách PC08 06/10/2026: 13 điểm do mưa, 17 điểm do triều đã ghép vào 2.127 cạnh):
+  - màu nước #0A8DAF (khác 3 màu kẹt và màu tuyến); mưa nét liền, triều nét đứt; viền trắng; nằm dưới tuyến, trên lớp kẹt;
+  - trang chủ: hai nút "Điểm dễ ngập", "Triều cường" như Figma. Bật lên thì lớp kẹt mờ còn 0,35 cho đoạn ngập nổi lên;
+  - màn chọn tuyến / dẫn đường: tự hiện loại đang được tính vào tuyến;
+  - bấm vào đoạn tô: thẻ mô tả điểm (tên đường, mô tả PC08, nguồn).
+- **Thiết kế:** khung 08 trong `thiet_ke_app/man_tim.py`. Nền rộng 9 km lệch về phía nam, vì điểm ngập dồn ở Q4, Q5, Q6, Q8, bắc Q7.
+- **Phương án bỏ:**
+  - Lấy mưa trung bình 5 điểm: một điểm mưa to bị kéo xuống, né ngập chậm.
+  - Tự đoán triều theo giờ: chưa có số đo triều, đoán là bịa.
+- **Kiểm** (27/11 ~17:40 → 17:50, máy ảo + API local, dữ liệu kéo 27/11 tới 16:10):
+  - Thời tiết:
+    - `/api/thoi-tiet` lúc 04/11 19:05 → 5,2 mm/h (Nguyễn Văn Linh Q7; Bến Thành 4,3);
+    - lúc 16:00 27/11 → 0,7 mm/h, dưới ngưỡng phạt.
+  - Bến Thành → (10,740; 106,676), 19:05 04/11:
+    - không mưa: Ngắn nhất 22,1 / Nhanh nhất 16,9 / Tối ưu 17,1 phút;
+    - mưa 5,2 mm/h: Ngắn nhất 22,1 và Nhanh nhất 16,9 phút, cùng qua 223 m dễ ngập (điểm 41 Tạ Quang Bửu, cạnh cuối của tuyến);
+    - Tối ưu 17,7 phút, 0 m ngập. Thẻ ghi "bớt 5 lần rẽ trái…, tránh 220 m đường dễ ngập".
+  - Trang chủ: hai nút lớp bật được, lớp kẹt mờ đi; bấm đoạn ngập mở đúng thẻ (An Bình, do triều).
+  - pytest 93/93.
+- **Sửa khi thử:**
+  - vệt ngập nằm dưới tuyến bị tuyến che (cùng bề rộng) → làm rộng hơn viền tuyến (13 ở z15) để lộ hai bên;
+  - hàng 3 ô ở màn chọn tuyến bị cắt chữ "Triều tắt" → cho vuốt ngang;
+  - câu giải thích phương án thêm lý do "tránh … đường dễ ngập".

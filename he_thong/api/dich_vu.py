@@ -53,6 +53,26 @@ PHAT_DONG_S = 300.0                             # như danh_gia/cham_tuyen_that.
 CUA_SO_THUC_TE = pd.Timedelta(hours=2)
 CACH_GIO_TOI_DA_S = 600                         # lần chụp cách quá 10 phút thì coi như không có dữ liệu
 PHUONG_AN = ('ngan_nhat', 'nhanh_nhat', 'toi_uu')
+# Thời tiết theo giờ đã thu (Open-Meteo, xu_ly/bac_thoi_tiet.py) ở 5 điểm của thu_thap/tai_thoi_tiet.py. App dùng để đặt
+# "mưa lúc đi" mặc định cho bộ định tuyến (phạt cạnh dễ ngập: ≥ 1 mm/h vừa, ≥ 5 mm/h to — ba_phuong_an.PHAT_NGAP_S).
+DIEM_THOI_TIET = {'ben_thanh': ('Bến Thành', 10.7725, 106.6980), 'cong_hoa': ('Cộng Hòa', 10.8010, 106.6530),
+                  'hang_xanh': ('Hàng Xanh', 10.8010, 106.7110), 'nga_sau_cho_lon': ('Ngã Sáu Chợ Lớn', 10.7560, 106.6590),
+                  'nguyen_van_linh_q7': ('Nguyễn Văn Linh Q7', 10.7290, 106.7210)}
+
+
+def mua_luc(bang, luc):
+    """
+    Mưa (mm/h) ở giờ chứa thời điểm luc: bang = thoi_tiet_gio (thoi_gian, diem, precipitation, nguon). Lấy số LỚN NHẤT
+    trong các điểm (né ngập thì tính trường hợp xấu). Không có số giờ đó -> mua_mm None.
+    """
+    gio = pd.Timestamp(luc).floor('h')
+    x = bang[bang['thoi_gian'] == gio]
+    if x.empty:
+        return {'gio': str(gio), 'mua_mm': None, 'diem': [], 'nguon': None}
+    diem = [{'ma': r.diem, 'ten': DIEM_THOI_TIET.get(r.diem, (r.diem,))[0], 'mua_mm': round(float(r.precipitation), 1)}
+            for r in x.itertuples()]
+    return {'gio': str(gio), 'mua_mm': max(d['mua_mm'] for d in diem), 'diem': diem,
+            'nguon': 'Open-Meteo (' + ('lưu trữ' if (x['nguon'].astype(str) == 'luu_tru').all() else 'dự báo sát giờ') + ')'}
 NGUONG_DOI_S = 60.0                             # như danh_gia/cham_tuyen_that.py, QĐ-013
 NGUON_DO, NGUON_HO_SO, NGUON_HET = 0, 1, 2      # tốc độ xe ảo: đo thật / hồ sơ vì cạnh không đo / đã hết số đo
 
@@ -313,7 +333,8 @@ class DichVu:
         """Bỏ các trường nội bộ, giữ những gì giao diện cần. phut = dự kiến ĐÃ hiệu chỉnh (phut_goc: chưa hiệu chỉnh)."""
         return {'toa_do': [[round(a, 5), round(b, 5)] for a, b in r['toa_do']], 'canh': r['canh'], 'dai_m': r['dai_m'],
                 'phut': round(r['phut'] * he_so_gio_den(luc), 1), 'phut_goc': r['phut'],
-                'so_canh_ket': r['so_canh_ket'], 'so_canh_ngap': r['so_canh_ngap'], 'so_canh_dong': r['so_canh_dong'],
+                'so_canh_ket': r['so_canh_ket'], 'so_canh_ngap': r['so_canh_ngap'], 'm_ngap': r.get('m_ngap', 0),
+                'so_canh_dong': r['so_canh_dong'],
                 'so_re_trai_lon': r['so_re_trai_lon'], 'ten_duong': r['ten_duong'], 'lech_di_m': r['lech_diem_di_m'],
                 'lech_den_m': r['lech_diem_den_m'],
                 'doi_sang_nhanh_nhat': bool(r.get('doi_sang_nhanh_nhat', False))}   # QĐ-031: tối ưu = nhanh nhất lúc này
@@ -423,6 +444,14 @@ class DichVu:
         except LoiYeuCau:
             return None
         return [str(db.index.min()), str(db.index.max())]
+
+    def thoi_tiet(self, luc=None):
+        """Mưa lúc luc (mặc định: lần chụp mới nhất), để app đặt mưa mặc định đúng như trời lúc đó."""
+        with self.khoa:
+            kh = self.lan_chup_gan(luc) if luc is None else pd.Timestamp(luc)
+        bang = pd.read_parquet(os.path.join(BAC, 'thoi_tiet_gio.parquet'), columns=['thoi_gian', 'diem', 'precipitation', 'nguon'],
+                               filters=[('thoi_gian', '==', kh.floor('h'))])
+        return mua_luc(bang, kh)
 
     def ngap(self, trieu_cuong=True):
         """Các đoạn dễ ngập đã ghép được vào đồ thị (D8): đường gấp khúc theo từng điểm ngập."""

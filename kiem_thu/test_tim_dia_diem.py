@@ -94,3 +94,14 @@ def test_doc_hai_tep_gop_trung_bo_khu_chi_co_so(tmp_path):
     muc, _ = _dia_diem_osm((str(a), str(b), str(tmp_path / 'khong_co.json')))
     assert [m['ten'] for m in muc] == ['Chợ Bến Thành', 'Sân bay quốc tế Tân Sơn Nhất', 'Đa Kao']
     assert (muc[1]['nhan'], muc[1]['nhom']) == ('Sân bay', 'may_bay')
+
+
+def test_mua_luc_lay_so_lon_nhat_va_bao_thieu():
+    """/api/thoi-tiet: mưa giờ chứa thời điểm, lấy điểm mưa lớn nhất; giờ chưa có số thì mua_mm None (không đoán 0)."""
+    import pandas as pd
+    from dich_vu import mua_luc
+    b = pd.DataFrame({'thoi_gian': pd.to_datetime(['2026-11-04 19:00'] * 2), 'diem': ['ben_thanh', 'cong_hoa'],
+                      'precipitation': [1.2, 5.2], 'nguon': ['luu_tru', 'luu_tru']})
+    r = mua_luc(b, '2026-11-04 19:45')
+    assert r['gio'] == '2026-11-04 19:00:00' and r['mua_mm'] == 5.2 and len(r['diem']) == 2
+    assert mua_luc(b, '2026-11-04 21:10')['mua_mm'] is None

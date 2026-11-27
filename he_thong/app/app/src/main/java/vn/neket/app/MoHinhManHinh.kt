@@ -19,6 +19,8 @@ import org.maplibre.android.geometry.LatLngBounds
 import org.json.JSONArray
 import vn.neket.app.du_lieu.ApiNeKet
 import vn.neket.app.du_lieu.DiaDiem
+import vn.neket.app.du_lieu.DiemNgap
+import vn.neket.app.du_lieu.ThoiTiet
 import vn.neket.app.du_lieu.Doan
 import vn.neket.app.du_lieu.KetQuaTinhLai
 import vn.neket.app.du_lieu.KetQuaTuyen
@@ -45,6 +47,9 @@ enum class NguonDi { MAU, VI_TRI, CHON }
 
 /** Ô đang tìm cho điểm nào (màn 06). Giữ lâu trên bản đồ cũng đặt theo ô này. */
 enum class OTim { DI, DEN }
+
+/** Mưa đưa vào bộ định tuyến: theo trời lúc đi (Open-Meteo, /api/thoi-tiet) hoặc người dùng giả sử. */
+enum class CheDoMua(val mm: Double?) { THEO_TROI(null), KHONG(0.0), VUA(3.0), TO(10.0) }
 
 /** Thẻ vị trí đang hiện (màn 07). */
 sealed interface TheViTri {
@@ -102,6 +107,55 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
         gioDi?.let { g -> viewModelScope.launch { runCatching { lopTuyen = api.tinhTrang(g) } } }
         diemDen?.let { chonDiemDen(it, tenDiemDen) }
     }
+
+    // ── Mưa, triều, điểm dễ ngập ──
+    // Bộ định tuyến (ba_phuong_an) phạt cạnh dễ ngập do mưa khi mưa ≥ 1 mm/h (nặng hơn khi ≥ 5), cạnh dễ ngập do triều khi
+    // bật triều cường; chỉ phương án Tối ưu né. Chưa có lịch triều nên triều bật tay.
+    var cheDoMua by mutableStateOf(CheDoMua.THEO_TROI); private set
+    var thoiTiet by mutableStateOf<ThoiTiet?>(null); private set
+    var trieuCuong by mutableStateOf(false); private set
+    var muaTuyen by mutableStateOf(0.0); private set                 // mưa đã dùng cho tuyến đang hiện / đang đi
+    var diemNgap by mutableStateOf<List<DiemNgap>>(emptyList()); private set
+    var hienNgapMua by mutableStateOf(false); private set            // hai nút lớp ở trang chủ (Figma màn 01)
+    var hienNgapTrieu by mutableStateOf(false); private set
+    var ngapChon by mutableStateOf<DiemNgap?>(null)
+
+    private suspend fun muaLucDi(): Double {
+        cheDoMua.mm?.let { return it }
+        val tt = thoiTiet
+        if (tt == null || tt.luc != gioDi) thoiTiet = runCatching { api.thoiTiet(gioDi) }.getOrNull()
+        return thoiTiet?.muaMm ?: 0.0
+    }
+
+    fun doiMua() {
+        cheDoMua = CheDoMua.entries[(cheDoMua.ordinal + 1) % CheDoMua.entries.size]
+        diemDen?.let { chonDiemDen(it, tenDiemDen) }
+    }
+
+    fun doiTrieu() {
+        trieuCuong = !trieuCuong
+        diemDen?.let { chonDiemDen(it, tenDiemDen) }
+    }
+
+    fun batLopNgap(doMua: Boolean) {
+        if (doMua) hienNgapMua = !hienNgapMua else hienNgapTrieu = !hienNgapTrieu
+        napNgap()
+    }
+
+    private fun napNgap() {
+        if (diemNgap.isNotEmpty()) return
+        viewModelScope.launch { runCatching { api.ngap() }.onSuccess { diemNgap = it } }
+    }
+
+    fun chonNgap(stt: Int) { ngapChon = diemNgap.firstOrNull { it.stt == stt } }
+
+    /** Điểm ngập đang vẽ: theo 2 nút lớp, cộng thêm loại đang được tính vào tuyến (khi đã chọn điểm giao). */
+    val ngapDangVe: List<DiemNgap>
+        get() {
+            val mua = hienNgapMua || (diemDen != null && muaTuyen >= 1)
+            val trieu = hienNgapTrieu || (diemDen != null && trieuCuong)
+            return diemNgap.filter { if (it.doMua) mua else trieu }
+        }
 
     // ── Tìm điểm (màn 06, QĐ-042) ──
     var dangTim by mutableStateOf<OTim?>(null); private set
@@ -285,7 +339,9 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
         val luc = lanKiemTiep
         while (!lanKiemTiep.isAfter(gioAo)) lanKiemTiep = lanKiemTiep.plusMinutes(5)
         try {
-            val kq = api.tinhLai(c.dd.canh[c.i - 1], c.dd.canh.copyOfRange(c.i, c.soCanh), diemDen ?: return, luc.format(DOC))
+            // Giữ mưa / triều lúc xuất phát cho cả chuyến (chưa cập nhật mưa theo từng lần chụp).
+            val kq = api.tinhLai(c.dd.canh[c.i - 1], c.dd.canh.copyOfRange(c.i, c.soCanh), diemDen ?: return, luc.format(DOC),
+                muaTuyen, trieuCuong)
             if (kq.hetDuLieu) { hetDuLieu = true; return }
             c.capNhatBiet(kq.duKien, kq.rBiet)
             if (kq.doi && kq.moi != null) { hoiDoi = kq; hoiDoiDaDiM = tongDaDiM }
@@ -369,7 +425,10 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
         viecTuyen?.cancel()
         viecTuyen = viewModelScope.launch {
             try {
-                val kq = api.tuyen(diemDi, p, gioDi)
+                val mm = muaLucDi()
+                muaTuyen = mm
+                if (mm >= 1 || trieuCuong) napNgap()
+                val kq = api.tuyen(diemDi, p, gioDi, mm, trieuCuong)
                 tuyen = kq
                 if (!kq.phuongAn.containsKey(chon)) chon = kq.phuongAn.keys.first()
             } catch (e: LoiApi) {

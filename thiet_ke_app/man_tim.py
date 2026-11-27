@@ -106,6 +106,38 @@ def dau_tim(cau, ten_di):
             f'<div class="o-go">{o}</div></div></div></div>')
 
 
+def lop_ngap(G, tam_lat, tam_lon, rong_m, W=360, H=800):
+    """SVG các đoạn dễ ngập (PC08) chiếu lên đúng khung nhìn của ve_ban_do.khung (Bắc ở trên).
+    Trả (svg, {(stt, nguyên nhân): [điểm ảnh của từng cạnh]})."""
+    import pandas as pd
+    bac = os.path.join(GOC, 'du_lieu', 'bac')
+    nc = pd.read_parquet(os.path.join(bac, 'ngap_canh.parquet'))
+    c = pd.read_parquet(os.path.join(GOC, 'du_lieu', 'do_thi', 'canh.parquet'), columns=['chi_so', 'u', 'v'])
+    m = nc.merge(c, on='chi_so')
+    kx = 111320 * math.cos(math.radians(tam_lat))
+    x0, x1 = tam_lon - rong_m / kx / 2, tam_lon + rong_m / kx / 2
+    y0, y1 = tam_lat - rong_m * H / W / 110574 / 2, tam_lat + rong_m * H / W / 110574 / 2
+
+    def xy(n):
+        return (G.nodes[n]['x'] - x0) / (x1 - x0) * W, (y1 - G.nodes[n]['y']) / (y1 - y0) * H
+
+    vien, net, thay_stt = [], [], {}
+    for r in m.itertuples():
+        (ax, ay), (bx, by) = xy(r.u), xy(r.v)
+        if not (-20 < ax < W + 20 and -20 < ay < H + 20):
+            continue
+        thay_stt.setdefault((r.stt, r.nguyen_nhan), []).append((ax, ay))
+        d = f'M{ax:.1f} {ay:.1f}L{bx:.1f} {by:.1f}'
+        vien.append(d)
+        net.append((d, r.nguyen_nhan == 'mua'))
+    svg = (f'<svg class="ban-do" viewBox="0 0 {W} {H}" style="pointer-events:none">'
+           f'<path d="{" ".join(vien)}" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" fill="none"/>'
+           f'<path d="{" ".join(d for d, mua in net if mua)}" stroke="#0A8DAF" stroke-width="4.5" stroke-linecap="round" fill="none"/>'
+           f'<path d="{" ".join(d for d, mua in net if not mua)}" stroke="#0A8DAF" stroke-width="4.5" stroke-dasharray="6 5" fill="none"/>'
+           '</svg>')
+    return svg, thay_stt
+
+
 def ban_phim():
     hang = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']
     h = ''.join(f'<div class="hang-phim">' + ('<div class="phim toi" style="width:44px">⇧</div>' if k == 2 else '')
@@ -189,11 +221,51 @@ def main():
              f'<div class="chu-nho" style="margin-top:10px;text-align:center">Cùng khuôn: chưa có quyền (nút trái “Mở cài đặt”), '
              f'không bắt được tín hiệu sau 15 giây.</div><div class="thanh-cu-chi"></div></div></div>')
 
+    # ── 08 · lớp điểm dễ ngập trên trang chủ ──
+    # Điểm ngập (PC08) dồn ở phía nam (Q4, Q5, Q6, Q8, bắc Q7) nên khung rộng 9 km lệch nam, không dùng khung màn 01.
+    # Bật lớp ngập thì lớp kẹt mờ đi (app: datKet 0.35) cho đoạn ngập nổi lên.
+    import json
+    import pandas as pd
+    from ve_ban_do import BanDo
+    TAM8 = (10.748, 106.682, 9000)
+    dl = json.load(open(os.path.join(TM, 'du_lieu.json'), encoding='utf-8'))
+    bd = BanDo()
+    bd.ve(os.path.join(TM, 'nen', 'nen_8_ngap.png'), bd.khung(*TAM8),
+          lop_ket=(dl['hinh_doan'], dict(zip(dl['tinh_trang']['doan'], dl['tinh_trang']['r']))), do_mo_ket=0.35,
+          nhan_duong='tu_dong')
+    nen8 = 'data:image/png;base64,' + base64.b64encode(open(os.path.join(TM, 'nen', 'nen_8_ngap.png'), 'rb').read()).decode()
+    svg, thay_stt = lop_ngap(G, *TAM8)
+    nd = pd.read_parquet(os.path.join(GOC, 'du_lieu', 'bac', 'ngap_diem.parquet'))
+    so_mua = len({s for s, n in thay_stt if n == 'mua'})
+    so_trieu = len({s for s, n in thay_stt if n != 'mua'})
+    # thẻ mẫu: điểm do mưa gần giữa màn nhất (để thấy đúng đoạn được tô)
+    gan = min(((s_, sum(math.hypot(x - 180, y - 470) for x, y in ds) / len(ds)) for (s_, n), ds in thay_stt.items() if n == 'mua'),
+              key=lambda t: t[1])[0]
+    mau_the = nd[nd['stt'] == gan].iloc[0]
+    man8 = (f'<div class="man"><img class="ban-do" src="{nen8}">{svg}<div class="mo-tren"></div>{tt_bar()}'
+            f'<div class="the tim">{LOGO.format(c=34)}<span class="chu">Giao tới đâu?</span>'
+            f'<div class="o-vuong">{ic("tim", "#14213D", 20)}</div></div>'
+            f'<div class="the" style="position:absolute;left:12px;top:120px;width:336px;padding:14px;display:flex;gap:12px">'
+            f'<div class="o-vuong" style="background:#DDF1F6">{ic("mua", "#066A84", 20)}</div>'
+            f'<div style="flex:1"><div style="font-size:11px;font-weight:600;letter-spacing:.04em;color:#066A84">DỄ NGẬP KHI MƯA</div>'
+            f'<div style="font-size:15px;font-weight:500">{mau_the["duong"]}</div>'
+            f'<div class="phu">{mau_the["mo_ta"]}</div>'
+            f'<div class="chu-nho" style="margin-top:4px">Danh sách điểm nguy cơ ngập PC08, 06/10/2026 · bấm để đóng</div></div></div>'
+            f'<div class="tam"><div class="tay"></div><div class="dong gian"><span class="tieu">Kẹt xe quanh bạn</span></div>'
+            f'<div class="chu-nho" style="margin-top:10px">Mức = tốc độ lúc này so với lúc đường trống: kẹt dưới 40%, đông 40–75%, thông từ 75%.</div>'
+            f'<div class="dong" style="gap:8px;margin-top:12px">'
+            f'<span class="chip bat">{ic("mua", "#0E2C86", 18)}Điểm dễ ngập</span>'
+            f'<span class="chip bat">{ic("trieu", "#0E2C86", 18)}Triều cường</span></div>'
+            f'<div class="chu-nho" style="margin-top:8px;font-size:10px">Bản đồ © OpenStreetMap, OpenFreeMap · Kẹt xe: TomTom · Ngập: PC08</div>'
+            f'<div class="thanh-cu-chi"></div></div></div>')
+
     MAN = [
         ('06 · Tìm điểm giao', f'Bấm ô “Giao tới đâu?”. Gần đây lưu trên máy. Tìm trong {so_muc} địa điểm và đường OSM của vùng bản đồ.', man6),
         ('06 · Đang gõ', f'Gõ “{cau}” không dấu, chưa hết chữ. Khúc khớp in đậm, khoảng cách tính từ vị trí của bạn. Kết quả thật của API.', man6b),
         ('07 · Xin vị trí', 'Thẻ tự vẽ giải thích vì sao cần vị trí, rồi mới gọi hộp thoại quyền của Android.', man7),
         ('07 · Ngoài vùng', 'Vị trí lấy được nhưng nằm ngoài 30 ô TomTom. Số km là vị trí mặc định của máy ảo (Mountain View, Mỹ), tính trên mặt cầu.', man7b),
+        ('08 · Lớp điểm dễ ngập', f'Bật hai nút lớp ở trang chủ: {so_mua} điểm do mưa (nét liền), {so_trieu} điểm do triều (nét đứt) trong khung nhìn, '
+         'chiếu thật từ danh sách PC08 đã ghép vào đồ thị. Bấm vào đoạn tô để đọc mô tả.', man8),
     ]
     font = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap">'
     html = (f'<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Né Kẹt · Tìm và vị trí</title>{font}'

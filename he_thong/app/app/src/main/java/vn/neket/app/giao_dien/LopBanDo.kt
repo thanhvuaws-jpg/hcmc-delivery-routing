@@ -7,6 +7,8 @@ import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression.color
+import org.maplibre.android.style.expressions.Expression.eq
+import org.maplibre.android.style.expressions.Expression.literal
 import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.interpolate
 import org.maplibre.android.style.expressions.Expression.linear
@@ -21,11 +23,13 @@ import org.maplibre.android.style.layers.PropertyFactory.circleRadius
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
 import org.maplibre.android.style.layers.PropertyFactory.lineCap
+import org.maplibre.android.style.layers.PropertyFactory.lineDasharray
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
 import org.maplibre.android.style.layers.PropertyFactory.lineJoin
 import org.maplibre.android.style.layers.PropertyFactory.lineOpacity
 import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.android.style.sources.GeoJsonSource
+import vn.neket.app.du_lieu.DiemNgap
 import vn.neket.app.du_lieu.Doan
 import vn.neket.app.du_lieu.LopMuc
 import vn.neket.app.du_lieu.PhuongAn
@@ -44,6 +48,7 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style) {
     private val nguonDdCon = GeoJsonSource("dd-con", RONG)
     private val nguonXe = GeoJsonSource("xe", RONG)
     private val nguonBan = GeoJsonSource("ban", RONG)            // vị trí thật của người dùng (màn 07)
+    private val nguonNgap = GeoJsonSource("ngap", RONG)          // điểm dễ ngập (PC08): mưa nét liền, triều nét đứt
     private val lopKet: LineLayer
 
     init {
@@ -67,6 +72,19 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style) {
         style.addLayer(duong("tuyen-khac", "tuyen-khac", Mau.HEX_TUYEN_KHAC, 4.2f))
         style.addLayer(duong("tuyen-chon-vien", "tuyen-chon", Mau.HEX_NHAN_DAM, 8.5f))
         style.addLayer(duong("tuyen-chon", "tuyen-chon", Mau.HEX_NHAN, 5.8f))
+        // Lớp ngập nằm dưới các tuyến, trên lớp kẹt: viền trắng + màu nước.
+        style.addSource(nguonNgap)
+        // Rộng hơn viền tuyến (8,5 ở z15): tuyến đi qua chỗ ngập thì vệt ngập lộ ra hai bên, không bị tuyến che (thử 27/11).
+        val rongNgap = interpolate(linear(), zoom(), stop(11, 5f), stop(15, 13f), stop(18, 22f))
+        style.addLayerBelow(LineLayer("ngap-vien", "ngap").withProperties(lineColor("#FFFFFF"),
+            lineWidth(interpolate(linear(), zoom(), stop(11, 7f), stop(15, 16f), stop(18, 26f))),
+            lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)), "tuyen-khac-vien")
+        style.addLayerBelow(LineLayer("ngap-mua", "ngap").withFilter(eq(get("mua"), literal(true))).withProperties(
+            lineColor(Mau.HEX_NGAP), lineWidth(rongNgap), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)),
+            "tuyen-khac-vien")
+        style.addLayerBelow(LineLayer("ngap-trieu", "ngap").withFilter(eq(get("mua"), literal(false))).withProperties(
+            lineColor(Mau.HEX_NGAP), lineWidth(rongNgap), lineDasharray(arrayOf(1.4f, 1.1f)), lineJoin(Property.LINE_JOIN_ROUND)),
+            "tuyen-khac-vien")
         style.addLayer(CircleLayer("diem", "diem").withProperties(
             circleRadius(7f), circleStrokeWidth(3f), circleStrokeColor("#FFFFFF"),
             circleColor(step(get("loai"), color(Color.parseColor(Mau.HEX_MUC)),
@@ -119,6 +137,27 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style) {
         }
         nguonDdCon.setGeoJson(con.append("]}").toString())
         nguonXe.setGeoJson("{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Point\",\"coordinates\":[$pk,$pv]}}")
+    }
+
+    fun datNgap(ds: List<DiemNgap>) {
+        val sb = StringBuilder("{\"type\":\"FeatureCollection\",\"features\":[")
+        var dau = true
+        for (d in ds) for (c in d.canh) {
+            if (c.size < 2) continue
+            if (!dau) sb.append(',')
+            dau = false
+            sb.append("{\"type\":\"Feature\",\"properties\":{\"mua\":").append(d.doMua).append(",\"stt\":").append(d.stt)
+                .append("},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[")
+                .append(c.joinToString(",") { "[${it.second},${it.first}]" }).append("]}}")
+        }
+        nguonNgap.setGeoJson(sb.append("]}").toString())
+    }
+
+    /** Điểm ngập dưới chỗ bấm (trong ô vuông ±14 px), null nếu không có. */
+    fun ngapTai(p: LatLng): Int? {
+        val o = map.projection.toScreenLocation(p)
+        val f = map.queryRenderedFeatures(android.graphics.RectF(o.x - 14, o.y - 14, o.x + 14, o.y + 14), "ngap-mua", "ngap-trieu")
+        return f.firstOrNull()?.getNumberProperty("stt")?.toInt()
     }
 
     fun datViTri(p: Pair<Double, Double>?) {

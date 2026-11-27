@@ -4,6 +4,31 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 27/11/2026 ~16:15 → 17:50 — kéo dữ liệu hôm nay; mục 1 app: mưa / triều / lớp ngập (QĐ-043); thiết kế mục 2; dọn ổ C
+
+- Người dùng:
+  - "commit rồi kéo dữ liệu hôm nay về" → commit `b21a239`;
+  - "làm mục 1 luôn";
+  - giữa chừng nhờ quét ổ C ("ko đụng hay xóa j", né thư mục hệ điều hành), rồi "dọn kiro".
+- **Kéo dữ liệu:** `he_thong/cap_nhat_du_lieu.sh` 16:15 → 17:01, công tắc BO_LOI_NGUON tắt. Kiểm 584/584, pytest 93/93.
+  - `du_bao_moi`: tự kiểm lệch 0 với 3 tệp cũ; MAE tập kiểm tra cũ đúng số đã báo.
+  - Đầu ra vào log ở thư mục tạm, KHÔNG đọc dòng MAE trên tuần mới: giữ 27/11 → 03/12 "chưa ai nhìn" cho QĐ-040.
+  - Dữ liệu tới 27/11 16:10; dự báo tới 16:00.
+- **Mục 1** (QĐ-043):
+  - `/api/thoi-tiet`, `dich_vu.mua_luc`; `m_ngap` trong `ba_phuong_an._cham` và `/tuyen`;
+  - app: ô mưa / triều bấm được, lớp ngập, thẻ ngập, hai nút lớp ở trang chủ;
+  - thiết kế khung 08 (`man_tim.py`, nền `nen_8_ngap.png`).
+  - Thử trên máy ảo: số ở QĐ-043.
+- **Mục 2 (GPS thật):** mới thiết kế HTML `thiet_ke_app/man_gps.py` → `ra/man_gps.html` (09a dẫn GPS, 09b lệch tuyến, 09c mất GPS).
+  - Lệch tuyến dùng tình huống thật: quên rẽ Hẻm 21 Nguyễn Thiện Thuật, đi thẳng Lý Thái Tổ 89 m, cách tuyến 79 m.
+  - CHỜ người dùng chốt: lệch tuyến > 40 m thì tự tìm lại không hỏi?
+- **Ổ C** (đọc, đo; chỉ xóa Kiro sau khi người dùng xác nhận):
+  - trống 9,2 GB / 475,8 GB lúc ~16:50;
+  - đã xóa vĩnh viễn `Kiro\User\globalStorage\kiro.kiroagent`, `Kiro\User\History`, `Kiro\CachedExtensionVSIXs` → +15,68 GB, còn trống 37,3 GB;
+  - đề tài 5,35 GB, phần của Claude ~4 GB; chiếm nhiều nhất: Zalo 42,9 GB, 5 máy ảo 45,4 GB, Docker 21,2 GB;
+  - danh sách "thư mục chết" (~39 GB) đã báo người dùng, CHƯA xóa: người dùng "để sau".
+- Chưa commit phần mục 1 + thiết kế mục 2.
+
 ## 27/11/2026 ~16:0x → 16:2x — commit 039ad08; tải thêm địa điểm OSM cho ô tìm
 
 - Người dùng: "commit rồi làm tiếp đi tải thêm đi".

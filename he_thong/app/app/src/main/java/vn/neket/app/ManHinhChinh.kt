@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +67,7 @@ import vn.neket.app.giao_dien.Icon24
 import vn.neket.app.giao_dien.KhayDuoi
 import vn.neket.app.giao_dien.KhayViTri
 import vn.neket.app.giao_dien.ManTim
+import vn.neket.app.giao_dien.chuCach
 import vn.neket.app.giao_dien.LopBanDo
 import vn.neket.app.giao_dien.ManDanDuong
 import vn.neket.app.giao_dien.Mau
@@ -132,6 +134,10 @@ fun UngDung(vm: MoHinhManHinh = viewModel(), chuyenThu: Triple<Double, Double, S
                 else -> ChonTuyen(vm)
             }
         }
+        vm.ngapChon?.let { d ->
+            if (vm.chuyen == null && vm.dangTim == null)
+                Box(Modifier.statusBarsPadding().padding(top = if (vm.diemDen == null) 120.dp else 200.dp)) { TheNgap(d) { vm.ngapChon = null } }
+        }
         if (vm.chuyen == null) KhayViTri(vm,
             onChoPhep = { vm.theViTri = null; xinQuyen.launch(ViTriThat.QUYEN) },
             onThuLai = { if (ViTriThat.coQuyen(ctx)) layViTri(false, true) else vm.theViTri = TheViTri.XinQuyen },
@@ -176,17 +182,26 @@ private fun BanDo(vm: MoHinhManHinh) {
             val kieu = ctx.assets.open("ban_do_nen.json").bufferedReader().readText()
             map.setStyle(Style.Builder().fromJson(kieu)) { style -> lop = LopBanDo(map, style) }
             map.addOnMapLongClickListener { p -> vm.giuLau(p.latitude to p.longitude); true }
+            map.addOnMapClickListener { p ->
+                val stt = lop?.ngapTai(p)
+                if (stt != null) vm.chonNgap(stt) else vm.ngapChon = null
+                stt != null
+            }
             map.addOnCameraIdleListener { vm.khungNhin = map.projection.visibleRegion.latLngBounds }
         }
     }
     val l = lop
     val dangDi = vm.chuyen != null
     val lopVe = if (vm.diemDen != null && vm.lopTuyen != null) vm.lopTuyen else vm.lopDangXem
-    LaunchedEffect(l, vm.doan, lopVe, vm.diemDen, dangDi) {
-        l?.datKet(vm.doan, lopVe, when { dangDi -> 0.3f; vm.diemDen == null -> 0.9f; else -> 0.45f })
+    val coLopNgap = vm.hienNgapMua || vm.hienNgapTrieu
+    LaunchedEffect(l, vm.doan, lopVe, vm.diemDen, dangDi, coLopNgap) {
+        // Bật lớp điểm ngập ở trang chủ thì lớp kẹt mờ đi cho đoạn ngập nổi lên (thiết kế màn 08).
+        l?.datKet(vm.doan, lopVe, when { dangDi -> 0.3f; vm.diemDen == null -> if (coLopNgap) 0.35f else 0.9f; else -> 0.45f })
     }
     LaunchedEffect(l, vm.diemDen, dangDi) { l?.datDiem(if (vm.diemDen != null && !dangDi) vm.diemDi else null, vm.diemDen) }
     LaunchedEffect(l, vm.viTri) { l?.datViTri(vm.viTri?.takeIf { vm.trongVung(it) }) }
+    val ngapVe = vm.ngapDangVe
+    LaunchedEffect(l, ngapVe) { l?.datNgap(ngapVe) }
     LaunchedEffect(l, vm.nhinViTri) { if (vm.nhinViTri > 0 && vm.diemDen == null) vm.viTri?.let { l?.bayToi(it) } }
     LaunchedEffect(l, vm.tuyen, vm.chon, dangDi) { l?.datTuyen(if (dangDi) emptyList() else vm.tuyen?.phuongAn?.values.orEmpty(), vm.chon) }
     LaunchedEffect(l, vm.tuyen) {
@@ -303,8 +318,17 @@ private fun NoiDungKhayKet(vm: MoHinhManHinh) {
     Spacer(Modifier.height(12.dp))
     Text(if (vm.tam == 0) "Mức = tốc độ lúc này so với lúc đường trống: kẹt dưới 40%, đông 40–75%, thông từ 75%."
          else "Sai số trung bình khi chấm trên dữ liệu mới (13–26/11): 6,4 điểm % ở tầm 30 phút.", style = Chu.chuThich)
-    Spacer(Modifier.height(6.dp))
-    Text("Bản đồ © OpenStreetMap, OpenFreeMap · Kẹt xe: TomTom", style = Chu.chuThich.copy(fontSize = 10.sp))
+    if (vm.tam == 0) {
+        // Hai nút lớp như Figma màn 01: vẽ điểm dễ ngập (PC08) lên bản đồ, bấm vào đoạn tô để đọc mô tả.
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip("Điểm dễ ngập", R.drawable.ic_mua, bat = vm.hienNgapMua) { vm.batLopNgap(true) }
+            Chip("Triều cường", R.drawable.ic_trieu, bat = vm.hienNgapTrieu) { vm.batLopNgap(false) }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    Text("Bản đồ © OpenStreetMap, OpenFreeMap · Kẹt xe: TomTom" + if (vm.hienNgapMua || vm.hienNgapTrieu) " · Ngập: PC08" else "",
+        style = Chu.chuThich.copy(fontSize = 10.sp))
 }
 
 // ───────────────────────── Màn 02: chọn tuyến ─────────────────────────
@@ -331,14 +355,17 @@ private fun ChonTuyen(vm: MoHinhManHinh) {
                 }
                 vm.goiYGiuLau?.let { Spacer(Modifier.height(6.dp)); Text(it, style = Chu.phu, color = Mau.nhanDam) }
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                // Ba ô không đủ chỗ trên máy hẹp ("Triều tắt" bị cắt, 27/11): cho vuốt ngang.
+                Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     // Bấm để đổi giờ đi: mới nhất / chạy lại một lúc trong dữ liệu đã thu (có lần chụp sau đó để kiểm tra lại).
                     val lc = vm.tuyen?.lanChup ?: vm.gioDi ?: vm.lopBayGio?.lanChup
                     if (lc != null) Chip(MoHinhManHinh.gioNgay(lc) + if (vm.gioDi == null) " · mới nhất" else "",
                         R.drawable.ic_dong_ho, bat = true) { vm.doiGioDi() }
-                    Chip("Không mưa", R.drawable.ic_mua)
-                    Chip("Triều tắt", R.drawable.ic_trieu)
+                    // Mưa: mặc định theo trời lúc đi (Open-Meteo); bấm để giả sử không mưa / mưa vừa / mưa to.
+                    Chip(chuMua(vm), R.drawable.ic_mua, bat = vm.cheDoMua != CheDoMua.THEO_TROI || vm.muaTuyen >= 1) { vm.doiMua() }
+                    Chip(if (vm.trieuCuong) "Triều cường" else "Triều tắt", R.drawable.ic_trieu, bat = vm.trieuCuong) { vm.doiTrieu() }
                 }
+                ghiChuMua(vm)?.let { Spacer(Modifier.height(8.dp)); Text(it, style = Chu.chuThich) }
             }
         }
         KhayDuoi(Modifier.align(Alignment.BottomCenter)) {
@@ -387,9 +414,15 @@ private fun ghiChu(pa: PhuongAn, tat: Map<String, PhuongAn>): String? {
     if (pa.canh == nhanh.canh) return "Lúc này đường tối ưu trùng đường nhanh nhất (QĐ-031)."
     val cham = pa.phut - nhanh.phut
     val bot = nhanh.soReTraiLon - pa.soReTraiLon
+    val ne = nhanh.mNgap - pa.mNgap                     // chỉ > 0 khi đang tính mưa ≥ 1 mm/h / triều cường
+    val lyDo = buildList {
+        if (bot > 0) add("bớt $bot lần rẽ trái qua đường lớn")
+        if (ne >= 10) add("tránh ${chuCach(ne)} đường dễ ngập")
+    }.joinToString(", ")
     return when {
-        cham > 0.05 && bot > 0 -> "Chậm hơn “Nhanh nhất” ${soVn(cham)} phút nhưng bớt $bot lần rẽ trái qua đường lớn."
+        cham > 0.05 && lyDo.isNotEmpty() -> "Chậm hơn “Nhanh nhất” ${soVn(cham)} phút nhưng $lyDo."
         cham > 0.05 -> "Chậm hơn “Nhanh nhất” ${soVn(cham)} phút."
+        lyDo.isNotEmpty() -> "Nhanh bằng “Nhanh nhất” mà $lyDo."
         else -> null
     }
 }
@@ -424,7 +457,53 @@ private fun ThePhuongAn(pa: PhuongAn, chon: Boolean, lanChup: String, ghiChu: St
                 TheNho("${pa.soReTraiLon} lần rẽ trái lớn")
                 TheNho("${pa.soHem} hẻm", icon = R.drawable.ic_hem)
             }
+            if (pa.mNgap > 0) {
+                Spacer(Modifier.height(6.dp))
+                TheNho("${chuCach(pa.mNgap)} qua chỗ dễ ngập", nen = Mau.ngapNhat, mauChu = Mau.chuNgap, icon = R.drawable.ic_mua)
+            }
             if (ghiChu != null) { Spacer(Modifier.height(7.dp)); Text(ghiChu, style = Chu.chuThich) }
+        }
+    }
+}
+
+// ───────────────────────── Mưa, triều, điểm dễ ngập ─────────────────────────
+
+private fun chuMua(vm: MoHinhManHinh): String = when (vm.cheDoMua) {
+    CheDoMua.THEO_TROI -> vm.thoiTiet?.muaMm?.let { if (it < 0.1) "Không mưa" else "Mưa ${soVn(it)} mm/h" } ?: "Chưa rõ mưa"
+    CheDoMua.KHONG -> "Giả sử không mưa"
+    CheDoMua.VUA -> "Giả sử mưa 3 mm/h"
+    CheDoMua.TO -> "Giả sử mưa 10 mm/h"
+}
+
+/** Nói rõ mưa lấy từ đâu và tuyến Tối ưu đang né gì; không có gì đáng nói thì null. */
+private fun ghiChuMua(vm: MoHinhManHinh): String? {
+    val cau = mutableListOf<String>()
+    val tt = vm.thoiTiet
+    if (vm.cheDoMua == CheDoMua.THEO_TROI && tt != null)
+        cau += if (tt.muaMm == null) "Chưa có số mưa lúc ${MoHinhManHinh.gio(tt.gio)}, tạm tính không mưa."
+        else "Mưa lúc ${MoHinhManHinh.gio(tt.gio)}: ${soVn(tt.muaMm)} mm/h (${tt.nguon ?: "Open-Meteo"}, lấy điểm mưa nhiều nhất)."
+    when {
+        vm.muaTuyen >= 5 -> cau += "Mưa từ 5 mm/h: tuyến Tối ưu tránh hẳn các đoạn dễ ngập do mưa."
+        vm.muaTuyen >= 1 -> cau += "Mưa 1–5 mm/h: tuyến Tối ưu tránh bớt các đoạn dễ ngập do mưa."
+    }
+    if (vm.trieuCuong) cau += "Triều cường (bật tay, chưa có lịch triều): tuyến Tối ưu tránh các đoạn dễ ngập do triều."
+    return cau.takeIf { it.isNotEmpty() }?.joinToString(" ")
+}
+
+@Composable
+private fun TheNgap(d: vn.neket.app.du_lieu.DiemNgap, dong: () -> Unit) {
+    TheTrang(Modifier.padding(horizontal = 12.dp).fillMaxWidth().bamDuoc(dong)) {
+        Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Mau.ngapNhat), contentAlignment = Alignment.Center) {
+                Icon24(if (d.doMua) R.drawable.ic_mua else R.drawable.ic_trieu, Mau.chuNgap, 20.dp)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(if (d.doMua) "Dễ ngập khi mưa" else "Dễ ngập khi triều cường", style = Chu.nhan, color = Mau.chuNgap)
+                Text(sachTen(d.duong), style = Chu.thanVua, color = Mau.muc)
+                Text(d.moTa, style = Chu.phu)
+                Spacer(Modifier.height(4.dp))
+                Text("Danh sách điểm nguy cơ ngập PC08, 06/10/2026 · bấm để đóng", style = Chu.chuThich)
+            }
         }
     }
 }
