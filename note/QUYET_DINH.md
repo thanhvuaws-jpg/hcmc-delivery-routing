@@ -1579,6 +1579,17 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
     - Phần học của lần thật có 24/11 (thứ Ba, ngày lễ), nên mốc LS cho thứ Ba 01/12 trung bình cả một ngày lễ, yếu hơn
       thường lệ. Báo thêm % thấp hơn LS khi BỎ 01/12, để người đọc thấy biên không nhờ điểm yếu này.
     - Tiêu chí vẫn như trên: gộp cả 6 ngày.
+  - **Diễn tập nốt các bước còn lại, BẬT công tắc** (28/11 13:56 → 15:47), đều exit 0:
+    - Bước 1 `cap_nhat_du_lieu.sh`: 39 phút, `kiem_du_lieu` 606/606 ĐẠT, pytest 99/99. Chỉ đọc mã thoát và dòng lỗi.
+      Dòng MAE theo ngày (có tuần kiểm tra) không đọc, nhật ký nằm ở `mo_hinh/ket_qua/dien_tap_28_11/`.
+    - Trong bước 1, dòng tự kiểm của `du_bao_moi` báo "KHONG KHOP" (5,321 / 5,949 / 6,054 so với 5,323 / 5,954 / 6,047,
+      tập kiểm tra cũ tới 12/11). Đây là dự kiến: hồ sơ của mô hình 08/11 nay bỏ 31/10.
+      - Dự báo trên 26/11 trở về trước lệch TB 0,25 / 0,38 / 0,46 điểm; 9–12% ô lệch > 1 điểm.
+      - Không phải lỗi. Sau khi train vẫn cập nhật HET_HOC, KY_VONG như kế hoạch.
+    - Bước 4 ablation (tham số chạy thử): 45 phút.
+    - Bước 5 chấm tuyến 25/11 (ngày đã thấy) + gộp: 1.598 s/ngày. D so với A: không chậm hơn 92,3%, nhanh hơn 11,75%.
+    - **Thời gian lần thật:** không học sâu ~5–6 giờ (6 ngày chấm tuyến ≈ 2,7 giờ), có học sâu ~9–11 giờ. Ước lượng
+      "~6 giờ" ghi trước đây là thiếu. Đã ghi số đo vào đầu `he_thong/train_giua_ky.sh`.
 
 ## QĐ-041 — App "Né Kẹt" bản 0.1, làm LOCAL: Kotlin + Compose, MapLibre, nền OpenFreeMap; máy ảo riêng API 29 (26/11/2026)
 

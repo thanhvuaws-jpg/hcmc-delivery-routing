@@ -23,9 +23,17 @@ Mục mới nhất ở trên cùng.
 - Sao lưu (không lên git, trong `mo_hinh/ket_qua/`): `train_giua_ky_thu_chua_bo_loi/`, mô hình
   `gbm_ls_qd032_hoc_toi_20261119_1945_thu_chua_bo_loi.joblib`, `phan_tich_loi_thu_chua_bo_loi/`,
   `hoc_sau/_sao_luu_chay_thu_28_11/`, `hoc_sau/_thu_1_vong_bo_loi/`.
-- Tầng vàng hiện đang dựng với công tắc BẬT (vô hại: 03/12 dựng lại).
-- Còn dở: chưa commit (`phan_tich_loi.py`, `vang.py`, `hoc_sau_hcm.py`, `kiem_du_lieu.py`, note). ~03/12 chạy thật
-  `bash he_thong/train_giua_ky.sh --hoc-sau` (~6–7 giờ) khi S3 có tới 02/12 23:45.
+- Người dùng: "commit rồi push đi" → `9425b02` đã push.
+- Người dùng hỏi làm gì trong lúc chờ, chọn "Diễn tập nốt": chạy với công tắc BẬT 3 bước của `train_giua_ky.sh` chưa
+  từng chạy thử (13:56 → 15:47), đều exit 0. Số ở QĐ-040, phần diễn tập nốt.
+  - Bước 1 cập nhật dữ liệu: 39 phút, 606/606 ĐẠT. MAE tuần kiểm tra trong nhật ký đã lọc, không đọc.
+  - Ablation: 45 phút.
+  - Chấm tuyến 25/11 + gộp: 27 phút/ngày.
+  - Dòng "KHONG KHOP" của `du_bao_moi` là dự kiến (hồ sơ bỏ 31/10).
+  - Sửa ước lượng ở đầu `he_thong/train_giua_ky.sh`: lần thật ~5–6 giờ không học sâu, ~9–11 giờ có học sâu.
+- Tầng vàng, `du_bao_gbm_ls_2026-11-28.parquet` và hồ sơ API hiện dựng với công tắc BẬT (vô hại: 03/12 dựng lại).
+- Còn dở: chưa commit phần diễn tập nốt (`train_giua_ky.sh`, note). ~03/12 chạy thật
+  `bash he_thong/train_giua_ky.sh --hoc-sau` (~9–11 giờ) khi S3 có tới 02/12 23:45.
 
 ## 28/11/2026 00:10 → 05:20 — commit daa9df2 + push; chạy thử ablation + Graph WaveNet qua đêm
 

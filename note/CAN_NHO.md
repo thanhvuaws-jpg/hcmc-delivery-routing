@@ -124,6 +124,10 @@
   đừng xóa dòng. Xóa thì `hoc_sau_hcm` nối hai giờ xa nhau mà không báo; giờ đã có chốt dừng.
 - **Trước 03/12 KHÔNG đọc kết quả của `cap_nhat_du_lieu.sh` / `du_bao_moi.py`:** nó in MAE theo ngày cho mọi khung có
   nhãn, kể cả 27/11+ (tuần kiểm tra chưa nhìn, QĐ-040). Cần chạy thì chuyển đầu ra vào tệp, đừng đọc.
+  - Diễn tập 28/11 lọc bằng `grep -E "Traceback|Error|KHONG DAT|DUNG|LOI" | grep -vE "MAE|theo ngay|co nhan"`.
+- Bật `BO_LOI_NGUON` thì `du_bao_moi` báo "KHONG KHOP" ở dòng tự kiểm. Đó là dự kiến, không phải lỗi: hồ sơ của mô hình
+  08/11 bỏ 31/10, lệch MAE ≤ 0,007.
+- Chấm tuyến thật (`cham_tuyen_that.py --diem=zenodo --ho-so-bo-ngay`) mất ~27 phút/ngày. Chấm cả tuần thì tính giờ trước.
 - Ngày lễ trong lịch (`nghi` = 1) mà hồ sơ (`ho_so_lich_su`) chỉ tách NT/CT theo `dayofweek` → ngày lễ giữa tuần bị coi là
   ngày thường. LS theo thứ cũng vậy. Ngày lễ 24/11 (Ngày Văn hóa Việt Nam, lần đầu năm 2026) lệch mạnh nhất. Sửa ở lần train
   cuối, không sửa trước 03/12 (QĐ-040 không chỉnh).

@@ -4,6 +4,10 @@
 #     bash he_thong/train_giua_ky.sh --hoc-sau    thêm Graph WaveNet (~3–6 giờ: chạy thử 28/11 ~203 s/vòng, quá 52 vòng
 #                                                 vẫn còn nhích; dừng sớm khi 20 vòng liền không tốt hơn). Máy ngủ giữa
 #                                                 chừng: chạy lại RIÊNG lệnh hoc_sau_hcm.py ở bước 6 kèm --tiep.
+# Thời gian đo khi diễn tập 28/11 (BO_LOI_NGUON=1, dữ liệu học ít hơn lần thật 1 tuần): 1. dữ liệu ~40 phút; 2. kiểm +
+# pytest ~7 phút; 3. GBM 38–73 phút; 4. ablation 28–45 phút; 5. chấm tuyến ~27 phút/ngày × 6 ≈ 2,7 giờ; 6. học sâu ~4 giờ.
+# → không học sâu ~5–6 giờ, có học sâu ~9–11 giờ. Bước 1 in MAE theo ngày CẢ tuần kiểm tra và "KHONG KHOP" ở dòng tự
+# kiểm của du_bao_moi (hồ sơ bỏ 31/10 nên mô hình 08/11 ra số hơi khác): đều đúng dự kiến, không phải lỗi.
 # Không chỉnh tham số sau khi thấy số; trượt thì ghi trung thực, không đổi cấu hình theo tuần này (QĐ-040).
 # Dừng ngay nếu: kiểm dữ liệu hoặc pytest không ĐẠT, hoặc dữ liệu chưa phủ tới 02/12 23:45 (train_giua_ky.py tự kiểm).
 # Nhật ký từng bước: mo_hinh/ket_qua/train_giua_ky_that/log_<bước>.txt; tóm tắt: .../tom_tat.md (không lên git).
