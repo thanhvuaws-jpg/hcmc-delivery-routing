@@ -4,6 +4,22 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 28/11/2026 00:10 → 05:20 — commit daa9df2 + push; chạy thử ablation + Graph WaveNet qua đêm
+
+- Người dùng: "commit rồi push đi" → `daa9df2` (QĐ-047) cùng `cb6c5fa` đã push (`b39b1ad..daa9df2`). Đã quét trước khi push.
+- Người dùng hỏi "còn làm được gì", chọn "Chạy thử nốt qua đêm".
+- Chạy thử trên dữ liệu đã thấy (học tới 19/11, kiểm 20/11 → 26/11 18:45). Nhật ký ở
+  `mo_hinh/ket_qua/train_giua_ky_thu/log_ablation.txt`, `log_hoc_sau.txt`.
+  - Ablation: 00:36 → 01:04 (27,6 phút), đủ 7 biến thể × 3 tầm → `ablation_2026-11-26.json`.
+  - Graph WaveNet: 01:04 → 05:08 (244 phút), dừng sớm ở vòng 72 → `hoc_sau/hcm_gwn_ho_so_them_che_cat11191945_2026-11-26.*`.
+  - Tên tệp đều mới, không đè kết quả 12–13/11.
+- Phát hiện:
+  - Học sâu mất gấp ~3 lần ước lượng cũ (1,5–2 giờ). Đã sửa ước lượng trong `train_giua_ky.sh` và tóm tắt tự sinh
+    của `train_giua_ky.py` (3–6 giờ, có `--tiep`).
+  - MAE tuyệt đối của ablation khác bảng chính vì công cụ có thiết kế riêng → ghi lưu ý ở QĐ-040, không sửa công cụ.
+- Giữ máy không ngủ trong lúc chạy (chỉ chặn ngủ khi rảnh, không đổi cài đặt).
+- Người dùng: "commit rồi push đi" → đã commit + push (2 tệp sửa ước lượng + note).
+
 ## 27/11/2026 23:40 → 28/11 00:10 — commit cb6c5fa; chạy thử train giữa kỳ xong; hình đoạn lưu tạm trên app (QĐ-047)
 
 - Người dùng: "commit rồi làm tiếp đi" → `cb6c5fa` (phần chuẩn bị train, chưa push).

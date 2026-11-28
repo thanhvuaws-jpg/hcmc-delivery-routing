@@ -165,6 +165,8 @@
 - Lần train giữa kỳ: chạy `bash he_thong/train_giua_ky.sh`, đừng ghép tay từng bước (dễ quên `BO_LOI_NGUON=1`, quên
   `--ho-so-bo-ngay`). Thử đường ống thì dùng `python mo_hinh/train_giua_ky.py --thu` (cắt dữ liệu 26/11 18:45).
   Trước 03/12 không chạy chế độ thật và không đọc MAE của bất kỳ khung nào từ 27/11 (QĐ-040: tuần kiểm tra chưa ai nhìn).
+  Học sâu (`--hoc-sau`) mất ~4 giờ trở lên (chạy thử 28/11: 244 phút): để máy cắm sạc, không gập nắp.
+- Ablation và bảng chính KHÔNG cùng cấu hình GBM: chỉ so ΔMAE trong ablation, đừng đặt MAE "đủ" của ablation cạnh bảng chính.
 - Thử bộ nhớ tạm OkHttp: đừng dựa vào dòng READ trong `cache/http/journal`, vì dòng này chỉ ghi ra đĩa khi có thao tác
   ghi khác, `am start -S` giết app thì mất. Xem giờ sửa tệp `.0` / `.1`: nhận 200 hay 304 đều ghi lại, đọc từ máy thì không.
 - App chỉ thấy dữ liệu mới khi API có nó ở máy: thu 5 phút trên S3 ≠ app thấy 5 phút.

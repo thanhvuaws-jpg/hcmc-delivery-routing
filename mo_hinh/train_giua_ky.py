@@ -193,7 +193,7 @@ def main():
              f'Mưa tuần kiểm tra: lớn nhất {kq["mua"]["mua_lon_nhat_mm_h"]} mm/h, {kq["mua"]["gio_mua_to"]} giờ ≥ 5 mm/h'
              + (' → **chưa kiểm được khi mưa**.' if kq['chua_kiem_duoc_khi_mua'] else '.'), '',
              '## Chạy riêng (lâu), đúng tham số QĐ-040', '',
-             f'- Học sâu (~1,5–2 giờ): `python mo_hinh/hoc_sau_hcm.py gwn --ho-so --them-kenh --che-su-co --het-hoc={het}'
+             f'- Học sâu (~3–6 giờ; đứt giữa chừng thì thêm `--tiep`): `python mo_hinh/hoc_sau_hcm.py gwn --ho-so --them-kenh --che-su-co --het-hoc={het}'
              f' --dau-kiem={cd["dau_kiem"].replace(" ", "T")}' + (f' --cuoi={cd["cuoi"].replace(" ", "T")}`' if cd['cuoi'] else '`'),
              f'- Ablation (~20 phút): `python mo_hinh/ablation.py --het-hoc={het} --dau-kiem={cd["dau_kiem"].replace(" ", "T")}'
              + (f' --cuoi={cd["cuoi"].replace(" ", "T")}`' if cd['cuoi'] else '`'),

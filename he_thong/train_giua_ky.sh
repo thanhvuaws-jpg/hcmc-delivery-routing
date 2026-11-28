@@ -1,7 +1,9 @@
 #!/bin/bash
 # Lần train giữa kỳ (~03/12/2026) đúng kế hoạch ĐĂNG KÝ TRƯỚC QĐ-040 — chạy một lệnh (Git Bash, từ bất kỳ đâu):
 #     bash he_thong/train_giua_ky.sh              GBM + mốc + so trước/sau + ablation + chấm tuyến 27/11 → 02/12
-#     bash he_thong/train_giua_ky.sh --hoc-sau    thêm Graph WaveNet (~1,5–2 giờ)
+#     bash he_thong/train_giua_ky.sh --hoc-sau    thêm Graph WaveNet (~3–6 giờ: chạy thử 28/11 ~203 s/vòng, quá 52 vòng
+#                                                 vẫn còn nhích; dừng sớm khi 20 vòng liền không tốt hơn). Máy ngủ giữa
+#                                                 chừng: chạy lại RIÊNG lệnh hoc_sau_hcm.py ở bước 6 kèm --tiep.
 # Không chỉnh tham số sau khi thấy số; trượt thì ghi trung thực, không đổi cấu hình theo tuần này (QĐ-040).
 # Dừng ngay nếu: kiểm dữ liệu hoặc pytest không ĐẠT, hoặc dữ liệu chưa phủ tới 02/12 23:45 (train_giua_ky.py tự kiểm).
 # Nhật ký từng bước: mo_hinh/ket_qua/train_giua_ky_that/log_<bước>.txt; tóm tắt: .../tom_tat.md (không lên git).

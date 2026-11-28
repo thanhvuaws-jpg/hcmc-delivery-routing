@@ -1529,6 +1529,15 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
   - Đã thêm để chạy thử không chạm tuần kiểm tra: `BangHoc(cuoi=)`, `ablation.py --het-hoc/--dau-kiem/--cuoi`,
     `hoc_sau_hcm.py --dau-kiem/--cuoi`. Chạy thử: `train_giua_ky.py --thu` = học tới 19/11 19:45, kiểm 20/11 → 26/11
     18:45, cắt dữ liệu ở 26/11 18:45 — chỉ để bắt lỗi đường ống, KHÔNG phải số báo cáo.
+  - Chạy thử đủ 3 phần (27–28/11), đều xong, không lỗi:
+    - GBM `train_giua_ky.py --thu` 38 phút;
+    - ablation 27,6 phút;
+    - Graph WaveNet 244 phút (dừng sớm ở vòng 72, ~203 s/vòng; lần 13/11 chỉ 50 vòng × 97 s = 81 phút).
+    → Ngày 03/12 dành ~6 giờ nếu chạy `--hoc-sau`; đứt giữa chừng thì chạy lại riêng lệnh học sâu kèm `--tiep`.
+  - Lưu ý khi đọc ablation: `ablation.py` học trên mẫu con, GBM chung, học y − r ở cả 3 tầm (khác QĐ-032: tầm 60 phút
+    học y − hồ sơ giờ đích). MAE tuyệt đối của bản "đủ" vì vậy khác bảng chính (chạy thử: 5,50 / 6,31 / 6,70 so với
+    5,31 / 6,07 / 6,43). Báo cáo chỉ dùng ΔMAE giữa các biến thể, không đặt cạnh bảng chính. Không sửa công cụ:
+    QĐ-040 đã chỉ định `ablation.py`.
 
 ## QĐ-041 — App "Né Kẹt" bản 0.1, làm LOCAL: Kotlin + Compose, MapLibre, nền OpenFreeMap; máy ảo riêng API 29 (26/11/2026)
 
