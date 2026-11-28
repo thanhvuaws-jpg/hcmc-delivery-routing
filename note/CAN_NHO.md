@@ -138,6 +138,37 @@
   nhanh hơn" chặn xe ảo. Kịch bản thử phải tự bấm "Giữ đường cũ" (tìm nút qua `uiautomator dump`). Vị trí nút "Tua" đổi
   theo chiều cao khay, nên tìm theo chữ, đừng bấm toạ độ cũ.
 - `adb shell cat /sdcard/...` trong Git Bash bị đổi đường dẫn thành `C:/Program Files/Git/sdcard` → đặt `MSYS_NO_PATHCONV=1`.
+- **vbpl.vn (bản mới, Next.js)** (29/11):
+  - Toàn văn nằm trong mảnh RSC `self.__next_f.push([1,"..."])` của trang, ở object `initialDoc`. `content: "$2b"` trỏ tới
+    dòng `2b:T<độ dài hex>,<HTML>`, độ dài tính theo byte UTF-8.
+  - Dòng T không có xuống dòng ở cuối, nên dòng kế có thể dính ngay sau `}`. Dò bằng ký tự trước không phải chữ / số,
+    đừng đòi đầu dòng (NĐ 238/2026 từng lỗi vì vậy).
+  - robots.txt cấm `/api/`: quan hệ "điều nào bị sửa", tệp đính kèm, PDF gốc đều đi qua API → không dùng.
+    Một số văn bản hợp nhất có trang trống (83 ký tự).
+  - Số hiệu như "20/VBHN-BCA" trùng giữa nhiều văn bản khác nhau. Tìm theo số hiệu thì phải thêm chữ của tên văn bản và
+    bắt khớp đúng 1 địa chỉ.
+  - Trang có `effStatus` ("Còn hiệu lực" / "Hết hiệu lực một phần" / "Hết hiệu lực toàn bộ"). Luôn đọc trường này:
+    văn bản bằng lái 2024 đã hết hiệu lực toàn bộ.
+- **Chia văn bản luật** (29/11, `xu_ly/chia_luat.py`):
+  - Sau "Nơi nhận:" là phụ lục / mẫu biểu, có cả "Điều 1, Điều 2" của MẪU quyết định → phải dừng ở đó, kẻo thành điều luật giả.
+  - Khoản xử phạt dài (nhiều điểm) khi tách phải lặp lại câu dẫn có mức tiền. Mất câu dẫn thì đoạn không còn mức phạt.
+  - Văn bản sửa đổi: tiêu đề Điều chứa văn bản / điều bị sửa ("Sửa đổi, bổ sung điểm b khoản 8 Điều 13"), câu dẫn của
+    khoản chứa khoản / điểm ("Sửa đổi, bổ sung điểm m khoản 3 như sau"). Phải ghép hai chỗ mới ra đủ.
+  - PDF QCVN (pdftotext -layout): tiêu đề "Điều N." có khi dính liền khối trước, không có dòng trống. Phụ lục G viết
+    "G1." / "G.2." và "a. Vạch 1.1:", khác "B.2 Biển số …". Nhãn trong hình là chữ hỏng font (§ ¬ Þ).
+  - `pdftotext` có trong Git Bash (/mingw64/bin) nhưng không có trên PATH của PowerShell.
+- **Công báo TP.HCM** (congbao.hochiminhcity.gov.vn, 29/11):
+  - Ô tìm kiếm không trả kết quả khi gọi thẳng; `?page=2` của "văn bản mới" rỗng.
+  - Báo ra theo đợt ngày 1 và 15 mỗi tháng. Trang số báo phải đúng cả số lẫn ngày (`/cong-bao/so/235-236/15-08-2026`),
+    sai ngày thì ra số khác. Dò các số sau ngày ký văn bản là thấy.
+  - Trang văn bản không có chữ, chỉ có `tai-ve/<id>?cbid=<id>` trả PDF.
+  - PDF (iTextSharp) mất dấu ở vài chữ ("Điêu", "xe găn máy"): sửa theo danh sách cố định `SUA_CHU_PDF`.
+- **Đáp án câu hỏi thử viết từ trí nhớ dễ sai số / thiếu chỗ dẫn** (29/11): kiểm cụm chữ thì đạt 170/170, thêm kiểm
+  mọi con số trong đáp án thì lộ 6 câu sai thật. Luôn kiểm số, đừng chỉ kiểm cụm (`danh_gia/rag/kiem_cau_hoi.py`).
+- QCVN PDF: tiêu đề mục ("B.5 Biển số P.105 …") có khi nằm CHUNG khối với nội dung, có khi tách khối. Phải tách dòng
+  đầu làm tiêu đề, kẻo mục bị bỏ vì "nội dung rỗng". Có mục hậu tố chữ ("E.23a").
+- `python -I` bỏ qua biến môi trường PYTHON*, kể cả PYTHONIOENCODING. In tiếng Việt thì gọi
+  `sys.stdout.reconfigure(encoding='utf-8')` trong mã.
 - Ngày lễ trong lịch (`nghi` = 1) mà hồ sơ (`ho_so_lich_su`) chỉ tách NT/CT theo `dayofweek` → ngày lễ giữa tuần bị coi là
   ngày thường. LS theo thứ cũng vậy. Ngày lễ 24/11 (Ngày Văn hóa Việt Nam, lần đầu năm 2026) lệch mạnh nhất. Sửa ở lần train
   cuối, không sửa trước 03/12 (QĐ-040 không chỉnh).

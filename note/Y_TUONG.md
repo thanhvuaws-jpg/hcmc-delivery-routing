@@ -120,6 +120,15 @@ Thiết bị ESP32 + màn hình (Nguồn 1) là phần cho môn IoT, dùng chung
 - AWS: có thể dùng Amazon Bedrock (Knowledge Bases) để phần "AWS" của đề tài chắc hơn. Phải xem giá trước (ngân sách 2 USD).
 - Thứ tự đề xuất: xong train → API lên VPS → app → module này là mở rộng ĐẦU TIÊN, trước mất GPS / báo sửa đường. Nên hỏi thầy trước khi làm.
 - Video RAG: không hợp, vì đã bỏ camera (QĐ-004).
+- **29/11/2026: người dùng muốn nguồn dữ liệu cho RAG NHIỀU hơn** (sau khi Claude nêu bản tối thiểu 4–6 văn bản).
+  - Claude đề xuất 3 tầng:
+    - lõi: luật + nghị định xử phạt;
+    - mở rộng: hướng dẫn luật, tốc độ, biển báo QCVN 41, bằng lái, đăng ký xe, thủ tục xử phạt / tạm giữ xe, hình sự;
+    - TP.HCM: văn bản địa phương nếu tìm được.
+  - Ước ~15–25 văn bản, bộ câu hỏi thử 150–200 câu.
+  - Chỉ lấy văn bản chính thức (vbpl.vn / chinhphu.vn). KHÔNG lấy bài bình luận của trang tư vấn luật: có bản quyền, dễ cũ.
+  - Mọi số hiệu văn bản phải kiểm lại lúc làm.
+  - Chờ người dùng chốt phạm vi và lúc bắt đầu (QĐ-030: sau train 03/12).
 
 ## Cho lần train cuối — từ phân tích lỗi tầm 60 phút (28/11/2026, tuần chạy thử 20–26/11, dữ liệu đã thấy)
 

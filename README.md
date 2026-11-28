@@ -22,6 +22,7 @@ Hệ thống chạy theo mô hình hybrid: thu dữ liệu và huấn luyện t�
 | Kaggle (ĐH Bách Khoa) | Tốc độ + nhãn LOS 2020–21 | `thu_thap/tai_kaggle.py` |
 | Zenodo HCM_1000 | 56 bài toán giao hàng có khung giờ (điểm đi–đến thật) | `thu_thap/tai_tep.py` |
 | CSGT PC08 | 122 điểm nguy cơ ngập (chép từ infographic) | `thu_thap/chep_tay/` |
+| vbpl.vn + Công báo | 36 văn bản pháp luật giao thông chính thức cho trợ lý luật (QĐ-049) | `thu_thap/tai_luat.py` |
 
 Ghi nguồn khi dùng: "© OpenStreetMap contributors", "Traffic data © TomTom", "Weather data by Open-Meteo.com".
 

@@ -4,6 +4,41 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 29/11/2026 — tải dữ liệu cho trợ lý luật (RAG), cả 3 tầng (QĐ-049)
+
+- Người dùng: chưa viết báo cáo, nhưng có số liệu hay thay đổi gì là ghi note ngay (đã lưu vào bộ nhớ của Claude).
+  Đã bổ sung bảng tiến độ `KE_HOACH.md` (ước lượng 03/12, app QĐ-041 → 048).
+- Người dùng muốn dữ liệu RAG nhiều hơn, chọn cả 3 tầng, bắt đầu ngay (đổi thứ tự QĐ-030 → QĐ-049).
+- Tệp mới: `thu_thap/tai_luat.py` (lệnh `sitemap`, `tim`, `tai`, `cong_bao`), `thu_thap/danh_muc_luat.json`.
+- Kết quả:
+  - 36 văn bản dùng (5 + 30 + 1), 1.422 thẻ Điều, 7,6 triệu ký tự HTML;
+  - QCVN 41:2024 từ Công báo: 5 PDF, 68 MB, ~420 nghìn ký tự chữ (phần cuối chủ yếu hình biển báo).
+  - Tình trạng theo vbpl: 24 còn hiệu lực, 10 hết hiệu lực một phần (có văn bản sửa đổi trong danh mục), 2 văn bản hợp
+    nhất không ghi tình trạng.
+- Phát hiện khi kiểm (chi tiết ở QĐ-049):
+  - 2 luật năm 2024 và NĐ 168/2024 đã được sửa trong 2025–2026;
+  - văn bản về bằng lái 2024 đã hết hiệu lực toàn bộ, có văn bản mới;
+  - 6 văn bản hợp nhất có trang trống;
+  - 8 chuỗi khóa ban đầu khớp nhầm văn bản khác, phép kiểm "đúng 1 địa chỉ" đã chặn.
+- Chia đoạn xong: `xu_ly/chia_luat.py` → 4.751 đoạn, 776 đoạn gốc gắn nhãn "bị sửa bởi" (654 thao tác sửa). QCVN 41 đủ
+  84/84 điều + 110 biển + 43 vạch kẻ đường. Test `kiem_thu/test_chia_luat.py` (5), pytest 109/109. Chi tiết ở QĐ-049, phần bổ sung.
+- Lỗi bắt được khi kiểm tận mắt:
+  - mẫu quyết định ở phụ lục bị đọc thành điều luật (đoạn 34 nghìn ký tự);
+  - "Điều 22" của QCVN dính liền khối trước nên bị sót;
+  - nội dung cùng khối tiêu đề bị bỏ, thiếu 12 điều;
+  - phụ lục G (vạch kẻ đường) viết khác các phụ lục kia;
+  - trích dẫn dài cả trăm chữ.
+  Đều đã sửa và có test.
+- Người dùng: "tiếp tục lấy dữ liệu cho xong".
+  - Lấy được bản Quy định QĐ 55/2026 TP.HCM từ PDF Công báo TP.HCM số 235 + 236 (15/08/2026), dò các số ra ngày 1 và 15.
+  - Kết quả 9/9 điều, 16 đoạn; tổng 4.767 đoạn.
+- Bộ câu hỏi thử: `danh_gia/rag/cau_hoi_thu.json`, 170 câu.
+  - Kiểm bằng `danh_gia/rag/kiem_cau_hoi.py`: chỗ dẫn có thật, cụm bắt buộc, và mọi con số trong đáp án. Đạt 170/170
+    sau khi sửa các lỗi phép kiểm số bắt được.
+- Sửa bộ chia khi kiểm: giữ thứ tự dòng trong khoản; QCVN tiêu đề dính khối, hậu tố "E.23a" → 156 biển (trước 110).
+  Tổng 4.824 đoạn.
+- **Phần dữ liệu cho RAG xong.** Còn: truy xuất + trả lời + chấm bằng bộ câu hỏi. Chưa commit.
+
 ## 28/11/2026 ~16:00 → 17:15 — app: cảnh báo sửa / đóng đường phía trước (màn 12, QĐ-048)
 
 - Người dùng: "lam tip tinh nang cho app di", chọn "Báo sửa/đóng đường phía trước". Thiết kế HTML được duyệt ("ok duyệt,

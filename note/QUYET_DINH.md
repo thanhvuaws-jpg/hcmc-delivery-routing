@@ -1917,3 +1917,87 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
     03/12, quyết định riêng, chấm lại (ghi ở `Y_TUONG.md`);
   - màu vàng / cam cho sửa đường: lẫn với màu "đông";
   - hiện mọi cảnh báo cùng lúc: rối, mà lúc chạy xe chỉ cần cái gần nhất.
+
+## QĐ-049 — Dữ liệu cho trợ lý luật (RAG): làm NGAY (trước train 03/12), lấy cả 3 tầng, chỉ văn bản chính thức (29/11/2026)
+
+- **Người dùng** (29/11): "laays ca 3 tan va bat dau chuan bi du lieu ngay bay h di".
+  - Đổi thứ tự của QĐ-030: phần DỮ LIỆU luật làm trước lần train 03/12 (không đụng gì tới train).
+  - Trước đó người dùng nói "t muốn nhìu hơn có đc ko" khi Claude nêu bản tối thiểu 4–6 văn bản.
+- **3 tầng:**
+  - 1 lõi: luật + nghị định xử phạt;
+  - 2 mở rộng: hướng dẫn luật, tốc độ, QCVN 41 biển báo, bằng lái, đăng ký xe, phục hồi điểm, CSGT tuần tra / hiệu
+    lệnh / tai nạn, Luật XLVPHC + nghị định thủ tục / thẩm quyền, Bộ luật Hình sự (chỉ tội về giao thông);
+  - 3 TP.HCM: QĐ 55/2026/QĐ-UBND (xe máy chở hàng, chở khách).
+- **Nguồn:**
+  - CSDL quốc gia về pháp luật **vbpl.vn**: trang văn bản có toàn văn đã đánh dấu Chương / Điều / Khoản (`prov-*`) + siêu
+    dữ liệu (số hiệu, ngày hiệu lực, tình trạng hiệu lực, có phải văn bản hợp nhất).
+  - **Công báo** (congbao.chinhphu.vn) cho văn bản chỉ có PDF: QCVN 41:2024, 5 tệp, 68 MB.
+  - KHÔNG lấy bài của trang tư vấn luật: có bản quyền, hay cũ. thuvienphapluat.vn còn chặn (403).
+- **Tôn trọng robots.txt:**
+  - vbpl.vn cấm `/api/` nên chỉ tải sitemap + trang văn bản, tuần tự, nghỉ 1,5 s.
+  - Tệp đính kèm (văn bản hợp nhất, PDF gốc) chỉ tải được qua cổng API `vbpl-bientap-gateway.moj.gov.vn` → KHÔNG dùng.
+- **Danh mục:** `thu_thap/danh_muc_luat.json`, 46 dòng.
+  - **36 văn bản dùng** (tầng 1: 5, tầng 2: 30, tầng 3: 1). 10 dòng bỏ, có ghi lý do:
+    - 6 văn bản hợp nhất mà trang không có toàn văn;
+    - 4 văn bản hết hiệu lực toàn bộ: NĐ 160/2024, TT 35/2024 (bằng lái), QĐ 32/2023 TP.HCM, và văn bản bãi bỏ đi kèm.
+  - Mỗi văn bản tìm địa chỉ bằng chuỗi khóa và **phải khớp đúng 1 địa chỉ**. Phép kiểm này đã chặn 8 chỗ suýt tải nhầm,
+    vd "20/VBHN-BCA" khớp cả văn bản về danh mục chất ma túy.
+- **Bản hiện hành = văn bản gốc + văn bản sửa đổi** (áp ở bước chia đoạn, việc kế tiếp). Phát hiện khi kiểm:
+  - Luật 36/2024 và 35/2024 sửa bởi Luật 118/2025 (hiệu lực 01/07/2026);
+  - NĐ 168/2024 sửa bởi NĐ 238/2026 (15/08/2026);
+  - NĐ 151/2024 sửa bởi 184/2025, 236/2026; NĐ 165/2024 sửa bởi 241/2026 (có VBHN 65/2026 đầy đủ);
+  - TT 79/2024 sửa bởi 13/2025, 51/2025; TT 65/2024 sửa bởi 105/2026;
+  - bằng lái nay theo NĐ 94/2026 + TT 12/2025, TT 108/2026 (cần xem 108/2026 có thay 12/2025 không);
+  - Bộ Xây dựng đang dự thảo QCVN 41:2026 thay QCVN 41:2024 (9/2026, chưa ban hành).
+- **Mọi thứ tải về để ở `du_lieu/luat/`** (không lên git): sitemap 131 MB, trang + JSON 24 MB, Công báo 66 MB.
+  Trên git chỉ có `thu_thap/tai_luat.py` và `danh_muc_luat.json`.
+- **Phương án bỏ:**
+  - chỉ 4–6 văn bản lõi: người dùng muốn nhiều hơn;
+  - tải PDF rồi tự chia Điều / Khoản cho mọi văn bản: vbpl đã có HTML đánh dấu cấu trúc, chính xác hơn;
+  - dùng văn bản hợp nhất cho mọi văn bản: nhiều văn bản hợp nhất trống trên trang hoặc cũ hơn văn bản sửa đổi mới nhất.
+- **Bổ sung 29/11 — chia đoạn** (`xu_ly/chia_luat.py`, test `kiem_thu/test_chia_luat.py` 5 test, pytest 109/109):
+  - Đơn vị là KHOẢN, kèm tiêu đề Điều và Chương / Mục.
+    - Điều ngắn (<= 1.200 ký tự) giữ một đoạn.
+    - Khoản dài tách <= 2.000 ký tự. Mỗi phần **lặp lại câu dẫn có mức phạt**, kiểm trên NĐ 168 khoản 1 Điều 7.
+  - Dừng ở "Nơi nhận:" / "XÁC THỰC VĂN BẢN HỢP NHẤT" / "PHỤ LỤC". Lần chạy đầu, mẫu quyết định ở phụ lục (có "Điều 1,
+    Điều 2") bị đọc thành điều luật, cho một đoạn 34.286 ký tự. Bỏ dấu chú thích "[99]" của văn bản hợp nhất.
+  - **Sửa đổi KHÔNG ghép chữ vào văn bản gốc.** Đọc mỗi khoản của văn bản sửa đổi để biết nó đụng Điều - khoản - điểm nào
+    → `sua_doi.parquet` (654 thao tác) → gắn nhãn `bi_sua_boi` vào 776 đoạn gốc. Lúc trả lời, gặp nhãn thì lấy kèm đoạn
+    sửa đổi và ưu tiên đoạn đó.
+    - Kiểm tay NĐ 238/2026: sửa điểm m khoản 3 Điều 6, điểm b khoản 8 Điều 13 … của NĐ 168 đều đúng.
+    - Khoản 1a mới thêm thì không gắn nhầm vào khoản 1.
+  - Trích dẫn dạng "Khoản 2 Điều 2 Nghị định số 238/2026/NĐ-CP"; luật thì kèm tên ("Luật Đường bộ số 35/2024/QH15").
+  - Bộ luật Hình sự: chỉ giữ Điều 260 → 284 (tội về an toàn giao thông). Luật 86/2025 không sửa điều nào trong số này.
+  - **QCVN 41:2024 (PDF):** 84/84 điều liền mạch + phụ lục B, C, D, E, F (110 biển có đoạn riêng), G (43 vạch kẻ đường),
+    I, K. Tổng 294 đoạn.
+    - Bỏ đầu trang Công báo, số trang, chú thích hình, nhãn hình hỏng font.
+    - Các phụ lục thông số thiết kế (M, N, O, P) không lấy, vì không dùng để trả lời người đi đường.
+  - **Kết quả:** 4.751 đoạn (tầng 1: 1.218, tầng 2: 3.530, tầng 3: 3); trung vị 531 ký tự, dài nhất 2.458.
+  - **Tầng 3 (bổ sung 29/11, người dùng: "tiếp tục lấy dữ liệu cho xong"):** bản Quy định kèm QĐ 55/2026 lấy từ PDF
+    Công báo TP.HCM số 235 + 236 ngày 15/08/2026 (303 KB, 10 trang). Kết quả 9/9 điều, 16 đoạn; tầng 3 có 19 đoạn.
+    - Công báo TP.HCM ra vào ngày 1 và 15 mỗi tháng, nên dò các số sau ngày ký là tìm được.
+    - Lớp chữ PDF mất dấu ở vài chữ cố định (Điêu, găn, vê, măc, săp): chỉ sửa đúng các chữ đó.
+  - **Tổng sau cùng: 4.767 đoạn từ 37 nguồn** (tầng 1: 1.218, tầng 2: 3.530, tầng 3: 19).
+- **Bổ sung 29/11 — bộ câu hỏi thử + sửa thêm bộ chia** (người dùng: "tiếp tục lấy dữ liệu cho xong"):
+  - `danh_gia/rag/cau_hoi_thu.json`: **170 câu**, viết theo giọng shipper, không chép nguyên văn luật.
+    - Theo loại: 153 tra cứu, 7 sửa đổi, 4 kết hợp (cần API kẹt xe), 6 ngoài phạm vi (bot phải từ chối).
+    - Theo chủ đề: mức phạt xe máy 41, biển báo 27 + vạch 5, quy tắc 13, bằng lái 11, thủ tục 11, TP.HCM 8,
+      và các nhóm khác.
+    - Mỗi câu có đáp án ngắn, chỗ dẫn [văn bản, điều, khoản], các cụm chữ bắt buộc.
+  - `danh_gia/rag/kiem_cau_hoi.py` kiểm từng câu với `doan.parquet`:
+    - chỗ dẫn phải có đoạn thật;
+    - cụm bắt buộc phải có trong đoạn đó;
+    - **mọi con số trong đáp án** (tiền, ngày, tháng, năm, điểm, km/h) phải có trong đoạn được dẫn.
+    - Lần đầu mới kiểm cụm thì đạt 170/170. Thêm kiểm số thì bắt ra lỗi thật: thiếu dẫn khoản tước bằng / trừ điểm
+      (Q017, Q074, Q156), đáp án nhắc nội dung ở đoạn chưa dẫn, "30 – 100 triệu" sai cách ghi. Sửa xong: 170/170.
+    - Ra `du_lieu/luat/cau_hoi_da_kiem.json` (kèm ma_doan đúng của từng câu, dùng khi chấm truy xuất).
+  - **Giới hạn:**
+    - 10 câu chỉ dẫn được tới mức cả văn bản (TT 79, 38, 65, 72, 73, Luật 118), nên chấm truy xuất lỏng hơn.
+    - Phần chữ của đáp án (không phải số) chưa kiểm tự động.
+  - **Sửa bộ chia khi kiểm:**
+    - trong một khoản, gạch đầu dòng con từng bị dồn xuống cuối khoản (Điều 6 Luật XLVPHC): nay giữ đúng thứ tự gốc;
+    - QCVN: tiêu đề mục dính cùng khối nội dung bị lấy cả khối làm tiêu đề, nội dung rỗng nên mục bị bỏ (thiếu ~40 biển);
+      mục có hậu tố chữ ("E.23a") chưa nhận ra;
+    - sau sửa, QCVN có 352 đoạn, **156 biển có đoạn riêng** (trước 110); phụ lục C, D đủ hết. Các số còn thiếu (B.22,
+      E.3, E.4…) không có trong văn bản gốc.
+  - **Tổng dữ liệu sau cùng: 4.824 đoạn** (tầng 1: 1.218, tầng 2: 3.587, tầng 3: 19).
