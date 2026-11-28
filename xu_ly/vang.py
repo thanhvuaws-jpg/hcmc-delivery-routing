@@ -253,7 +253,13 @@ def main():
             'y_15': toi(R, 1)[sl].ravel(), 'y_30': toi(R, 2)[sl].ravel(), 'y_60': toi(R, 4)[sl].ravel(),
         }
         df = pd.DataFrame(cot_doc)
-        df = df[(df['n_chup'] > 0) | df['y_15'].notna()]       # bỏ dòng hoàn toàn trống
+        giu = (df['n_chup'] > 0) | df['y_15'].notna()           # bỏ dòng hoàn toàn trống
+        if bo_loi:
+            # Khung trong khoảng lỗi nguồn: GIỮ dòng (r, kmh = NaN) để lưới khung 15 phút liền mạch. BangHoc
+            # (ho_so_mo_rong) và hoc_sau_hcm.nap_vang đánh chỉ số khung theo các khung có dòng: mất trọn 65 khung
+            # 31/10 thì BangHoc dừng, còn nap_vang nối 06:00 với 22:30 như hai khung liền nhau (bắt được 28/11).
+            giu |= trong_khoang_da_biet(df['khung'])
+        df = df[giu]
         for c in df.columns:
             if df[c].dtype == np.float64:
                 df[c] = df[c].astype(np.float32)

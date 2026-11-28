@@ -88,9 +88,11 @@ def main():
                                                  x.groupby('doan')['dai'].sum(), rtol=1e-4))
 
     print('Tang vang')
+    cac_khung = set()
     for tep in sorted(glob.glob(os.path.join(VANG, '*.parquet'))):
         v = pd.read_parquet(tep)
         ngay = os.path.basename(tep)[:10]
+        cac_khung.update(v['khung'].unique())
         kiem(f'{ngay}: khoa (khung, doan) khong trung', not v.duplicated(['khung', 'doan']).any(), f'{len(v):,} dong')
         kiem(f'{ngay}: khung tron 15 phut', (v['khung'].dt.minute % 15 == 0).all())
         for c in ('r', 'y_15', 'y_30', 'y_60', 'r_tru_1', 'ty_le_dong'):
@@ -106,6 +108,12 @@ def main():
             if tron.any():
                 kiem(f'{ngay}: BO_LOI_NGUON — khung nam tron trong khoang loi khong con r',
                      v.loc[tron, 'r'].isna().all(), f'{v.loc[tron, "khung"].nunique()} khung')
+    # BangHoc / hoc_sau_hcm đánh chỉ số khung theo các khung có dòng: mất khung = giờ đích lệch (28/11: BO_LOI_NGUON
+    # từng xóa trọn 65 khung 31/10, phép kiểm "khung nằm trọn không còn r" ở trên khi đó đạt suông vì không còn dòng nào).
+    k = pd.DatetimeIndex(sorted(cac_khung))
+    thieu = pd.date_range(k[0], k[-1], freq='15min').difference(k)
+    kiem('tang vang: khung 15 phut lien mach tu dau toi cuoi', len(thieu) == 0,
+         f'{len(k):,} khung' + (f', THIEU {len(thieu)} khung {thieu[0]} -> {thieu[-1]}' if len(thieu) else ''))
     if bo_loi:
         mo_ta = json.load(open(os.path.join(VANG, '_mo_ta.json'), encoding='utf-8'))
         kiem('BO_LOI_NGUON bat — tang vang dung voi cong tac (_mo_ta.json)', mo_ta.get('bo_loi_nguon') is True,

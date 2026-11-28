@@ -4,6 +4,29 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 28/11/2026 ~09:00 → 12:10 — phân tích lỗi 60 phút; bắt lỗi BO_LOI_NGUON làm vỡ lần 03/12
+
+- (Commit + push ở mục dưới là `58a52ce`.)
+- Người dùng chọn "Phân tích lỗi 60 phút" trên tuần chạy thử 20–26/11 (dữ liệu đã thấy). Kết quả chỉ dùng cho lần train
+  cuối, không đổi cấu hình 03/12.
+  - Tệp mới `mo_hinh/phan_tich_loi.py`: chia theo loại ngày, giờ đích, loại đường, tình trạng hiện tại, độ đổi |y − r|,
+    độ tập trung theo đoạn. Tự dừng nếu dữ liệu vượt 26/11 18:45.
+  - Ý cho lần train cuối ghi ở `Y_TUONG.md` (ngày lễ coi như cuối tuần, tách CN khỏi T7, bắt lúc bắt đầu kẹt).
+- **Phát hiện: lần chạy thử đêm qua chạy với `BO_LOI_NGUON` TẮT.** Bật lên thì `vang.py` xóa trọn 65 khung 31/10 và
+  `BangHoc` dừng. Lần thật 03/12 sẽ chết ở bước dựng dữ liệu.
+  - Sửa `xu_ly/vang.py` (giữ dòng, đặt NaN), `mo_hinh/hoc_sau_hcm.py` (chốt dừng khi khung không đều),
+    `kiem_thu/kiem_du_lieu.py` (mục "khung 15 phút liền mạch"). Chi tiết ở QĐ-040, phần bổ sung 28/11.
+  - Chạy lại toàn chuỗi BẬT công tắc (10:13 → 11:47): kiểm dữ liệu ĐẠT hết, pytest 99/99, GBM `--thu` 73 phút,
+    Graph WaveNet 1 vòng exit 0. Tệp học sâu 4 giờ đã chép trả (md5 khớp).
+  - Biên so LS (chạy thử, bật công tắc): 24,0 / 13,2 / 12,6%. Bỏ ngày lễ 24/11 (cơ cấu giống tuần thật): 60 phút 11,2%,
+    từng ngày 9,9 → 12,7% → **sát vạch 10%**, đã ghi dự đoán vào QĐ-040. Tầm 30 phút bỏ ngày lễ: 11,3% (9,3 → 12,9%).
+- Sao lưu (không lên git, trong `mo_hinh/ket_qua/`): `train_giua_ky_thu_chua_bo_loi/`, mô hình
+  `gbm_ls_qd032_hoc_toi_20261119_1945_thu_chua_bo_loi.joblib`, `phan_tich_loi_thu_chua_bo_loi/`,
+  `hoc_sau/_sao_luu_chay_thu_28_11/`, `hoc_sau/_thu_1_vong_bo_loi/`.
+- Tầng vàng hiện đang dựng với công tắc BẬT (vô hại: 03/12 dựng lại).
+- Còn dở: chưa commit (`phan_tich_loi.py`, `vang.py`, `hoc_sau_hcm.py`, `kiem_du_lieu.py`, note). ~03/12 chạy thật
+  `bash he_thong/train_giua_ky.sh --hoc-sau` (~6–7 giờ) khi S3 có tới 02/12 23:45.
+
 ## 28/11/2026 00:10 → 05:20 — commit daa9df2 + push; chạy thử ablation + Graph WaveNet qua đêm
 
 - Người dùng: "commit rồi push đi" → `daa9df2` (QĐ-047) cùng `cb6c5fa` đã push (`b39b1ad..daa9df2`). Đã quét trước khi push.

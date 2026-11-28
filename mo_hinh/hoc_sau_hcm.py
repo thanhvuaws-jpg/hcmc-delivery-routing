@@ -66,6 +66,9 @@ def nap_vang(cot_them=(), cuoi=None):
     if cuoi is not None:
         d = d[d['khung'] <= cuoi].reset_index(drop=True)
     khung = np.sort(d['khung'].unique())
+    if len(khung) > 1 and not (np.diff(khung) == np.timedelta64(15, 'm')).all():
+        # Cửa sổ thời gian lấy theo chỉ số khung: thiếu khung thì nối hai giờ xa nhau thành liền nhau, số sai lặng lẽ.
+        raise ValueError('khung tang vang khong cach deu 15 phut (mat khung?) — dung lai vang (xu_ly/vang.py)')
     doan = np.sort(d['doan'].unique())
     fi, ni = np.searchsorted(khung, d['khung'].to_numpy()), np.searchsorted(doan, d['doan'].to_numpy())
     R = np.full((len(khung), len(doan)), np.nan, dtype=np.float32)

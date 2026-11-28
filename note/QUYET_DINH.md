@@ -1539,6 +1539,47 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
     5,31 / 6,07 / 6,43). Báo cáo chỉ dùng ΔMAE giữa các biến thể, không đặt cạnh bảng chính. Không sửa công cụ:
     QĐ-040 đã chỉ định `ablation.py`.
 
+- **Bổ sung 28/11/2026 ~12:00 — sửa LỖI MÃ (không đổi tham số, không đổi kế hoạch), ghi TRƯỚC khi nhìn tuần kiểm tra:**
+  - **Lỗi:** bật `BO_LOI_NGUON=1` thì `xu_ly/vang.py` xóa trọn các dòng của 65 khung 31/10 06:15 → 22:15. Các dòng này
+    không còn r và y_15 nên rơi vào điều kiện "bỏ dòng hoàn toàn trống".
+    - Hậu quả 1: `BangHoc` (`ho_so_mo_rong`) dừng với lỗi "khung không cách đều 15 phút". Lần chạy thật 03/12 sẽ dừng
+      ngay bước dựng dữ liệu (`cap_nhat_du_lieu.sh` → `du_bao_moi.py`).
+    - Hậu quả 2: `hoc_sau_hcm.nap_vang` không dừng mà lặng lẽ nối 06:00 với 22:30 như hai khung liền nhau, nên giờ đích sai.
+  - **Vì sao chạy thử 27–28/11 không bắt được:** `--thu` không đòi bật công tắc, nên lần đó chạy với công tắc TẮT.
+    Mục kiểm cũ "khung nằm trọn trong khoảng lỗi không còn r" đạt suông: chỉ còn 1 khung để kiểm.
+  - **Sửa:**
+    - `vang.py` giữ dòng của khung trong khoảng lỗi (r, kmh = NaN). Công tắc tắt thì tầng vàng giống hệt trước.
+    - `hoc_sau_hcm.nap_vang` dừng nếu khung không cách đều 15 phút.
+    - `kiem_du_lieu.py` thêm mục "tầng vàng: khung 15 phút liền mạch từ đầu tới cuối". Trên tầng vàng lỗi, mục này báo
+      THIẾU 65 khung.
+  - **Chạy thử lại, BẬT công tắc** (28/11 10:13 → 11:47):
+    - `kiem_du_lieu` ĐẠT hết: 66 khung lỗi không còn r, 2.774 khung liền mạch. pytest 99/99.
+    - GBM `--thu` mất 73 phút (lần trước 38 phút). Graph WaveNet 1 vòng chạy được (exit 0), chỉ để thử đường ống.
+    - Tệp học sâu 4 giờ của lần chạy thử trước đã chép trả, md5 khớp bản sao lưu.
+  - **Số chạy thử** (học tới 19/11, kiểm 20/11 → 26/11 trên dữ liệu ĐÃ THẤY; chỉ để ước lượng, KHÔNG phải số báo cáo):
+
+    | Tầm | LS tắt → bật | GBM tắt → bật | Thấp hơn LS, tắt | Thấp hơn LS, bật (KC 95% theo ngày) |
+    |---|---|---|---|---|
+    | 15 phút | 7,389 → 6,999 | 5,314 → 5,318 | 28,1% | 24,0% [20,9; 27,6] |
+    | 30 phút | 7,394 → 7,003 | 6,072 → 6,082 | 17,9% | 13,2% [10,7; 15,9] |
+    | 60 phút | 7,409 → 7,019 | 6,432 → 6,134 | 13,2% | 12,6% [10,7; 14,7] |
+
+    - Theo loại ngày, tầm 60 phút (bật công tắc), thấp hơn LS: ngày thường 11,6%, thứ Bảy 10,9%, Chủ nhật 10,0%,
+      lễ 24/11 18,9%.
+    - Ngày lễ 24/11: GBM 8,98 → 7,12, độ lệch +4,87 → −0,95 điểm. Giả thuyết hợp lý nhất: 31/10 có `nghi` = 1 mà "đường
+      trống" cả ngày, GBM học "ngày nghỉ = đường thông", rồi đoán 24/11 quá thông. Chưa thử tách riêng.
+  - **Dự đoán nói trước, cập nhật từ chạy thử:**
+    - Tuần kiểm tra 27/11 → 02/12 không có ngày lễ (4 ngày thường, 1 thứ Bảy, 1 Chủ nhật). Bỏ 24/11 khỏi tuần chạy
+      thử thì còn đúng cơ cấu đó: tầm 60 phút thấp hơn LS 11,2%, sát vạch 10% (hơn khoảng 1 điểm).
+    - Từng ngày (60 phút, bỏ ngày lễ): 9,9% (Chủ nhật 22/11) → 12,7% (thứ Hai 23/11). Trượt ở 60 phút là khả năng có thật.
+    - Tầm 30 phút cũng vậy: bỏ ngày lễ còn 11,3%, từng ngày 9,3% (Chủ nhật) → 12,9%. Tầm 15 phút dư xa (24%).
+    - Ngày yếu nhất ở cả hai tầm là Chủ nhật.
+    - Tuần chạy thử còn được ngày lễ "đẩy" biên lên. Tuần thật không có ngày lễ đó.
+  - **Báo kèm (không phải tiêu chí):**
+    - Phần học của lần thật có 24/11 (thứ Ba, ngày lễ), nên mốc LS cho thứ Ba 01/12 trung bình cả một ngày lễ, yếu hơn
+      thường lệ. Báo thêm % thấp hơn LS khi BỎ 01/12, để người đọc thấy biên không nhờ điểm yếu này.
+    - Tiêu chí vẫn như trên: gộp cả 6 ngày.
+
 ## QĐ-041 — App "Né Kẹt" bản 0.1, làm LOCAL: Kotlin + Compose, MapLibre, nền OpenFreeMap; máy ảo riêng API 29 (26/11/2026)
 
 - **Người dùng** (26/11): "commit trước rồi làm app đi", "làm local trc chưa cần đụng tới vps".

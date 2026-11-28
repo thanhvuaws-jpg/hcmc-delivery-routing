@@ -114,6 +114,19 @@
     - `ba_phuong_an.py` (he_so).
   - Quy tắc: trong mã dùng ngoặc tròn để xuống dòng, KHÔNG dùng gạch ngược nối dòng. Mọi sửa có `\` thì dùng Edit.
   - Soát nhanh: `python -c "import ast,glob; [ast.parse(open(f,encoding='utf-8').read()) for f in glob.glob('**/*.py', recursive=True) if 'du_lieu' not in f]"`.
+- **Chạy thử phải bật ĐÚNG các công tắc của lần chạy thật** (28/11).
+  - Chạy thử 27–28/11 quên `BO_LOI_NGUON=1`: đường ống chạy êm, nhưng khi bật lên thì `vang.py` xóa trọn 65 khung 31/10,
+    và `BangHoc` dừng. Lần thật 03/12 sẽ chết ở bước đầu.
+  - Số chạy thử tắt công tắc cũng lệch: biên 60 phút báo 13,2%, đúng ra (bỏ ngày lễ) chỉ 11,2%.
+- Một mục kiểm "mọi dòng thỏa X" sẽ đạt suông khi không còn dòng nào. Mục BO_LOI_NGUON cũ báo ĐẠT với "1 khung" trong khi
+  65 khung đã mất. Kiểm luôn số lượng / độ liền mạch, không chỉ nội dung (đã thêm mục "khung 15 phút liền mạch").
+- `BangHoc` và `hoc_sau_hcm` đánh chỉ số khung theo các khung CÓ dòng. Muốn coi khung là "thiếu" thì giữ dòng, đặt NaN,
+  đừng xóa dòng. Xóa thì `hoc_sau_hcm` nối hai giờ xa nhau mà không báo; giờ đã có chốt dừng.
+- **Trước 03/12 KHÔNG đọc kết quả của `cap_nhat_du_lieu.sh` / `du_bao_moi.py`:** nó in MAE theo ngày cho mọi khung có
+  nhãn, kể cả 27/11+ (tuần kiểm tra chưa nhìn, QĐ-040). Cần chạy thì chuyển đầu ra vào tệp, đừng đọc.
+- Ngày lễ trong lịch (`nghi` = 1) mà hồ sơ (`ho_so_lich_su`) chỉ tách NT/CT theo `dayofweek` → ngày lễ giữa tuần bị coi là
+  ngày thường. LS theo thứ cũng vậy. Ngày lễ 24/11 (Ngày Văn hóa Việt Nam, lần đầu năm 2026) lệch mạnh nhất. Sửa ở lần train
+  cuối, không sửa trước 03/12 (QĐ-040 không chỉnh).
 
 ## Bộ dữ liệu Kaggle TP.HCM (D11)
 

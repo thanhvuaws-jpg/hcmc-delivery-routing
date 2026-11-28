@@ -115,3 +115,22 @@ Thiết bị ESP32 + màn hình (Nguồn 1) là phần cho môn IoT, dùng chung
 - AWS: có thể dùng Amazon Bedrock (Knowledge Bases) để phần "AWS" của đề tài chắc hơn. Phải xem giá trước (ngân sách 2 USD).
 - Thứ tự đề xuất: xong train → API lên VPS → app → module này là mở rộng ĐẦU TIÊN, trước mất GPS / báo sửa đường. Nên hỏi thầy trước khi làm.
 - Video RAG: không hợp, vì đã bỏ camera (QĐ-004).
+
+## Cho lần train cuối — từ phân tích lỗi tầm 60 phút (28/11/2026, tuần chạy thử 20–26/11, dữ liệu đã thấy)
+
+> KHÔNG áp cho lần 03/12 (QĐ-040 cấm chỉnh sau đăng ký). Công cụ: `mo_hinh/phan_tich_loi.py 60|30`, kết quả ở
+> `mo_hinh/ket_qua/phan_tich_loi_thu/` (không lên git). Số dưới đây là lần chạy BẬT `BO_LOI_NGUON`.
+
+- **Ngày lễ coi như cuối tuần** trong hồ sơ và LS.
+  - Hồ sơ chỉ tách NT/CT theo `dayofweek`, nên lễ giữa tuần bị coi là ngày thường.
+  - Lễ 24/11: LS theo thứ 8,79, nếu tra LS kiểu cuối tuần thì 6,87; GBM 7,12.
+  - Mới có MỘT ngày lễ làm bằng chứng. Kiểm thật ở 01/01/2027.
+- **Tách Chủ nhật khỏi thứ Bảy** trong hồ sơ.
+  - GBM hơn hồ sơ 13,6% ngày Chủ nhật nhưng chỉ 8,9% thứ Bảy. Hồ sơ CT gộp hai ngày khác nhau.
+- **Bắt lúc bắt đầu kẹt** (chỗ yếu chính ở 60 phút).
+  - Ô đổi 15–30 điểm và > 30 điểm chiếm 23,6% số ô nhưng 47,6% sai số. Ở đó GBM còn THUA hồ sơ (10,09 so với 9,78;
+    16,44 so với 15,81) và đoán thông quá (+1,5 / +3,8 điểm).
+  - Ngày thường ban ngày: GBM chỉ hơn hồ sơ 2–4%, tức ở 60 phút GBM ≈ hồ sơ + chỉnh nhẹ.
+  - Hướng thử: đặc trưng "đoạn lân cận phía trước vừa chậm lại", xu hướng 15–30 phút của đoạn, hoặc học sâu (Graph
+    WaveNet) cho riêng 60 phút.
+- **Sai số rải đều, không dồn vào vài đoạn:** 10% đoạn tệ nhất chỉ gánh 17,8% sai số. Sửa từng đoạn không đáng.
