@@ -1870,3 +1870,50 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
   - tự ghi tệp JSON trong app + so phiên bản bằng `/api/thong-tin`: thêm mã, thêm trạng thái, mà OkHttp đã làm đúng chuẩn HTTP;
   - `max-age` rất dài (vd 30 ngày) không ETag: đổi đồ thị thì app giữ bản cũ tới 30 ngày;
   - gói sẵn hình đoạn vào APK: dữ liệu suy từ OSM thì được, nhưng đổi đồ thị phải phát hành lại app.
+
+## QĐ-048 — Cảnh báo sửa / đóng đường phía trước (màn 12): CHỈ BÁO, không đổi tuyến; chữ theo số đo (28/11/2026)
+
+- **Người dùng** (28/11): "lam tip tinh nang cho app di", chọn "Báo sửa/đóng đường phía trước" (ý 13/11 ở `Y_TUONG.md`).
+  Duyệt thiết kế: "ok duyệt, làm vô app đi".
+- **Dữ liệu đo trước khi làm** (29/10 → 28/11):
+  - Sự cố TomTom: 33 sửa đường (trung vị 9 giờ, ~3 cạnh), 223 đóng đường (trung vị 31 giờ). Không có thông tin làn (đã biết từ 13/11).
+  - Số đo luồng xe, mỗi lần chụp: ~21 cạnh đóng một phần (~0,9 km), ~80 cạnh đóng hẳn (~2,7 km).
+  - 275 chuyến giao hàng thật (cặp Zenodo, hạt 42) × 3 giờ: tuyến Tối ưu có cảnh báo ở **2,2–2,9%** số chuyến.
+  - Lần chụp 25/11 17:45, các cạnh của sự cố đóng đường: 91 cạnh số đo cũng thấy đóng (bộ tìm đường đã né), 8 đóng một
+    phần, 24 vẫn thấy xe chạy, **29 không có số đo** (chủ yếu hẻm, đường nhỏ). Bộ tìm đường không biết 29 cạnh này đóng
+    nên vẫn dẫn qua. Đây là chỗ báo có ích nhất.
+- **API** (`he_thong/api/dich_vu.py`): `canh_bao` trong `/api/dan-duong`, `/api/tinh-lai` (phần còn lại), `/api/tuyen`.
+  - Mỗi cảnh báo: loai, i_dau / i_cuoi, cach_m, dai_m, ten, so_do (co_so_do, r, phan_dong). Sự cố có thêm mo_ta, tu, den, tu_luc.
+  - Sự cố "còn": lần đầu ≤ lần chụp ≤ lần cuối. Lần chụp ở tầng nóng (mới hơn bảng sự cố) thì giữ sự cố còn thấy ở cuối bảng.
+  - Bỏ sự cố ghép vào đồ thị dưới 50% (`GHEP_TOI_THIEU`). Đo 28/11: mức 0,02–0,41 thì vị trí lệch sang đường khác.
+  - Đoạn đóng một phần nằm trong sự cố thì chỉ giữ sự cố.
+  - Test `kiem_thu/test_canh_bao.py` (5 test). pytest 104/104.
+- **Không đổi tuyến:** luật tìm đường giữ nguyên tới lần chấm 03/12 (QĐ-040). `cham_tuyen_that.py` không dùng `dich_vu.py`,
+  nên phần báo này không chạm số chấm.
+- **Chữ theo việc số đo thấy gì** (để không báo "đóng" khi xe vẫn chạy). Luật ở `du_lieu/CanhBao.kt` `noiDung`, thiết kế 12c:
+  - sửa đường: "Sửa đường", kèm "xe vẫn qua được, chậm (r%)" hoặc "chưa có số đo";
+  - báo đóng, chưa có số đo: "Có thể đang đóng đường", tuyến chưa né được, gặp rào thì rẽ, app tự tìm lại;
+  - báo đóng, số đo vẫn thấy xe chạy: "Báo đóng đường… có thể chỉ đóng một phần";
+  - chỉ từ số đo: "Đóng một phần" / "Đường đóng".
+- **App:**
+  - Thẻ dưới thẻ lệnh rẽ, hiện khi đầu đoạn còn ≤ 800 m. Đang ở trong đoạn thì ghi "đang qua · còn X m", qua hết thì ẩn.
+    Nhiều cảnh báo thì chỉ hiện cái gần nhất.
+  - Bản đồ: đoạn tô sọc đen trắng, ghim ô vuông đen than ở đầu đoạn (cả ở màn chọn tuyến).
+  - Thẻ phương án: "Qua 1 chỗ sửa đường · Cộng Hòa, sau 9,2 km".
+  - Mỗi lần chụp mới (`/api/tinh-lai`), cảnh báo của phần còn lại được thay. GPS: giữ chỗ bắt đầu phần đã hỏi, vì xe có
+    thể đi tiếp trong lúc chờ API.
+  - Màu đen than #3C3A36 như "đường đóng" của lớp kẹt. Không dùng vàng / đỏ để khỏi lẫn với đông / kẹt.
+- **Kiểm:**
+  - App unit test 20/20 (thêm `CanhBaoTest`, 4 test).
+  - Máy ảo NeKet_ThucTap, chuyến thử Bến Thành → Gà Rán FKT Tân Bình, 17:45 25/11, chọn "Giữ đường cũ" khi được hỏi:
+    - màn chọn tuyến có dòng "Qua 1 chỗ sửa đường · Cộng Hòa, sau 9,2 km" và ghim;
+    - khi dẫn, thẻ hiện từ "còn 760 m" (dưới 800 m), chữ tự đổi theo lần chụp 18:15 (r 51% → 56%);
+    - vào đoạn thì "đang qua · còn 20 m" → "còn 10 m", qua hết thẻ ẩn;
+    - sọc và ghim hiện đúng.
+- **Thiết kế:** `thiet_ke_app/man_canh_bao.py` → `ra/man_canh_bao.html` (12a, 12b, 12c, số thật). Chưa lên Figma vì hết lượt tháng 11.
+- **Phương án bỏ:**
+  - né theo làn như Google: TomTom ở TP.HCM không có thông tin làn;
+  - cho bộ tìm đường tránh luôn sự cố đóng đường trên cạnh chưa có số đo: đúng hướng, nhưng là đổi luật tìm đường. Để SAU
+    03/12, quyết định riêng, chấm lại (ghi ở `Y_TUONG.md`);
+  - màu vàng / cam cho sửa đường: lẫn với màu "đông";
+  - hiện mọi cảnh báo cùng lúc: rối, mà lúc chạy xe chỉ cần cái gần nhất.

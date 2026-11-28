@@ -4,6 +4,24 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 28/11/2026 ~16:00 → 17:15 — app: cảnh báo sửa / đóng đường phía trước (màn 12, QĐ-048)
+
+- Người dùng: "lam tip tinh nang cho app di", chọn "Báo sửa/đóng đường phía trước". Thiết kế HTML được duyệt ("ok duyệt,
+  làm vô app đi").
+- Đo trước khi làm: tuyến Tối ưu của 275 chuyến giao hàng thật có cảnh báo ở 2,2–2,9% số chuyến. 29 cạnh TomTom báo
+  "Closed" mà không có số đo nên bộ tìm đường vẫn dẫn qua → chỉ báo được, không đổi tuyến (QĐ-040).
+- Tệp:
+  - API: `he_thong/api/dich_vu.py` (`su_co_con`, `canh_bao_tuyen`, `canh_bao` trong dan-duong / tinh-lai / tuyen),
+    `kiem_thu/test_canh_bao.py`.
+  - Thiết kế: `thiet_ke_app/man_canh_bao.py` → `ra/man_canh_bao.html`, `ra/man_canh_bao.png`.
+  - App: `du_lieu/CanhBao.kt` (mới), `ApiNeKet.kt`, `MoHinhManHinh.kt`, `giao_dien/ManDanDuong.kt`, `LopBanDo.kt`,
+    `ManHinhChinh.kt`, drawable `ic_sua_duong`, `ic_ghim_sua_duong`, `ic_ghim_dong_duong`; test `CanhBaoTest.kt`.
+- Kiểm: pytest 104/104, app unit 20/20. Thử trên máy ảo NeKet_ThucTap (Bến Thành → Gà Rán FKT Tân Bình, 17:45 25/11):
+  dòng trên thẻ phương án, thẻ từ 760 m, cập nhật theo lần chụp 18:15, "đang qua", tự ẩn, sọc + ghim đều đúng.
+  Đã tắt máy ảo sau khi thử.
+- Phần diễn tập 03/12 đã commit `3dbcfb5`.
+- Còn dở: chưa commit phần màn 12. Sau 03/12: cho bộ tìm đường tránh sự cố đóng đường trên cạnh chưa có số đo (`Y_TUONG.md`).
+
 ## 28/11/2026 ~09:00 → 12:10 — phân tích lỗi 60 phút; bắt lỗi BO_LOI_NGUON làm vỡ lần 03/12
 
 - (Commit + push ở mục dưới là `58a52ce`.)
@@ -32,8 +50,8 @@ Mục mới nhất ở trên cùng.
   - Dòng "KHONG KHOP" của `du_bao_moi` là dự kiến (hồ sơ bỏ 31/10).
   - Sửa ước lượng ở đầu `he_thong/train_giua_ky.sh`: lần thật ~5–6 giờ không học sâu, ~9–11 giờ có học sâu.
 - Tầng vàng, `du_bao_gbm_ls_2026-11-28.parquet` và hồ sơ API hiện dựng với công tắc BẬT (vô hại: 03/12 dựng lại).
-- Còn dở: chưa commit phần diễn tập nốt (`train_giua_ky.sh`, note). ~03/12 chạy thật
-  `bash he_thong/train_giua_ky.sh --hoc-sau` (~9–11 giờ) khi S3 có tới 02/12 23:45.
+- Phần diễn tập nốt đã commit + push: `3dbcfb5`. ~03/12 chạy thật `bash he_thong/train_giua_ky.sh --hoc-sau`
+  (~9–11 giờ) khi S3 có tới 02/12 23:45.
 
 ## 28/11/2026 00:10 → 05:20 — commit daa9df2 + push; chạy thử ablation + Graph WaveNet qua đêm
 

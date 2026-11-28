@@ -34,3 +34,6 @@ Lưu ý:
 - Khung 08 (lớp điểm dễ ngập, QĐ-043) cũng nằm trong `man_tim.py`: tự vẽ nền `ra/nen/nen_8_ngap.png` (rộng 9 km, lệch nam, lớp kẹt mờ 0,35)
   bằng `ve_ban_do.BanDo`, đoạn ngập chiếu từ `bac/ngap_canh.parquet`.
 - `man_gps.py` → `ra/man_gps.html`: màn 09 dẫn đường GPS (QĐ-044). `man_lich_su.py` → `ra/man_lich_su.html`: màn 10, 11 (QĐ-045).
+- `man_canh_bao.py` → `ra/man_canh_bao.html`: màn 12 cảnh báo sửa / đóng đường (QĐ-048). Gọi thẳng `DichVu` của API (cần
+  dữ liệu ngày 25/11), chuyến giao hàng thật z80 / z273. Nền `ra/nen/nen_12a.png`, `nen_12b.png`. Chụp ảnh bằng Edge
+  headless: `msedge --headless=new --screenshot=... --window-size=1780,1080 file:///.../ra/man_canh_bao.html`.

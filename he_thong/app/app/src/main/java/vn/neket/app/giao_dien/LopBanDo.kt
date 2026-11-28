@@ -41,6 +41,7 @@ import org.maplibre.android.style.layers.PropertyFactory.lineJoin
 import org.maplibre.android.style.layers.PropertyFactory.lineOpacity
 import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.android.style.sources.GeoJsonSource
+import vn.neket.app.du_lieu.CanhBao
 import vn.neket.app.du_lieu.DiemNgap
 import vn.neket.app.du_lieu.Doan
 import vn.neket.app.du_lieu.LopMuc
@@ -61,6 +62,12 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style, ctx: Cont
     private val nguonXe = GeoJsonSource("xe", RONG)
     private val nguonBan = GeoJsonSource("ban", RONG)            // vị trí thật của người dùng (màn 07)
     private val nguonNgap = GeoJsonSource("ngap", RONG)          // điểm dễ ngập (PC08): mưa nét liền, triều nét đứt
+    // Sửa / đóng đường dọc tuyến (màn 12, QĐ-048): đoạn tô sọc đen trắng + ghim ở đầu đoạn. Đang dẫn thì lấy theo chuyến,
+    // không thì theo phương án đang chọn ở màn chọn tuyến.
+    private val nguonCb = GeoJsonSource("canh-bao", RONG)
+    private val nguonCbGhim = GeoJsonSource("canh-bao-ghim", RONG)
+    private var cbPhuongAn: Pair<String, String> = RONG to RONG
+    private var dangDan = false
     private val lopKet: LineLayer
 
     init {
@@ -121,6 +128,14 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style, ctx: Cont
                 stop(0, color(Color.parseColor(Mau.HEX_KET))), stop(40, color(Color.parseColor(Mau.HEX_DONG))),
                 stop(75, color(Color.parseColor(Mau.HEX_THONG))))),
             lineWidth(rongDd), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)), "diem")
+        // Đoạn bị báo: nền đen than đè lên màu tuyến, sọc trắng đứt như rào chắn (không dùng vàng / đỏ: lẫn với đông / kẹt).
+        style.addSource(nguonCb); style.addSource(nguonCbGhim)
+        style.addLayerBelow(LineLayer("cb-nen", "canh-bao").withProperties(lineColor(Mau.HEX_DONG_DUONG),
+            lineWidth(interpolate(linear(), zoom(), stop(12, 4.5f), stop(16, 9f), stop(18, 15f))),
+            lineCap(Property.LINE_CAP_BUTT), lineJoin(Property.LINE_JOIN_ROUND)), "diem")
+        style.addLayerBelow(LineLayer("cb-soc", "canh-bao").withProperties(lineColor("#FFFFFF"),
+            lineWidth(interpolate(linear(), zoom(), stop(12, 1.4f), stop(16, 3f), stop(18, 5f))),
+            lineDasharray(arrayOf(1.2f, 1.4f)), lineJoin(Property.LINE_JOIN_ROUND)), "diem")
         // Xe: quầng tròn nằm phẳng trên mặt đường + mũi tên xoay theo hướng đi (bản đồ nghiêng khi dẫn đường).
         style.addImage("mui-xe", ResourcesCompat.getDrawable(ctx.resources, vn.neket.app.R.drawable.ic_mui_xe, null)!!)
         style.addLayer(CircleLayer("xe-quang", "xe").withProperties(circleRadius(18f), circleColor(Mau.HEX_NHAN),
@@ -130,14 +145,51 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style, ctx: Cont
             iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
             iconAllowOverlap(true), iconIgnorePlacement(true),
             iconSize(interpolate(linear(), zoom(), stop(13, 0.7f), stop(17, 1.0f)))))
+        // Ghim đứng thẳng theo màn hình (bản đồ nghiêng vẫn đọc được), nằm dưới mũi tên xe.
+        style.addImage("ghim-sua", ResourcesCompat.getDrawable(ctx.resources, vn.neket.app.R.drawable.ic_ghim_sua_duong, null)!!)
+        style.addImage("ghim-dong", ResourcesCompat.getDrawable(ctx.resources, vn.neket.app.R.drawable.ic_ghim_dong_duong, null)!!)
+        style.addLayerBelow(SymbolLayer("cb-ghim", "canh-bao-ghim").withProperties(iconImage(get("anh")),
+            iconAllowOverlap(true), iconIgnorePlacement(true),
+            iconSize(interpolate(linear(), zoom(), stop(12, 0.75f), stop(16, 1.0f)))), "xe-quang")
     }
+
+    /** GeoJSON (đường, ghim) của các cảnh báo: diem(k) = toạ độ nút k của tuyến; bỏ đoạn đã qua hết daDiM. */
+    private fun gomCanhBao(ds: List<CanhBao>, soNut: Int, diem: (Int) -> Pair<Double, Double>, daDiM: Double = -1.0,
+                           i: Int = 0, viTri: Pair<Double, Double>? = null): Pair<String, String> {
+        val duong = StringBuilder("{\"type\":\"FeatureCollection\",\"features\":[")
+        val ghim = StringBuilder("{\"type\":\"FeatureCollection\",\"features\":[")
+        var d1 = true; var g1 = true
+        for (cb in ds) {
+            if (cb.cachM + cb.daiM <= daDiM) continue
+            val dangQua = viTri != null && cb.cachM <= daDiM
+            val nut = ((if (dangQua) maxOf(cb.iDau, i) + 1 else cb.iDau)..minOf(cb.iCuoi + 1, soNut - 1)).map(diem)
+            val ds2 = if (dangQua) listOf(viTri!!) + nut else nut
+            if (ds2.size >= 2) {
+                if (!d1) duong.append(','); d1 = false
+                duong.append("{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[")
+                    .append(ds2.joinToString(",") { "[${it.second},${it.first}]" }).append("]}}")
+            }
+            if (!dangQua) {
+                val (v, k) = diem(cb.iDau)
+                if (!g1) ghim.append(','); g1 = false
+                ghim.append("{\"type\":\"Feature\",\"properties\":{\"anh\":\"").append(if (cb.laSuaDuong) "ghim-sua" else "ghim-dong")
+                    .append("\"},\"geometry\":{\"type\":\"Point\",\"coordinates\":[$k,$v]}}")
+            }
+        }
+        return duong.append("]}").toString() to ghim.append("]}").toString()
+    }
+
+    private fun hienCanhBao(g: Pair<String, String>) { nguonCb.setGeoJson(g.first); nguonCbGhim.setGeoJson(g.second) }
 
     fun datDanDuong(c: vn.neket.app.du_lieu.ViTriTrenTuyen?) {
         if (c == null) {
-            nguonDdQua.setGeoJson(RONG); nguonDdCon.setGeoJson(RONG); nguonXe.setGeoJson(RONG); return
+            nguonDdQua.setGeoJson(RONG); nguonDdCon.setGeoJson(RONG); nguonXe.setGeoJson(RONG)
+            dangDan = false; hienCanhBao(cbPhuongAn); return
         }
         val dd = c.dd
         val (pv, pk) = c.viTri()
+        dangDan = true
+        hienCanhBao(gomCanhBao(dd.canhBao, dd.vi.size, { dd.vi[it] to dd.kinh[it] }, c.daDiM, c.i, pv to pk))
         val qua = StringBuilder("{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[")
         for (k in 0..minOf(c.i, dd.vi.size - 1)) qua.append('[').append(dd.kinh[k]).append(',').append(dd.vi[k]).append("],")
         qua.append('[').append(pk).append(',').append(pv).append("]]}}")
@@ -240,6 +292,9 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style, ctx: Cont
     fun datTuyen(cac: Collection<PhuongAn>, chon: String?) {
         nguonTuyenKhac.setGeoJson(gom(cac.filter { it.ma != chon }))
         nguonTuyenChon.setGeoJson(gom(cac.filter { it.ma == chon }))
+        val pa = cac.firstOrNull { it.ma == chon }
+        cbPhuongAn = pa?.let { gomCanhBao(it.canhBao, it.viKinh.size, { k -> it.viKinh[k] }) } ?: (RONG to RONG)
+        if (!dangDan) hienCanhBao(cbPhuongAn)
     }
 
     fun datDiem(di: Pair<Double, Double>?, den: Pair<Double, Double>?) {

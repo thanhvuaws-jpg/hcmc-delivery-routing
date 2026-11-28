@@ -74,7 +74,17 @@ kể cả khi máy ảo đã có vị trí.)
 
 - Lịch sử chuyến và cài đặt (27/11, QĐ-045): hai nút tròn dưới ô tìm ở trang chủ. Lịch sử chỉ lưu trên máy (tối đa 100 chuyến).
 
+- Cảnh báo sửa / đóng đường phía trước (28/11, QĐ-048, màn 12): chỉ báo, không đổi tuyến.
+  - Thẻ dưới thẻ lệnh rẽ khi đầu đoạn còn ≤ 800 m; "đang qua · còn X m"; qua hết thì ẩn.
+  - Chữ đổi theo việc số đo có thấy xe chạy không (`du_lieu/CanhBao.kt`, `noiDung`).
+  - Bản đồ: đoạn sọc đen trắng + ghim ô vuông ở đầu đoạn. Thẻ phương án ghi "Qua 1 chỗ sửa đường · …".
+  - Chuyến thử có cảnh báo: `--ef den_vi 10.81624 --ef den_kinh 106.63584 --es gio_di '2026-11-25 17:45:00'`
+    (Cộng Hòa sau 9,2 km; khi được hỏi đổi đường thì bấm "Giữ đường cũ").
+  - Unit test `CanhBaoTest` (4 test).
+
 ## Chưa có (bước sau)
+
+- Bộ tìm đường tránh sự cố đóng đường trên cạnh chưa có số đo (để sau lần chấm 03/12).
 
 - Đường cập nhật 5 phút trên máy chủ (để lần chụp mới tới được app khi dẫn GPS).
 - Lớp điểm ngập.

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ghim trên bản đồ ở đầu đoạn bị báo (màn 12): ô vuông bo góc đen than (#3C3A36) viền trắng, icon trắng ở giữa. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="30dp" android:height="30dp" android:viewportWidth="30" android:viewportHeight="30">
+    <path android:pathData="M10,1.5h10a8.5,8.5 0 0,1 8.5,8.5v10a8.5,8.5 0 0,1 -8.5,8.5h-10a8.5,8.5 0 0,1 -8.5,-8.5v-10a8.5,8.5 0 0,1 8.5,-8.5z"
+        android:fillColor="#FF3C3A36" android:strokeColor="#FFFFFFFF" android:strokeWidth="2" />
+    <group android:translateX="7" android:translateY="7" android:scaleX="0.6667" android:scaleY="0.6667">
+            <path android:pathData="M10,4h4l4.5,15h-13z" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" />
+            <path android:pathData="M8.3,10.5h7.4M7,15h10M3.5,19.5h17" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" />
+    </group>
+</vector>

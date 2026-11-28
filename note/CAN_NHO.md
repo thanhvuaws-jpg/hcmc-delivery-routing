@@ -128,6 +128,16 @@
 - Bật `BO_LOI_NGUON` thì `du_bao_moi` báo "KHONG KHOP" ở dòng tự kiểm. Đó là dự kiến, không phải lỗi: hồ sơ của mô hình
   08/11 bỏ 31/10, lệch MAE ≤ 0,007.
 - Chấm tuyến thật (`cham_tuyen_that.py --diem=zenodo --ho-so-bo-ngay`) mất ~27 phút/ngày. Chấm cả tuần thì tính giờ trước.
+- **Sự cố TomTom "Closed" ≠ số đo luồng xe thấy đóng** (28/11, QĐ-048).
+  - Ở 25/11 17:45, trong các cạnh của sự cố đóng đường: 91 số đo cũng đóng, 24 số đo vẫn thấy xe chạy, 29 không có số đo.
+  - Bộ tìm đường chỉ né theo số đo, nên vẫn dẫn qua hẻm TomTom báo đóng.
+  - Báo cho người dùng thì chữ phải nói rõ số đo thấy gì. Đừng ghi "đường đóng" khi xe vẫn chạy.
+- Sự cố ghép vào đồ thị dưới ~50% (`ty_le_ghep`) thì vị trí thường lệch sang đường khác (An Khánh 0,02; Cộng Hòa → Phạm
+  Văn Bạch 0,41). Dùng vị trí sự cố thì lọc mức ghép trước.
+- Máy ảo app: chuyến thử bằng `am start --ef den_vi …` luôn đi từ Chợ Bến Thành, và mỗi lần chụp có thể bật hộp "Có đường
+  nhanh hơn" chặn xe ảo. Kịch bản thử phải tự bấm "Giữ đường cũ" (tìm nút qua `uiautomator dump`). Vị trí nút "Tua" đổi
+  theo chiều cao khay, nên tìm theo chữ, đừng bấm toạ độ cũ.
+- `adb shell cat /sdcard/...` trong Git Bash bị đổi đường dẫn thành `C:/Program Files/Git/sdcard` → đặt `MSYS_NO_PATHCONV=1`.
 - Ngày lễ trong lịch (`nghi` = 1) mà hồ sơ (`ho_so_lich_su`) chỉ tách NT/CT theo `dayofweek` → ngày lễ giữa tuần bị coi là
   ngày thường. LS theo thứ cũng vậy. Ngày lễ 24/11 (Ngày Văn hóa Việt Nam, lần đầu năm 2026) lệch mạnh nhất. Sửa ở lần train
   cuối, không sửa trước 03/12 (QĐ-040 không chỉnh).

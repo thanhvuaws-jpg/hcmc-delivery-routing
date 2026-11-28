@@ -31,6 +31,11 @@ SILVER = os.path.join(BAC, 'tomtom_canh')
 NONG = os.path.join(BAC, 'tomtom_nong')
 COT_LAN_CHUP = ['chi_so', 'muc', 'phu', 'phu_dong']
 TEP_HO_SO = os.path.join(BAC, 'ho_so_api.npz')
+# Cảnh báo dọc tuyến (QĐ-048): sự cố TomTom sửa / đóng đường còn thấy ở lần chụp, và cạnh đóng một phần trên số đo.
+# CHỈ ĐỂ BÁO, không đổi tuyến (luật tìm đường giữ nguyên tới lần chấm 03/12, QĐ-040).
+TEP_SU_CO = os.path.join(BAC, 'su_co.parquet')
+LOAI_CANH_BAO = {'cong_trinh': 'sua_duong', 'dong_duong': 'dong_duong'}
+GHEP_TOI_THIEU = 0.5        # sự cố ghép vào đồ thị dưới mức này thì vị trí không chắc (28/11: 0,02–0,41 lệch đường) -> bỏ
 # Dự báo GBM + hồ sơ NGOÀI MẪU (phần kiểm tra của mô hình, mo_hinh/so_sanh_du_bao.py; QĐ-027, QĐ-028). Tính từ dữ liệu
 # TomTom nên không lên git; chưa có tệp thì API báo lỗi rõ ràng, các phần khác vẫn chạy.
 MAU_DU_BAO = os.path.join(GOC, 'mo_hinh', 'ket_qua', 'du_bao_gbm_ls_*.parquet')
@@ -132,6 +137,60 @@ def _doc_lan_chup(ngay, luc):
     return doc_lan_chup(ngay, luc)
 
 
+def su_co_con(su, kh):
+    """
+    Sự cố còn thấy lúc kh: lần đầu ≤ kh ≤ lần cuối. Bảng sự cố chỉ dựng cùng tầng bạc; kh ở tầng nóng (mới hơn lần cuối
+    của bảng) thì giữ các sự cố còn thấy ở lần cuối của bảng.
+    """
+    kh = pd.Timestamp(kh)
+    if su.empty:
+        return su
+    moc = min(kh, su['lan_cuoi'].max())
+    return su[(su['lan_dau'] <= kh) & (su['lan_cuoi'] >= moc)]
+
+
+def _cac_day(m):
+    """Các dãy liền của mặt nạ m: [(đầu, cuối)] (gồm cả cuối)."""
+    i = np.flatnonzero(np.diff(np.concatenate([[0], m.astype(np.int8), [0]])))
+    return list(zip(i[::2].tolist(), (i[1::2] - 1).tolist()))
+
+
+def canh_bao_tuyen(canh, dai, ten, su, phan_dong, do_mo, r_do):
+    """
+    Cảnh báo dọc tuyến theo thứ tự đi (QĐ-048).
+      canh, dai, ten: cạnh của tuyến, dài (m), tên đường từng cạnh;
+      su: sự cố còn thấy (su_co_con), đã lọc loại sửa / đóng đường và mức ghép;
+      phan_dong, do_mo, r_do: theo MỌI cạnh, ở lần chụp đang biết — phần đóng 0..1, có số đo phần mở, r đo được (NaN nếu không).
+    Mỗi cảnh báo: loai (sua_duong / dong_duong / dong_mot_phan / dong_han), i_dau, i_cuoi (chỉ số trong tuyến), canh_dau,
+    canh_cuoi, cach_m (từ đầu tuyến tới đầu đoạn), dai_m, ten, so_do (số đo lúc đó ở các cạnh ấy: co_so_do, r %, phan_dong %).
+    Sự cố thêm mo_ta, tu, den, tu_luc. Đoạn đóng một phần nằm trong sự cố thì chỉ giữ sự cố.
+    """
+    canh = np.asarray(canh, dtype=np.int64)
+    dai = np.asarray(dai, dtype=np.float64)
+    dau = np.concatenate([[0.0], np.cumsum(dai)[:-1]])
+
+    def mot(loai, a, b):
+        c = canh[a:b + 1]
+        co = do_mo[c]
+        return {'loai': loai, 'i_dau': a, 'i_cuoi': b, 'canh_dau': int(canh[a]), 'canh_cuoi': int(canh[b]),
+                'cach_m': round(float(dau[a])), 'dai_m': round(float(dai[a:b + 1].sum())), 'ten': ten[a] or None,
+                'so_do': {'co_so_do': bool(co.any()), 'r': int(round(float(np.nanmedian(r_do[c][co])) * 100)) if co.any() else None,
+                          'phan_dong': int(round(float(phan_dong[c].max()) * 100))}}
+
+    ra, trong_su_co = [], np.zeros(len(canh), dtype=bool)
+    for s in su.itertuples():
+        for a, b in _cac_day(np.isin(canh, np.asarray(s.canh, dtype=np.int64))):
+            x = mot(LOAI_CANH_BAO[s.ten_loai], a, b)
+            x.update({'mo_ta': s.mo_ta, 'tu': s.tu if isinstance(s.tu, str) else None,
+                      'den': s.den if isinstance(s.den, str) else None, 'tu_luc': str(s.lan_dau)})
+            ra.append(x)
+            trong_su_co[a:b + 1] = True
+    co_dong = (phan_dong[canh] > 0) & ~trong_su_co
+    for loai, m in (('dong_mot_phan', co_dong & do_mo[canh]), ('dong_han', co_dong & ~do_mo[canh])):
+        ra += [mot(loai, a, b) for a, b in _cac_day(m)]
+    return sorted(ra, key=lambda x: (x['i_dau'], x['loai']))
+
+
 class DichVu:
     def __init__(self):
         if not os.path.exists(TEP_HO_SO):
@@ -142,6 +201,8 @@ class DichVu:
         self.v_trong = self.d.mh.v_trong.astype(np.float64)
         self.n = len(self.d.dai)
         self.lan_chup_dang_biet = None
+        self._so_do_biet = None             # (phần đóng, có số đo phần mở, r đo được) theo mọi cạnh, ở lần chụp đang biết
+        self._su_co, self._gio_tep_su_co = None, None
         self._hinh_doan = None
         self._du_bao = None
         self._doan_cua = pd.read_parquet(os.path.join(BAC, 'canh_doan.parquet'))['doan'].to_numpy()
@@ -214,7 +275,31 @@ class DichVu:
         cam[i[~mo & (phu_dong > 0)]] = True
         phan_dong[i] = phu_dong / 100
         self.d.dat_tinh_trang(r, cam, phan_dong)
+        do_mo, r_do = np.zeros(self.n, dtype=bool), np.full(self.n, np.nan, dtype=np.float32)
+        do_mo[i[mo]] = True
+        r_do[i[mo]] = muc[mo] / 100
+        self._so_do_biet = (phan_dong, do_mo, r_do)
         self.lan_chup_dang_biet = kh
+
+    def _su_co_bao(self, kh):
+        """Sự cố sửa / đóng đường (ghép đủ chắc) còn thấy lúc kh. Đọc lại bảng khi tầng bạc dựng lại."""
+        if not os.path.exists(TEP_SU_CO):
+            return pd.DataFrame(columns=['ten_loai', 'mo_ta', 'tu', 'den', 'lan_dau', 'lan_cuoi', 'canh'])
+        gio = os.path.getmtime(TEP_SU_CO)
+        if self._su_co is None or gio != self._gio_tep_su_co:
+            s = pd.read_parquet(TEP_SU_CO, columns=['ten_loai', 'mo_ta', 'tu', 'den', 'lan_dau', 'lan_cuoi', 'canh', 'ty_le_ghep'])
+            self._su_co = s[s['ten_loai'].isin(list(LOAI_CANH_BAO)) & (s['ty_le_ghep'] >= GHEP_TOI_THIEU)].reset_index(drop=True)
+            self._gio_tep_su_co = gio
+        return su_co_con(self._su_co, kh)
+
+    def _canh_bao(self, canh, kh):
+        """Cảnh báo dọc tuyến ở lần chụp kh (phải gọi _biet_luc(kh) trước)."""
+        G, dc = self.d.bd.G, self.d._dau_cuoi
+        ten = []
+        for i in canh:
+            t = G[dc[int(i)][0]][dc[int(i)][1]].get('ten')
+            ten.append(t if isinstance(t, str) else '')
+        return canh_bao_tuyen(canh, self.d.dai[np.asarray(canh, dtype=np.int64)], ten, self._su_co_bao(kh), *self._so_do_biet)
 
     @staticmethod
     def _kiem_diem(ten, p):
@@ -331,7 +416,8 @@ class DichVu:
                 'toa_do': [[round(G.nodes[n]['y'], 5), round(G.nodes[n]['x'], 5)] for n in nut],
                 'dai': self.d.dai[canh].round(1).tolist(), 'buoc': buoc, 'ten_doan': ten_doan, 'du_kien': du_kien, 'r_biet': r_biet,
                 'giay': c['giay'], 'r': c['r'], 'nguon': c['nguon'], 'dong': c['dong'],
-                'ty_le_do_that': round(c['co_do_m'] / max(self.d.dai[canh].sum(), 1), 3), 'het_du_lieu': c['het_du_lieu']}
+                'ty_le_do_that': round(c['co_do_m'] / max(self.d.dai[canh].sum(), 1), 3), 'het_du_lieu': c['het_du_lieu'],
+                'canh_bao': self._canh_bao(canh, kh)}
 
     def dan_duong(self, canh, luc=None):
         canh = self._kiem_tuyen(canh)
@@ -364,7 +450,8 @@ class DichVu:
             du_kien, r_biet = self._biet_tung_canh(canh, luc)
             ra = {'het_du_lieu': False, 'lan_chup': str(kh), 'doi': doi, 'du_kien': du_kien, 'r_biet': r_biet,
                   'ly_do': None if not doi else 'duong_dong' if cu is None else 'nhanh_hon',
-                  'ket_dong': cu is None and moi is None, 'phut_cu': round(sum(du_kien) / 60, 1)}
+                  'ket_dong': cu is None and moi is None, 'phut_cu': round(sum(du_kien) / 60, 1),
+                  'canh_bao': self._canh_bao(canh, kh)}       # của tuyến CÒN LẠI (i_dau tính từ cạnh đầu của nó)
             if doi:
                 ra['dan_duong'] = self._goi_dan_duong(self._kiem_tuyen(moi['canh']), luc, kh)
                 ra['phut_moi'] = round(sum(ra['dan_duong']['du_kien']) / 60, 1)
@@ -396,7 +483,8 @@ class DichVu:
                 raise LoiYeuCau('Khong tim duoc duong giua hai diem nay (co the do duong dang dong).')
             bang = self._bang_thuc_te(kh, np.unique(np.concatenate([r['canh'] for r in co_tuyen])))
             for p in PHUONG_AN:
-                ra['phuong_an'][p] = None if kq[p] is None else {**self._gon(kq[p], kh), 'thuc_te': self._thuc_te(kq[p]['canh'], kh, bang)}
+                ra['phuong_an'][p] = None if kq[p] is None else {**self._gon(kq[p], kh), 'thuc_te': self._thuc_te(kq[p]['canh'], kh, bang),
+                                                                 'canh_bao': self._canh_bao(kq[p]['canh'], kh)}
             return ra
 
     def tuyen_thay_the(self, di, den, luc=None, mua_mm=0.0, trieu_cuong=False):
@@ -410,7 +498,8 @@ class DichVu:
                 raise LoiYeuCau('Khong tim duoc duong giua hai diem nay.')
             bang = self._bang_thuc_te(kh, np.unique(np.concatenate([r['canh'] for r in ds])))
             return {'lan_chup': str(kh), 'tuyen': [{**self._gon(r, kh), 'gian': r['gian'], 'trung': r['trung'],
-                                                    'thuc_te': self._thuc_te(r['canh'], kh, bang)} for r in ds]}
+                                                    'thuc_te': self._thuc_te(r['canh'], kh, bang),
+                                                    'canh_bao': self._canh_bao(r['canh'], kh)} for r in ds]}
 
     # ── Lớp bản đồ ──
     def hinh_doan(self):

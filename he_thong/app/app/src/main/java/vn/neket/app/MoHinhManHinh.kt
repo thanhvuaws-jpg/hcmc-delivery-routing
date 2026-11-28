@@ -444,6 +444,7 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
                 muaTuyen, trieuCuong)
             if (kq.hetDuLieu) { hetDuLieu = true; return }
             c.capNhatBiet(kq.duKien, kq.rBiet)
+            kq.canhBao?.let { c.dd.capNhatCanhBao(c.i, it, kq.lanChup) }          // phần còn lại bắt đầu ở cạnh i
             if (kq.doi && kq.moi != null) { hoiDoi = kq; hoiDoiDaDiM = tongDaDiM }
         } catch (e: LoiApi) {
             loiDanDuong = e.message
@@ -522,12 +523,15 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
     private suspend fun kiemLaiGps(c: ViTriTrenTuyen, luc: String) {
         dangKiem = true
         try {
+            val tu = c.i + 1                    // GPS có thể dời c.i trong lúc chờ API: giữ chỗ bắt đầu phần đã hỏi
+            val dd = c.dd
             val kq = api.tinhLai(c.dd.canh[c.i], c.dd.canh.copyOfRange(c.i + 1, c.soCanh), diemDen ?: return, luc.take(19),
                 muaTuyen, trieuCuong)
             if (kq.hetDuLieu) return
             val du = kq.duKien; val rb = kq.rBiet
             if (du != null && du.size == c.soCanh - c.i - 1) du.copyInto(c.dd.duKien, c.i + 1)
             if (rb != null && rb.size == c.soCanh - c.i - 1) rb.copyInto(c.dd.rBiet, c.i + 1)
+            if (c.dd === dd) kq.canhBao?.let { dd.capNhatCanhBao(tu, it, kq.lanChup) }   // tuyến chưa bị thay trong lúc chờ
             if (kq.doi && kq.moi != null) { hoiDoi = kq; hoiDoiDaDiM = tongDaDiM }
         } catch (e: LoiApi) {
             loiDanDuong = e.message

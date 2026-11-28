@@ -53,6 +53,7 @@ data class PhuongAn(
     val tenDuong: List<String>,
     val kmKet: Double,              // từ /api/dan-duong: tổng dài các cạnh r < 40 lúc lập tuyến
     val mNgap: Double = 0.0,        // mét đi qua cạnh dễ ngập đang bị phạt (chỉ > 0 khi tính mưa ≥ 1 mm/h / triều cường)
+    val canhBao: List<CanhBao> = emptyList(),   // sửa / đóng đường dọc tuyến lúc lập tuyến (QĐ-048)
 ) {
     val soHem: Int get() = tenDuong.filter { it.startsWith("Hẻm") }.toSet().size
 }
@@ -79,9 +80,21 @@ class DanDuong(
     val dai: DoubleArray, val buoc: List<Buoc>,
     val duKien: DoubleArray, val rBiet: IntArray, val giay: DoubleArray,
     val hetDuLieu: Boolean,
+    canhBao: List<CanhBao> = emptyList(),
 ) {
     val tichLuyM = DoubleArray(dai.size + 1).also { for (i in dai.indices) it[i + 1] = it[i] + dai[i] }
     val tongM get() = tichLuyM[dai.size]
+
+    /** Sửa / đóng đường dọc tuyến (QĐ-048), theo lần chupCanhBao; mỗi lần chụp mới thay phần còn lại. */
+    var canhBao: List<CanhBao> = canhBao; private set
+    var chupCanhBao: String = lanChup; private set
+
+    /** /api/tinh-lai trả cảnh báo của phần tuyến bắt đầu ở cạnh tu (i_dau tính từ đó): thay mọi cảnh báo chưa qua hết cạnh tu. */
+    fun capNhatCanhBao(tu: Int, moi: List<CanhBao>, lanChup: String?) {
+        if (tu !in 0..dai.size) return
+        canhBao = canhBao.filter { it.iCuoi < tu } + moi.map { it.dich(tu, tichLuyM[tu]) }
+        if (lanChup != null) chupCanhBao = lanChup
+    }
 }
 
 /** Kết quả /api/tinh-lai: xe vừa đi hết một cạnh, có lần chụp mới. */
@@ -90,6 +103,7 @@ data class KetQuaTinhLai(
     val phutCu: Double?, val phutMoi: Double?,
     val duKien: DoubleArray?, val rBiet: IntArray?,       // của phần còn lại tuyến CŨ, theo lần chụp mới
     val moi: DanDuong?,
+    val canhBao: List<CanhBao>? = null,                   // cảnh báo của phần còn lại tuyến CŨ (i_dau từ cạnh đầu của nó)
 )
 
 /**
@@ -224,6 +238,7 @@ class ApiNeKet(private val goc: String, private val matKhau: String, thuMucTam: 
             rBiet = IntArray(r.length()) { if (r.isNull(it)) 100 else r.getInt(it) },
             giay = so(j.getJSONArray("giay")),
             hetDuLieu = j.optBoolean("het_du_lieu"),
+            canhBao = CanhBao.docDs(j.optJSONArray("canh_bao")),
         )
     }
 
@@ -247,6 +262,7 @@ class ApiNeKet(private val goc: String, private val matKhau: String, thuMucTam: 
             duKien = so("du_kien"),
             rBiet = j.optJSONArray("r_biet")?.let { a -> IntArray(a.length()) { if (a.isNull(it)) 100 else a.getInt(it) } },
             moi = j.optJSONObject("dan_duong")?.let { docDanDuong(it) },
+            canhBao = j.optJSONArray("canh_bao")?.let { CanhBao.docDs(it) },
         )
     }
 
@@ -321,6 +337,7 @@ class ApiNeKet(private val goc: String, private val matKhau: String, thuMucTam: 
                 tenDuong = (0 until ten.length()).map { ten.getString(it) },
                 kmKet = kmKet[k],
                 mNgap = x.optDouble("m_ngap", 0.0),
+                canhBao = CanhBao.docDs(x.optJSONArray("canh_bao")),
             )
         }
         KetQuaTuyen(j.getString("lan_chup"), ra)

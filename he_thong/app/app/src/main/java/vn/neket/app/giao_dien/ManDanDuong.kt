@@ -31,10 +31,13 @@ import vn.neket.app.CheDoDan
 import vn.neket.app.MoHinhManHinh
 import vn.neket.app.R
 import vn.neket.app.du_lieu.ViTriTrenTuyen
+import vn.neket.app.du_lieu.canhBaoHien
+import vn.neket.app.du_lieu.noiDung
 import java.time.format.DateTimeFormatter
 
 private val GIO = DateTimeFormatter.ofPattern("HH:mm")
 private val GIO_GIAY = DateTimeFormatter.ofPattern("HH:mm:ss")
+private val GIO_DOC = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
 @DrawableRes
 private fun iconLenh(kieu: String): Int = when (kieu) {
@@ -62,6 +65,7 @@ fun ManDanDuong(vm: MoHinhManHinh) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding().padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!c.xong) { if (vm.lechTuyen) TheLech(vm) else TheLenh(c, nhip, mo = gps && vm.matGps) }
+            if (!c.xong && !vm.lechTuyen) TheCanhBao(vm, c, nhip)
             if (gps && !c.xong) ChipGps(vm)
             c.ketPhiaTruoc()?.let { (sau, dai) ->
                 Row(Modifier.clip(RoundedCornerShape(17.dp)).background(Mau.ketNhat)
@@ -154,6 +158,33 @@ private fun TheLenh(c: ViTriTrenTuyen, nhip: Int, mo: Boolean = false) {
                     modifier = Modifier.weight(1f), maxLines = 2)
                 Text(khoangCach(m2 - m1), style = Chu.phu, color = Color(0xFF8FA0C4), maxLines = 1)
             }
+        }
+    }
+}
+
+/**
+ * Màn 12 (QĐ-048): sửa / đóng đường phía trước — cảnh báo gần nhất chưa qua hết, hiện khi đầu đoạn còn ≤ 800 m; đang ở
+ * trong đoạn thì ghi "đang qua". Chỉ báo, không đổi tuyến. Chữ theo noiDung (khác nhau theo việc số đo có thấy xe chạy không).
+ */
+@Composable
+private fun TheCanhBao(vm: MoHinhManHinh, c: ViTriTrenTuyen, nhip: Int) {
+    val h = remember(nhip) { canhBaoHien(c.dd.canhBao, c.daDiM) } ?: return
+    val nd = remember(h.cb, c.dd.chupCanhBao) { noiDung(h.cb, vm.gioAo.format(GIO_DOC), c.dd.chupCanhBao) }
+    Row(Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(18.dp), spotColor = Mau.muc.copy(alpha = 0.35f))
+        .clip(RoundedCornerShape(18.dp)).background(Mau.mat).padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Mau.dongDuong), contentAlignment = Alignment.Center) {
+            Icon24(if (nd.suaDuong) R.drawable.ic_sua_duong else R.drawable.ic_dong_duong, Color.White, 24.dp)
+        }
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(nd.tieuDe, style = Chu.thanVua.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold), color = Mau.muc,
+                    modifier = Modifier.weight(1f, fill = false))
+                Text((if (h.dangQua) "đang qua · còn " else "còn ") + khoangCach(h.conM),
+                    style = Chu.thanVua.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), color = Mau.mucPhu, maxLines = 1)
+            }
+            Text(nd.duong, style = Chu.phu.copy(fontSize = 13.5.sp), color = Mau.muc, modifier = Modifier.padding(top = 2.dp))
+            Text(nd.giaiThich, style = Chu.chuThich, color = Mau.mucPhu, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }

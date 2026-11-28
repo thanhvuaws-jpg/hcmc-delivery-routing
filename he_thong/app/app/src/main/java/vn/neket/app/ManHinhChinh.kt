@@ -70,6 +70,7 @@ import vn.neket.app.giao_dien.ManCaiDat
 import vn.neket.app.giao_dien.ManLichSu
 import vn.neket.app.giao_dien.ManTim
 import vn.neket.app.giao_dien.chuCach
+import vn.neket.app.giao_dien.khoangCach
 import vn.neket.app.giao_dien.LopBanDo
 import vn.neket.app.giao_dien.ManDanDuong
 import vn.neket.app.giao_dien.Mau
@@ -461,6 +462,16 @@ private fun ChonTuyen(vm: MoHinhManHinh) {
     }
 }
 
+/** "Qua 1 chỗ sửa đường · Cộng Hòa, sau 3,5 km" — đếm theo loại, gọi tên chỗ gần nhất. */
+private fun chuCanhBaoTuyen(ds: List<vn.neket.app.du_lieu.CanhBao>): String {
+    val sua = ds.count { it.laSuaDuong }
+    val loai = listOfNotNull(sua.takeIf { it > 0 }?.let { "$it chỗ sửa đường" },
+        (ds.size - sua).takeIf { it > 0 }?.let { "$it chỗ báo đóng" }).joinToString(", ")
+    val dau = ds.minBy { it.cachM }
+    val o = if (dau.cachM < 30) "ngay đầu tuyến" else "sau ${khoangCach(dau.cachM)}"
+    return "Qua $loai · ${sachTen(dau.ten ?: "đường không tên")}, $o"
+}
+
 /** Câu giải thích khi tuyến đang chọn không phải nhanh nhất — chỉ nói điều số liệu cho thấy. */
 private fun ghiChu(pa: PhuongAn, tat: Map<String, PhuongAn>): String? {
     val nhanh = tat["nhanh_nhat"] ?: return null
@@ -514,6 +525,15 @@ private fun ThePhuongAn(pa: PhuongAn, chon: Boolean, lanChup: String, ghiChu: St
             if (pa.mNgap > 0) {
                 Spacer(Modifier.height(6.dp))
                 TheNho("${chuCach(pa.mNgap)} qua chỗ dễ ngập", nen = Mau.ngapNhat, mauChu = Mau.chuNgap, icon = R.drawable.ic_mua)
+            }
+            if (pa.canhBao.isNotEmpty()) {
+                // Màn 12c (QĐ-048): sửa / đóng đường trên tuyến này lúc lập tuyến — chỉ báo, không đổi tuyến.
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Mau.nen).padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon24(if (pa.canhBao.minBy { it.cachM }.laSuaDuong) R.drawable.ic_sua_duong else R.drawable.ic_dong_duong, Mau.dongDuong, 18.dp)
+                    Text(chuCanhBaoTuyen(pa.canhBao), style = Chu.phu, color = Mau.muc)
+                }
             }
             if (ghiChu != null) { Spacer(Modifier.height(7.dp)); Text(ghiChu, style = Chu.chuThich) }
         }

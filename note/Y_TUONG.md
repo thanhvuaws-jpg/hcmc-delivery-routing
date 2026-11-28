@@ -81,6 +81,11 @@ Thiết bị ESP32 + màn hình (Nguồn 1) là phần cho môn IoT, dùng chung
   - Bản demo ít người dùng nên ít báo cáo; đánh giá bằng giả lập.
   - Số làn đường có sẵn ở OSM (đặc trưng `so_lan` của tầng vàng) cho một phần đường.
 - Xe máy len được nên né làn ít gấp hơn ô tô; giá trị chính là an toàn và đỡ bất ngờ.
+- **28/11: đã làm phần BÁO ở mức đoạn (QĐ-048, màn 12).** Việc còn lại, làm SAU lần chấm 03/12:
+  - bộ tìm đường tránh sự cố "Closed" trên cạnh KHÔNG có số đo (25/11 17:45 có 29 cạnh như vậy, chủ yếu hẻm). Hiện tuyến
+    vẫn đi qua, app chỉ báo được;
+  - đổi luật tìm đường thì phải có quyết định riêng và chấm lại theo `cham_tuyen_that.py`;
+  - người dùng tự báo sửa đường theo làn: vẫn cần máy chủ + nhiều người dùng.
 
 ## Nhập địa chỉ đi / đến, dẫn vào đúng hẻm (người dùng hỏi 13/11/2026)
 
