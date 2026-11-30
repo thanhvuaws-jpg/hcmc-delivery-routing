@@ -38,6 +38,9 @@ R_MUC = re.compile(r'^Mục\s+(\d+)\b', re.I)
 R_DIEU = re.compile(r'^Điều\s+(\d+[a-zđ]?)\s*\.?\s*(.*)$')
 R_KHOAN = re.compile(r'^(\d+[a-zđ]?)\.\s+(.*)$')
 R_DIEM = re.compile(r'^([a-zđ](?:\d)?)\)\s*(.*)$')
+R_MO_NGOAC = re.compile(r'^\s*["“]')
+R_DONG_NGOAC = re.compile(r'["”]\s*[.;,]?\s*$')
+R_KHOAN_SUA = re.compile(r'^(\d+)[a-zđ]?\.\s+(Sửa đổi|Bổ sung|Bãi bỏ|Thay thế|Thay cụm từ|Thay từ|Bỏ cụm từ|Bỏ từ|Đính chính)', re.I)
 
 
 def chuan(t):
@@ -79,9 +82,30 @@ def cay(dong):
     dieu_ds, phan, chuong, muc = [], None, None, None
     cho_ten_chuong = False
     d = k = None
+    ngoac = False
     for lop, chu in dong:
         if dieu_ds and R_HET.search(chu):
             break
+        # Văn bản sửa đổi trích nguyên văn điều mới trong ngoặc kép ('77. Sửa đổi Điều 265 như sau:' rồi '"Điều 265. …',
+        # '1. Người nào…'). Các dòng đó (lớp prov-content) là NỘI DUNG của khoản sửa, không mở khoản mới — trước 29/11 chúng
+        # bị hiểu là khoản 1, 2… nên Luật 12/2017 dồn 71 đoạn vào "khoản 1", kéo theo cả tội không thuộc giao thông.
+        mo = lop == 'prov-content' and d is not None and R_MO_NGOAC.match(chu) and not R_DONG_NGOAC.search(chu.strip()[1:])
+        if ngoac and k is not None and not mo:
+            # ngoặc đóng giữa dòng ('…ký.”; khoản 6…') thì không bắt được: khoản thật kế tiếp ('10. Bổ sung khoản 3…') vẫn
+            # phải mở khoản mới — nhận theo động từ sửa đổi ở đầu + số liền sau khoản đang mở
+            m = R_KHOAN_SUA.match(chu)
+            so = re.match(r'\d+', k['so'])
+            if m and so and int(m.group(1)) == int(so.group()) + 1:
+                ngoac = False
+        if (ngoac and lop == 'prov-content' and d is not None) or mo:
+            if k is not None:
+                k['them'].append(chu)
+                k['dong'].append((None, chu))
+            else:
+                d['mo_dau'].append(chu)
+            ngoac = True if mo else not R_DONG_NGOAC.search(chu)
+            continue
+        ngoac = False
         if R_PHAN.match(chu) or lop == 'prov-part':
             phan, chuong, muc = chu, None, None
             continue
@@ -106,7 +130,10 @@ def cay(dong):
         if d is None:
             continue                                   # phần đầu văn bản (căn cứ…): bỏ
         m = R_KHOAN.match(chu)
-        if m and lop in (None, 'prov-clause', 'prov-content'):
+        # vbpl có chỗ gắn nhầm lớp prov-item cho khoản ('10. Bổ sung khoản 3…' của Luật 88/2025): nhận nếu số liền sau khoản trước
+        lien_sau = (k is not None and re.match(r'\d+', k['so']) and m and re.match(r'\d+', m.group(1))
+                    and int(re.match(r'\d+', m.group(1)).group()) == int(re.match(r'\d+', k['so']).group()) + 1)
+        if m and (lop in (None, 'prov-clause', 'prov-content') or (lop == 'prov-item' and lien_sau)):
             k = {'so': m.group(1), 'dan': chu, 'diem': [], 'them': [], 'dong': []}   # dong: mọi dòng sau câu dẫn, ĐÚNG thứ tự
             d['khoan'].append(k)
             continue
@@ -386,12 +413,21 @@ def doan_qcvn41(cac_txt, meta):
     return doan, ten
 
 
+R_VI_TRI_SUA = re.compile(r'^(?:Điểm (\S+) )?(?:[Kk]hoản (\S+) )?Điều (\S+) ')
+
+
 def meta_cua(v, doc):
     loai = (doc.get('docType') or {}).get('name') or ''
-    ten = re.sub(r'\s*(số\s+)?' + re.escape(doc.get('docNum') or '') + r'\s*', ' ', doc.get('title') or v['ten']).strip()
+    tieu_de = doc.get('title') or v['ten']
+    chu = [c for c in tieu_de if c.isalpha()]
+    if chu and sum(c.isupper() for c in chu) / len(chu) > 0.6:
+        # vbpl để tiêu đề IN HOA kèm "Luật số:" (Luật 118/2025) -> trích dẫn xấu; lấy tên trong danh mục (29/11)
+        tieu_de = f'{v["ten"]} số {doc.get("docNum") or v["so_hieu"]}'
+    tieu_de = re.sub(r'\s+', ' ', tieu_de).strip()
+    ten = re.sub(r'\s*(số\s+)?' + re.escape(doc.get('docNum') or '') + r'\s*', ' ', tieu_de).strip()
     ten = re.sub(r'^' + re.escape(loai) + r'\s*', '', ten).strip()
     return {'ma_vb': v['ma'], 'so_hieu': doc.get('docNum') or v['so_hieu'], 'loai': loai, 'ten_ngan': ten,
-            'ten_day_du': doc.get('title') or v['ten'], 'tang': v['tang'], 'vai_tro': v['vai_tro'],
+            'ten_day_du': tieu_de, 'tang': v['tang'], 'vai_tro': v['vai_tro'],
             'sua_cho': v.get('sua_cho') or ([v['hop_nhat_cho']] if v.get('hop_nhat_cho') else []),
             'co_quan': doc.get('agencyName'), 'ngay_ban_hanh': (doc.get('issueDate') or '')[:10] or None,
             'hieu_luc_tu': (doc.get('effFrom') or '')[:10] or None, 'het_hieu_luc': (doc.get('effTo') or '')[:10] or None,
@@ -469,6 +505,23 @@ def main():
         x['so_ky_tu'] = len(x['noi_dung'])
         x['ma_doan'] = hashlib.sha1(f'{x["ma_vb"]}|{x["dieu"]}|{x["khoan"]}|{x["phan_so"]}|{i}'.encode()).hexdigest()[:12]
 
+    # nối mỗi thao tác sửa với đoạn văn bản sửa đổi chứa nó, và mỗi đoạn gốc với các đoạn sửa nó (doan_sua): khi trả lời,
+    # trợ lý đưa kèm đoạn sửa để dùng bản đã sửa thay vì nguyên văn gốc. Điều ngắn giữ nguyên một đoạn (khoản rỗng).
+    theo_vt = {}
+    for x in doan:
+        theo_vt.setdefault((x['ma_vb'], x['dieu']), []).append(x)
+    for s in sua:
+        m = R_VI_TRI_SUA.match(s['trich_sua'])
+        ds = theo_vt.get((s['ma_sua'], m.group(3)), []) if m else []
+        hop = [x['ma_doan'] for x in ds if x['trich_dan'] == s['trich_sua']]
+        if not hop and m:
+            hop = [x['ma_doan'] for x in ds if x['khoan'] is None or x['khoan'] == m.group(2)]
+        s['ma_doan_sua'] = hop
+    for x in doan:
+        x['doan_sua'] = sorted({d for s in sua if s['ma_goc'] == x['ma_vb'] and s['dieu'] == x['dieu']
+                                and (s['khoan'] is None or x['khoan'] is None or s['khoan'] == x['khoan'])
+                                for d in s['ma_doan_sua']} - {x['ma_doan']})
+
     df = pd.DataFrame(doan)
     df['diem'] = df['diem'].map(lambda v: list(v))
     df.to_parquet(os.path.join(LUAT, 'doan.parquet'), index=False)
@@ -480,6 +533,8 @@ def main():
           'theo_tang': df.groupby('tang').size().to_dict(), 'ky_tu_trung_vi': int(df['so_ky_tu'].median()),
           'ky_tu_lon_nhat': int(df['so_ky_tu'].max()), 'doan_bi_sua': int((df['bi_sua_boi'].map(len) > 0).sum()),
           'so_thao_tac_sua': len(sua),
+          'thao_tac_sua_khong_noi_duoc': sum(not s['ma_doan_sua'] for s in sua),
+          'doan_co_doan_sua': int((df['doan_sua'].map(len) > 0).sum()),
           'dieu_theo_van_ban': {ma: len({d['so'] for d in cay_vb[ma]}) for ma in cay_vb}}
     json.dump(tk, open(os.path.join(LUAT, '_thong_ke.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1, default=int)
     print(json.dumps({k: v for k, v in tk.items() if k != 'dieu_theo_van_ban'}, ensure_ascii=False, default=int))

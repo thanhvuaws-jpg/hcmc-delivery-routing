@@ -4,6 +4,64 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 29/11/2026 06:00 — HOÃN thử chế độ gọi Claude tới sau 03/12 (người dùng)
+
+- Người dùng: "để từ từ rồi làm test cái đó đc ko m note lại đi chờ tói 3 thang 12 rồi mình làm típ".
+- Đã rõ trước khi hoãn:
+  - Gọi Claude từ code cần tài khoản API riêng (platform.claude.com, Claude Console), tính tiền riêng, KHÔNG dùng gói
+    claude.ai đang xài. Người dùng đã có tài khoản Console (tổ chức cá nhân), số dư 0 USD, chưa tạo khóa.
+  - Dự định: nạp **5 USD**, **tắt tự động nạp thêm**, thử bằng **Haiku 5.5** (`claude-haiku-5-5`, 0,10 / 0,50 USD mỗi
+    triệu token khi câu gửi ≤ 100 nghìn token — người dùng chụp bảng giá trên Console). Ước 0,001–0,002 USD/câu,
+    170 câu ~0,2–0,3 USD (chưa đo). Haiku hay sai thì thử Sonnet 5.5 (2 / 10 USD), 170 câu ~2–3 USD.
+  - Khóa chỉ đặt trong một tab Terminal (lệnh Read-Host -AsSecureString), KHÔNG `setx` cho cả máy (Claude Code có thể
+    chuyển sang tính tiền API), không dán vào chat, không ghi vào tệp dự án.
+- Code `he_thong/tro_ly_luat/tra_loi.py` CHƯA đổi: vẫn `MO_HINH = 'claude-opus-5-5'` + `fallbacks="default"`. Người dùng
+  chặn lần sửa sang Haiku lúc còn đang hỏi — chờ người dùng bảo làm tiếp mới sửa.
+- Người dùng hỏi lại "bữa m bảo có đưa lên aws": đúng, QĐ-030 (13/11) và Y_TUONG có ghi phương án gọi mô hình QUA
+  AMAZON BEDROCK để củng cố phần AWS của đề tài. Hôm nay Claude chỉ nói tới Console mà quên nhắc phương án này.
+  → Sau 03/12 phải CHỌN trước: Console (tài khoản riêng, 5 USD) hay Bedrock (tính vào tài khoản AWS, tín dụng đã hết
+  hạn, Budgets 2 USD; người dùng tự bật quyền dùng mô hình + tạo quyền IAM gọi mô hình, hồ sơ `thuctap-doc` chỉ đọc).
+  Dù chọn gì: CHỈ bước gọi mô hình lên Bedrock, tìm kiếm vẫn BM25 tự chạy; KHÔNG dùng Bedrock Knowledge Bases (kho vector
+  tính phí theo giờ, bẫy đã ghi ở QĐ-030). Phần tìm kiếm lai BM25 + vector của QĐ-030 cũng chưa làm (mới BM25).
+- Người dùng hỏi "chọn cái nào tối ưu hơn". Claude ĐỀ XUẤT (chưa chốt) **Bedrock**:
+  - lý do: đề tài ghi rõ dùng dịch vụ AWS, chênh tiền không đáng kể với Haiku;
+  - điều kiện:
+    - lúc làm phải kiểm Bedrock có Haiku 5.5 ở vùng gần không (tài liệu chưa xác nhận); không có thì dùng mô hình Claude
+      khác trên Bedrock, hoặc quay về Console;
+    - AWS trả sau, không có trần cứng như 5 USD trả trước (Budgets chỉ gửi email), nên phải:
+      quyền IAM chỉ cho gọi đúng 1 mô hình + giới hạn số lượt / số tiền mỗi lần chạy ngay trong code + giữ báo động 2 USD.
+  - Còn "Claude Platform on AWS" (Anthropic vận hành, tính tiền qua AWS Marketplace, API giống hệt bản gốc, mã chỉ đổi
+    lớp client): xem thêm lúc làm.
+- Việc khi làm tiếp (sau 03/12):
+  0. Chọn Console hay Bedrock (trên).
+  1. Người dùng nạp tiền + tạo khóa + đặt khóa trong tab Terminal (nếu Console).
+  2. Đổi mô hình mặc định sang Haiku; bỏ `fallbacks` khi dùng Haiku (Haiku 5.5 không có dự phòng phía máy chủ); thêm
+     giá Haiku / Sonnet vào `GIA_USD_MTOK`.
+  3. Xin phép rồi `pip install anthropic`.
+  4. `python danh_gia/rag/cham_tra_loi.py --claude --phan chinh --toi-da 10` trong đúng tab có khóa; báo đúng số / dẫn
+     đúng / số bịa / phí thật. Đạt thì chạy phần kiểm.
+
+## 29/11/2026 (tới 05:22) — trợ lý luật: tìm kiếm + trả lời (QĐ-050)
+
+- Người dùng: "làm tiếp phần tìm kiếm và trả lời của bot đi".
+- Tệp mới:
+  - `he_thong/tro_ly_luat/tim_kiem.py` (BM25 + bảng từ đời thường + hệ số ưu tiên + mã biển);
+  - `he_thong/tro_ly_luat/tra_loi.py` (ngữ cảnh theo nhóm; chế độ `trich` miễn phí, chế độ `claude` có phí);
+  - `danh_gia/rag/cham_tim_kiem.py`, `danh_gia/rag/cham_tra_loi.py`;
+  - `kiem_thu/test_tro_ly_luat.py` (6 test).
+- Sửa: `xu_ly/chia_luat.py` (ngoặc kép trong văn bản sửa đổi, khoản gắn nhầm lớp `prov-item`, tiêu đề IN HOA Luật
+  118/2025, nối thao tác sửa ↔ đoạn sửa: cột `doan_sua`, `ma_doan_sua`); `he_thong/api/may_chu.py` (`POST /api/hoi-luat`,
+  chế độ trích).
+- Số (phần kiểm = id chẵn, không chỉnh theo):
+  - tìm kiếm Trúng@1 / 3 / 5 / 10 = **59,8 / 79,3 / 89,0 / 92,7%**, MRR@10 0,709 (BM25 trơn: 42,7 / 54,9 / 67,1 / 81,7%);
+  - ngữ cảnh đủ cả cụm lẫn số của đáp án **90,2%** = trần trên khi có mô hình.
+- Dữ liệu sau sửa bộ chia: **4.417 đoạn** (trước 4.824), 534 thao tác sửa (trước 654), Luật 12/2017 từ 71 đoạn dồn vào
+  "khoản 1" còn 33 đoạn đúng các tội giao thông. `kiem_cau_hoi.py` vẫn 170/170. pytest 115/115.
+- **Chưa gọi Claude lần nào.** Cần người dùng: duyệt phí (~0,03–0,05 USD/câu, 170 câu ~5–8 USD, chưa đo), cài `anthropic`,
+  tự đặt khóa API. Mô hình nhúng (bge-m3 ~2,3 GB) hoãn, cần xin phép tải.
+- Còn dở: chạy thử chế độ claude trên phần chỉnh; giao diện hỏi luật trong app (cần thiết kế duyệt trước); 3 chỗ số
+  khoản hụt có từ trước trong bộ chia. Chưa commit.
+
 ## 29/11/2026 — tải dữ liệu cho trợ lý luật (RAG), cả 3 tầng (QĐ-049)
 
 - Người dùng: chưa viết báo cáo, nhưng có số liệu hay thay đổi gì là ghi note ngay (đã lưu vào bộ nhớ của Claude).

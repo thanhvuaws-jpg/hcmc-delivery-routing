@@ -2001,3 +2001,81 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
     - sau sửa, QCVN có 352 đoạn, **156 biển có đoạn riêng** (trước 110); phụ lục C, D đủ hết. Các số còn thiếu (B.22,
       E.3, E.4…) không có trong văn bản gốc.
   - **Tổng dữ liệu sau cùng: 4.824 đoạn** (tầng 1: 1.218, tầng 2: 3.587, tầng 3: 19).
+  - **Sửa 29/11 khi làm tìm kiếm (QĐ-050): 4.417 đoạn** (tầng 1: 1.175, tầng 2: 3.223, tầng 3: 19), 534 thao tác sửa,
+    757 đoạn gốc có nhãn sửa. Số cũ 4.824 / 654 thừa vì phần trích nguyên văn trong ngoặc kép của văn bản sửa đổi bị đọc
+    thành khoản mới (xem QĐ-050 mục 3).
+
+## QĐ-050 — Trợ lý luật: tìm kiếm BM25 + ghép đoạn sửa đổi / trừ điểm; trả lời 2 chế độ, gọi Claude chờ duyệt phí (29/11/2026)
+
+- **Người dùng** (29/11): "làm tiếp phần tìm kiếm và trả lời của bot đi".
+- **1. Tìm kiếm** (`he_thong/tro_ly_luat/tim_kiem.py`, chấm bằng `danh_gia/rag/cham_tim_kiem.py`):
+  - BM25 (k1 1,5; b 0,75) trên âm tiết có dấu + bỏ dấu + cặp âm tiết liền nhau. Không gọi dịch vụ ngoài, không tốn phí.
+  - Bảng từ đời thường → từ của luật (`TU_DONG_NGHIA`): "vượt đèn đỏ", "bằng lái", "bốc đầu", "phạt nguội"…; thêm 29/11
+    các kiến thức chung: hình dạng biển (tròn viền đỏ = biển cấm, tam giác = nguy hiểm, tròn xanh = hiệu lệnh, vuông xanh =
+    chỉ dẫn), "bao lâu" → thời hạn / thời hiệu, "không đồng ý" → khiếu nại / khởi kiện, "mấy tuổi", "bằng A1", "chạy tối
+    đa", "km/h", "bật đèn". Không thêm từ chỉ để khớp riêng một câu hỏi.
+  - Hệ số ưu tiên: câu hỏi về phạt → văn bản xử phạt (NĐ 168, NĐ 238) × 1,5; điều dành cho loại xe khác mà câu không nhắc
+    × 0,55; câu không nói loại xe → điều về xe máy × 1,25; câu có mã biển ("P.127", "DP.135") → mục biển đó × 3.
+  - **Chia đôi cố định:** id lẻ = phần chỉnh (được nhìn lỗi để sửa bảng), id chẵn = phần kiểm (chỉ đọc số, không chỉnh
+    theo). Số chính là phần kiểm, 82 câu trong phạm vi:
+
+    | Phần kiểm | Trúng@1 | Trúng@3 | Trúng@5 | Trúng@10 | MRR@10 |
+    | --- | --- | --- | --- | --- | --- |
+    | BM25 trơn | 42,7% | 54,9% | 67,1% | 81,7% | 0,522 |
+    | + hệ số ưu tiên | 56,1% | 76,8% | 87,8% | 92,7% | 0,683 |
+    | + mã biển, từ chung (bản dùng) | **59,8%** | **79,3%** | **89,0%** | **92,7%** | **0,709** |
+
+    Phần chỉnh: Trúng@5 78,0% → 85,4%. Lần thêm từ chung cuối, phần chỉnh tăng 82,9 → 85,4% mà phần kiểm đứng yên 89,0%:
+    dừng chỉnh bảng ở đây, thêm nữa dễ khớp riêng bộ thử.
+  - Chủ đề yếu ở phần kiểm (ít câu, chỉ để biết): điểm bằng lái 1/3, hình sự 1/2, tốc độ 1/2, sửa đổi 1/2.
+    Lỗi còn lại là diễn đạt khác hẳn chữ luật ("biển tròn viền đỏ số 40" → biển P.127 "Tốc độ tối đa cho phép").
+  - **Câu ngoài phạm vi không lọc được bằng ngưỡng điểm:** điểm cao nhất của 6 câu ngoài phạm vi 27 → 276, trong khi
+    phân vị 5% của câu trong phạm vi là 88. Việc từ chối để bước trả lời làm (cờ `du_can_cu`).
+- **2. Ngữ cảnh cho bước trả lời** (`he_thong/tro_ly_luat/tra_loi.py`, `TroLy.ngu_canh`): 6 đoạn tìm được, mỗi đoạn kéo
+  kèm theo NHÓM:
+  - đoạn gốc bị sửa → tối đa 2 đoạn sửa đổi nó (xếp theo điểm với câu hỏi);
+  - đoạn tìm được là đoạn sửa → đoạn gốc nó sửa. Vd "dán decal che biển số": tìm trúng NĐ 238 Điều 4 (chỉ chép lại điểm b),
+    còn mức phạt nằm ở câu dẫn khoản 3 Điều 14 NĐ 168;
+  - khoản phạt tiền của NĐ 168 → khoản "Ngoài việc bị áp dụng…" / "Tịch thu…" cùng điều có nhắc tới khoản đó. Vd vượt đèn
+    đỏ: khoản 7 Điều 7 (phạt tiền) + khoản 13 (trừ 04 điểm).
+  - Trần 16.000 ký tự, cắt theo nhóm (nhóm đầu luôn có). Đoạn đưa vào thẻ `<doan so= trich_dan= hieu_luc_tu=
+    tinh_trang= bi_sua= sua_cho=>`.
+  - Chấm ngữ cảnh miễn phí (`danh_gia/rag/cham_tra_loi.py`), phần kiểm: có đoạn đúng 89,0%, đủ cụm phải có 92,7%, đủ mọi
+    con số của đáp án 92,7%, **đủ cả cụm lẫn số 90,2%** (phần chỉnh cũng 90,2%) = trần trên của độ đúng khi có mô hình.
+    Ngữ cảnh trung vị 7.639 ký tự, dài nhất 15.755.
+- **3. Sửa bộ chia** (lộ ra khi nối đoạn sửa đổi; chạy lại `kiem_cau_hoi.py` vẫn 170/170, điểm tìm kiếm không đổi):
+  - Văn bản sửa đổi chép nguyên văn điều mới trong ngoặc kép ('77. Sửa đổi Điều 265 như sau:' rồi '"Điều 265. …',
+    '1. Người nào…'). Các dòng đó từng mở khoản mới → Luật 12/2017 dồn **71 đoạn vào "khoản 1"**, mang theo cả tội không
+    thuộc giao thông (lọc Điều 260–284 bị vô hiệu), và một đoạn gốc BLHS bị nối tới 72 đoạn sửa. Nay dòng trong ngoặc là
+    nội dung của khoản sửa. Kiểm: số Điều / khoản của mọi văn bản gốc KHÔNG đổi; chỉ 13 văn bản sửa đổi đổi (Luật 118/2025
+    13 → 11 điều, đúng: 10 điều sửa 10 luật + 1 điều hiệu lực).
+  - vbpl gắn nhầm lớp `prov-item` cho khoản ('10. Bổ sung khoản 3…' của Luật 88/2025): nhận là khoản nếu số liền sau.
+  - Tiêu đề vbpl của Luật 118/2025 IN HOA kèm "Luật số:" làm trích dẫn xấu → dùng tên trong danh mục.
+  - Mỗi thao tác sửa nối tới đoạn của văn bản sửa (`ma_doan_sua`, 0 thao tác không nối được); mỗi đoạn gốc có `doan_sua`
+    (nhiều nhất 10).
+  - Còn 3 chỗ số khoản hụt từ trước (NĐ 238 Điều 18, NĐ 241 Điều 10, TT 12/2025 Điều 3): văn bản không có lớp, ngoặc kép
+    đầu dòng; nhỏ, để sau.
+- **4. Trả lời, 2 chế độ:**
+  - `trich` (mặc định, miễn phí): nguyên văn 3 đoạn đầu + đoạn kèm, có trích dẫn và lời lưu ý "không thay tư vấn pháp lý".
+    Đường API `POST /api/hoi-luat` chỉ dùng chế độ này (POST để câu hỏi không vào URL / nhật ký).
+  - `claude` (CÓ PHÍ, **chưa chạy lần nào**): `claude-opus-5-5`, hướng dẫn hệ thống tiếng Việt: chỉ trả lời từ đoạn, chép
+    đúng con số, dẫn [số đoạn], dùng nội dung đã sửa, `du_can_cu = false` khi không đủ căn cứ / ngoài phạm vi; đầu ra theo
+    lược đồ JSON (`du_can_cu`, `tra_loi`, `dan`). Có `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`): nếu bộ
+    lọc an toàn từ chối nhầm, máy chủ chạy lại trên mô hình dự phòng do Anthropic chọn. Từ chối / hết max_tokens → trả
+    chế độ trích. Mã không đọc / ghi khóa: khóa do người dùng tự đặt (biến môi trường hoặc `ant auth login`).
+  - Chấm khi có mô hình (`cham_tra_loi.py --claude --phan chinh --toi-da N`): đúng số, dẫn đúng, số bịa (số trong câu trả
+    lời không có trong ngữ cảnh lẫn câu hỏi), từ chối đúng / nhầm. Lưu từng câu vào `du_lieu/luat/tra_loi_claude.jsonl`,
+    chạy lại bỏ qua câu đã có.
+  - Ước phí (chưa đo): ngữ cảnh ~3–4 nghìn token vào + 0,5–1,5 nghìn ra (cả phần suy nghĩ) → khoảng 0,03–0,05 USD/câu,
+    170 câu ~5–8 USD. Số thật lấy từ `usage` khi chạy.
+  - **29/11 06:00, người dùng: hoãn thử chế độ claude tới sau 03/12.** Hướng đã bàn: tài khoản API riêng (Console), nạp
+    5 USD, tắt tự nạp, thử **Haiku 5.5** trước (rẻ ~40 lần Opus, 170 câu ~0,2–0,3 USD, chưa đo; không có dự phòng phía
+    máy chủ nên bỏ `fallbacks`). Code chưa đổi, vẫn Opus 5.5 — đổi khi làm tiếp.
+- **Phương án bỏ / hoãn:**
+  - mô hình nhúng (vd bge-m3 ~2,3 GB): phải tải tệp lớn, cần người dùng cho phép; BM25 + bảng từ đã 89% Trúng@5. Xem lại
+    nếu phần trả lời hụt vì tìm kiếm;
+  - ngưỡng điểm để từ chối: không tách được (mục 1);
+  - ghép chữ sửa đổi thẳng vào văn bản gốc: dễ sai chỗ, mất dấu vết; giữ nguyên hai đoạn, để mô hình đọc cả hai;
+  - chỉnh bảng từ theo cả 170 câu: số báo sẽ đẹp giả.
+- Test mới `kiem_thu/test_tro_ly_luat.py` (6: ngoặc kép + khoản gắn nhầm lớp, mã biển, kéo đoạn gốc, kéo khoản trừ điểm,
+  định dạng ngữ cảnh, `/api/hoi-luat`); pytest **115/115**.

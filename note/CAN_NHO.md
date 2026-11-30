@@ -167,6 +167,16 @@
   mọi con số trong đáp án thì lộ 6 câu sai thật. Luôn kiểm số, đừng chỉ kiểm cụm (`danh_gia/rag/kiem_cau_hoi.py`).
 - QCVN PDF: tiêu đề mục ("B.5 Biển số P.105 …") có khi nằm CHUNG khối với nội dung, có khi tách khối. Phải tách dòng
   đầu làm tiêu đề, kẻo mục bị bỏ vì "nội dung rỗng". Có mục hậu tố chữ ("E.23a").
+- **Văn bản sửa đổi chép nguyên văn điều mới trong ngoặc kép** (29/11): '"Điều 265. …', '1. Người nào…' có lớp
+  `prov-content`. Coi là khoản mới thì Luật 12/2017 dồn 71 đoạn vào "khoản 1". Ngoặc đóng có khi nằm giữa dòng ('…”;
+  khoản 6…') → khoản thật kế tiếp nhận theo động từ sửa đổi đầu dòng + số liền sau. vbpl còn gắn nhầm lớp `prov-item`
+  cho khoản ('10. Bổ sung…' Luật 88/2025).
+- Sửa bộ chia xong phải chạy lại `danh_gia/rag/kiem_cau_hoi.py`: `ma_doan` băm cả số thứ tự đoạn, chia lại là đổi mã,
+  `cau_hoi_da_kiem.json` cũ thành sai.
+- Tìm theo luật: "km/h" tách thành 2 âm tiết "km", "h" → khóa trong `TU_DONG_NGHIA` phải viết "km h". Mã biển hiếm
+  ("DP.135") vẫn thua câu có nhiều từ phổ biến ("ý nghĩa") → cần hệ số riêng cho mã biển.
+- Mục phạt của NĐ 168 tách ở hai chỗ: khoản phạt tiền (vd khoản 7) và khoản "Ngoài việc bị áp dụng… trừ điểm" (khoản 13).
+  Đoạn sửa đổi (NĐ 238) chỉ chép lại điểm bị sửa, mức phạt ở câu dẫn đoạn gốc → ngữ cảnh phải kéo kèm cả hai chiều.
 - `python -I` bỏ qua biến môi trường PYTHON*, kể cả PYTHONIOENCODING. In tiếng Việt thì gọi
   `sys.stdout.reconfigure(encoding='utf-8')` trong mã.
 - Ngày lễ trong lịch (`nghi` = 1) mà hồ sơ (`ho_so_lich_su`) chỉ tách NT/CT theo `dayofweek` → ngày lễ giữa tuần bị coi là

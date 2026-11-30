@@ -22,6 +22,7 @@ Mật khẩu (QĐ-017; dữ liệu TomTom gói Evaluation không được mở c
   (Hai đường này dùng POST để câu gõ và tọa độ — có thể là vị trí người dùng — không nằm trên URL / nhật ký truy cập.)
   POST /api/dan-duong           chỉ dẫn từng chặng + xe ảo chạy lại trên số đo thật của một tuyến
   POST /api/tinh-lai            xe đang chạy, có lần chụp mới: giữ tuyến hay đổi tuyến
+  POST /api/hoi-luat            trợ lý luật giao thông: đoạn luật liên quan + trích dẫn (chế độ trích, miễn phí; QĐ-049)
 
 Chạy:  python he_thong/api/may_chu.py [--cong=8770] [--host=127.0.0.1]
        python he_thong/api/may_chu.py --dung-ho-so    (tính lại hồ sơ tốc độ sau khi kéo dữ liệu mới)
@@ -251,6 +252,37 @@ def tim_dia_diem(y: YeuCauTim):
 @app.post('/api/ten-diem')
 def ten_diem(y: YeuCauTenDiem):
     return dv.ten_diem(y.vi, y.kinh)
+
+
+class YeuCauHoiLuat(BaseModel):
+    cau: str = Field(..., min_length=3, max_length=300, description='Câu hỏi luật giao thông của người dùng')
+
+
+_tro_ly = None
+_khoa_tro_ly = threading.Lock()
+
+
+def _nap_tro_ly():
+    """Trợ lý luật nạp lần đầu có người hỏi (dựng chỉ mục BM25 vài giây), không làm chậm lúc khởi động API.
+    Thiếu du_lieu/luat/doan.parquet (dữ liệu tải về, không lên git) thì báo 503."""
+    global _tro_ly
+    with _khoa_tro_ly:
+        if _tro_ly is None:
+            sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tro_ly_luat'))
+            from tim_kiem import TEP_DOAN
+            from tra_loi import TroLy
+            if not os.path.exists(TEP_DOAN):
+                raise HTTPException(503, 'Chua co du lieu luat (chay xu_ly/chia_luat.py)')
+            _tro_ly = TroLy()
+    return _tro_ly
+
+
+@app.post('/api/hoi-luat')
+def hoi_luat(y: YeuCauHoiLuat):
+    """Trợ lý luật (QĐ-049), chế độ TRÍCH: nguyên văn các đoạn luật liên quan nhất kèm trích dẫn — không gọi mô hình, không
+    tốn phí. Chế độ gọi Claude chưa mở trên API (chờ duyệt phí). POST để câu hỏi không nằm trên URL / nhật ký truy cập."""
+    kq = _nap_tro_ly().tra_loi(y.cau.strip(), che_do='trich')
+    return {k: kq[k] for k in ('che_do', 'tra_loi', 'luu_y', 'dan')}
 
 
 @app.get('/')
