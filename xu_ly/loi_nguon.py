@@ -5,6 +5,12 @@ Khoảng NGUỒN dữ liệu trả SAI — khác khoảng THIẾU lượt chụp
 km/h trung bình ~31 (≈ trung vị tốc độ đường trống 30), dù đủ 288/288 lượt và log Lambda không lỗi. Ban ngày của mọi
 ngày khác (29/10 → 20/11) cao nhất chỉ 64% ô (sáng Chủ nhật 01/11 07:05), nên ngưỡng 85% nằm giữa hai nhóm.
 
+01/12/2026 08:15 → 09:45 (bắt được 08/12 khi chạy lần train giữa kỳ, QĐ-040 bổ sung 08/12): cùng kiểu, ngay giờ cao điểm
+sáng thứ Ba. 92–96% ô mức ≥ 97 ở 08:30 → 09:25, km/h TB ~30,7 (thứ Ba 17/11, thứ Tư 25/11 cùng giờ: 15–17%, ~21 km/h),
+vẫn đủ ~33 nghìn ô / lượt. Hai đầu khoảng: các lượt có tỉ lệ ô trống cao hơn trung vị cùng giờ của 6 ngày thường
+(17, 18, 19, 20, 25, 26/11) quá 4,4 điểm — 4,4 là độ lệch lớn nhất của chính 6 ngày đó. 08:15 (+5,8) → 09:45 (+6,1) liền
+mạch; 08:10 và 09:50 không vượt.
+
 Công tắc BO_LOI_NGUON (biến môi trường, mặc định TẮT): bật = các lượt chụp 5 phút trong LOI_NGUON coi là THIẾU ở tầng
 vàng (xu_ly/vang.py: r, kmh = NaN -> độ trễ "hôm qua / tuần trước", nhãn y_*, hồ sơ, "tình trạng chung" tự trống theo)
 và ở hồ sơ tốc độ của tìm đường / API (dinh_tuyen/mo_hinh_toc_do.py). Tầng bạc, tầng đồng KHÔNG đổi.
@@ -23,6 +29,7 @@ MUC_TRONG = 97
 GIO_BAN_NGAY = (7, 21)              # [7h, 21h)
 LOI_NGUON = [
     ('2026-10-31 06:15', '2026-10-31 22:50', 'TomTom trả đường trống toàn thành phố (cả mức tương đối lẫn km/h)'),
+    ('2026-12-01 08:15', '2026-12-01 09:45', 'TomTom trả đường trống toàn thành phố giờ cao điểm sáng (mức + km/h)'),
 ]
 
 

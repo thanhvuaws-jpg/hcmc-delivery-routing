@@ -43,6 +43,28 @@ def tao_gbm(loss, cot_loai):
                                          l2_regularization=1.0, categorical_features=[cot_loai], random_state=42)
 
 
+def fit_tiet_kiem(m, kho, y):
+    """Như m.fit(X, y) nhưng bớt bộ nhớ đỉnh (08/12: 18,8 triệu dòng học hết bộ nhớ ở máy 16 GB).
+
+    HistGradientBoosting tự tách 10% kiểm định để dừng sớm SAU khi đã đổi cả bảng sang float64 (thêm 1 bản sao ~6 GB).
+    Ở đây tách TRƯỚC bằng đúng chỉ số HGB sẽ tách (cùng hạt giống rút từ random_state như trong fit), rồi truyền X_val.
+    Mô hình ra giống hệt (kiem_thu/test_fit_tiet_kiem.py so từng số dự báo).
+    kho: list chứa đúng 1 DataFrame mà người gọi không còn giữ tham chiếu nào khác, để bỏ được bảng gốc trước khi fit."""
+    from sklearn.model_selection import train_test_split
+    from sklearn.utils import check_random_state
+    X = kho.pop()
+    n = len(X)
+    if not (m.early_stopping == 'auto' and n > 10_000 and m.validation_fraction and not m.warm_start
+            and m.scoring == 'loss'):
+        return m.fit(X, y)                            # ngoài trường hợp đã kiểm thì fit như thường
+    hat = check_random_state(m.random_state).randint(np.iinfo(np.uint32).max, dtype='u8')
+    hoc, kd = train_test_split(np.arange(n), test_size=m.validation_fraction, random_state=hat)
+    X_kd, y = X.iloc[kd], np.asarray(y)
+    X = X.iloc[hoc]
+    gc.collect()
+    return m.fit(X, y[hoc], X_val=X_kd, y_val=y[kd])
+
+
 def du_bao_cac_bien_the(bang, h, a, b, ten_cac):
     """Học trên dòng a, dự báo dòng b cho các biến thể; trả {tên: r dự báo}, cùng gốc hồ sơ của b."""
     y = NHAN[h]

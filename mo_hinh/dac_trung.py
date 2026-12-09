@@ -37,6 +37,18 @@ NHOM = {
 }
 
 
+def tra_bo_nho_dem():
+    """Trả vùng nhớ pyarrow giữ lại sau khi đọc parquet (mimalloc không tự trả). 08/12: đọc tầng vàng xong tiến trình
+    cam kết 12 GB dù bảng chỉ 3,2 GB → train GBM hết bộ nhớ; trả xong còn 7,9 GB. Không đổi dữ liệu hay kết quả."""
+    import gc
+    gc.collect()
+    try:
+        import pyarrow as pa
+        pa.default_memory_pool().release_unused()
+    except (ImportError, AttributeError):
+        pass
+
+
 def chung_toan_mang(R, H):
     """TB (r − hồ sơ) trên mọi đoạn ở từng khung; khung không có số đo nào -> NaN."""
     with warnings.catch_warnings():
@@ -54,6 +66,7 @@ class BangHoc:
                       ignore_index=True)
         if cuoi is not None:
             d = d[d['khung'] <= pd.Timestamp(cuoi)].reset_index(drop=True)
+        tra_bo_nho_dem()
         self.d = d
         self.khung = np.sort(d['khung'].unique())
         self.cat = (int(len(self.khung) * TY_LE_HOC) if het_hoc is None else

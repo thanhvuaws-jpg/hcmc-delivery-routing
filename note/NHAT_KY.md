@@ -4,6 +4,59 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 08/12/2026 19:13 — Chạy lần train giữa kỳ (QĐ-040), trễ 5 ngày
+
+- 30/11 → 07/12 người dùng làm báo cáo đồ án chuyên ngành, không đụng thực tập. 08/12 quay lại: "kéo dữ liệu và bắt
+  đầu xử lý đi… làm hết đi" (người dùng đi vắng, giao chạy hết).
+- Bộ thu AWS chạy đều: `tomtom_o` trên S3 đủ 288 tệp/ngày 29/11 → 07/12; 08/12 tới 19:06 có 230 tệp.
+- 19:11 chạy `bash he_thong/train_giua_ky.sh --hoc-sau`, rồi DỪNG ngay lúc còn kéo S3. Lý do: chế độ `that` không cắt
+  cuối dữ liệu, chạy hôm nay thì tuần kiểm tra kéo tới 08/12, lệch kế hoạch đăng ký trước. Đã dừng cả tiến trình con
+  (aws s3 sync, cap_nhat_du_lieu.sh).
+- Sửa: `mo_hinh/train_giua_ky.py` (`cuoi = 2026-12-02 23:45` cho chế độ `that`), `he_thong/train_giua_ky.sh` (biến `CUOI`,
+  thêm `--cuoi` cho ablation và Graph WaveNet). Lý do + lệch còn lại ghi ở QĐ-040, mục "Bổ sung 08/12".
+- 19:13 chạy lại `bash he_thong/train_giua_ky.sh --hoc-sau` (giữ máy thức, máy cắm sạc). Dự kiến 9–11 giờ.
+  - Bước 1 xong 20:03 (50 phút). Bước 2 DỪNG: `kiem_du_lieu` bắt khoảng "đường trống" MỚI 01/12 08:30 → 09:25
+    (92–96% ô, ~30,7 km/h, giờ cao điểm sáng thứ Ba) — lỗi nguồn cùng kiểu 31/10. Chỉ mục này không đạt.
+  - Thêm `('2026-12-01 08:15', '2026-12-01 09:45')` vào `xu_ly/loi_nguon.py`; hai đầu theo quy tắc "cao hơn trung vị cùng
+    giờ của 6 ngày thường quá 4,4 điểm" (QĐ-040, mục 20:05).
+- 20:06 chạy lại toàn bộ lần 3. Bước 1 xong 20:35 (vàng bỏ 1.572.986 dòng trong 2 khoảng lỗi nguồn); bước 2 ĐẠT
+  797/797, pytest 115/115. Bước 3 HẾT BỘ NHỚ khi fit GBM 15 phút (cần thêm 6 GB). Chưa in số nào.
+- Sửa bộ nhớ, không đổi mô hình: `mo_hinh/dac_trung.py` (`tra_bo_nho_dem`), `mo_hinh/thu_dich_mat_mat.py`
+  (`fit_tiet_kiem`), `mo_hinh/train_giua_ky.py` (bỏ `a`, `bang` lúc fit). Thêm `kiem_thu/test_fit_tiet_kiem.py` (3 bài,
+  qua). Chi tiết QĐ-040 mục 20:40.
+- 20:49 chạy lại toàn bộ lần 4; ghi bộ nhớ 20 giây/lần vào tệp tạm để biết đỉnh.
+  - Bước 1–2 qua (pytest 118/118). Bước 3: GBM 15 / 30 phút học 451 s / 696 s, đỉnh cam kết 31,9 / 32,6 GB.
+  - **22:00 kết quả GBM: thấp hơn lịch sử 20,1 / 9,6 / 9,8% → tiêu chí 10% KHÔNG ĐẠT** (hụt sát ở 30 / 60 phút).
+    MAE GBM mới 5,256 / 5,946 / 5,923; tốt hơn GBM cũ 2,2 / 2,3 / 5,4%. Chi tiết QĐ-040 mục "KẾT QUẢ GBM".
+  - 22:03 bước 4 ablation (35 phút): hồ sơ là nhóm quan trọng nhất; thời tiết chưa giúp (tuần chỉ mưa nhỏ).
+  - 22:38 → 01:58 bước 5 chấm tuyến 6 ngày: D so với A không chậm hơn 90,6%, nhanh hơn 10,72% → tiêu chí QĐ-034 ĐẠT.
+  - 09/12 01:58 bước 6 Graph WaveNet (diễn tập 28/11 mất 244 phút). Vòng 1 mất 445 s, gấp đôi diễn tập (205 s).
+    Mẫu học nhiều hơn 30% (2367 so với 1819), và GPU GTX 1650 đang chạy chung với game của người dùng (`fczf.exe`
+    Garena, 98% GPU). Không tắt game. Ước bước 6 xong khoảng trưa 09/12.
+  - ~03:00 gửi thông báo cho người dùng; ~04:30 người dùng tắt game, từ đó ~266 s/vòng.
+  - 06:31 bước 6 xong, dừng sớm ở vòng 42; cả `train_giua_ky.sh` exit 0. GWN 5,61 / 6,13 / 6,22, kém GBM 3–7%, F1 bắt kẹt
+    nhỉnh hơn chút (QĐ-040 mục "Graph WaveNet").
+  - Đỉnh bộ nhớ cả lần chạy: cam kết 32,7 / 33,7 GB (22:24, ablation); Python lớn nhất 17,2 GB (21:14, `du_bao_moi.py`
+    ở bước 1).
+- 06:32 → 06:50 chuyển API sang mô hình mới: chạy `du_bao_moi.py`.
+  - Tự kiểm lệch nhẹ, lần ra: bộ ô chấm của `train_giua_ky.py` có 0,2–0,7% ô giờ đích rơi vào 03/12 00:00–00:45.
+  - Chấm lại trên bộ ô chặt: thấp hơn LS 20,10 / 9,55 / 9,78%, vẫn KHÔNG ĐẠT, kết luận không đổi.
+  - Sửa tự kiểm của `du_bao_moi.py` theo đúng bộ ô cũ → khớp từng số. Tệp dự báo 08/12 giờ là của mô hình mới.
+  - pytest 118/118. Chi tiết QĐ-040 các mục "Lệch bộ ô chấm" và "06:32".
+- Còn dở:
+  - CHƯA commit (chờ người dùng).
+  - Tuần 03–08/12 chỉ chấm khi có kế hoạch đăng ký trước.
+  - Lần train cuối: lọc giờ đích ≤ mốc cuối trong bước chấm.
+  - Trợ lý luật: chờ người dùng chọn Console hay Bedrock.
+- 03/12 → 08/12 giữ làm tuần chưa ai nhìn: không đọc MAE của khoảng này (dòng MAE theo ngày trong
+  `log_du_lieu.txt` cũng không đọc).
+- 09/12 02:10 → 02:25, trong lúc chờ bước 6: sửa sẵn MÃ cho phần "sau khi train" của QĐ-040 (CHƯA chạy, chạy giữa chừng dễ
+  tràn RAM làm hỏng bước 6). Chi tiết ở QĐ-040, mục "Sau khi train — chuyển sang mô hình mới".
+  - `mo_hinh/du_bao_moi.py`: HET_HOC 26/11 19:45, CUOI_CU 02/12 23:45, KY_VONG 5,256 / 5,946 / 5,923.
+  - `mo_hinh/kiem_tuan_moi.py`: trỏ mô hình mới, chấm từ 03/12; thiếu cờ `--da-dang-ky` thì dừng.
+  - `mo_hinh/train_giua_ky.py`, `mo_hinh/soi_ngay_le_chung.py`: giữ mô hình 08/11 bằng hằng riêng.
+  - `he_thong/cap_nhat_du_lieu.sh`: BO_LOI_NGUON mặc định bật.
+
 ## 29/11/2026 06:00 — HOÃN thử chế độ gọi Claude tới sau 03/12 (người dùng)
 
 - Người dùng: "để từ từ rồi làm test cái đó đc ko m note lại đi chờ tói 3 thang 12 rồi mình làm típ".

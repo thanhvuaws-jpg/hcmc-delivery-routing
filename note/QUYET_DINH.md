@@ -1590,6 +1590,153 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
     - Bước 5 chấm tuyến 25/11 (ngày đã thấy) + gộp: 1.598 s/ngày. D so với A: không chậm hơn 92,3%, nhanh hơn 11,75%.
     - **Thời gian lần thật:** không học sâu ~5–6 giờ (6 ngày chấm tuyến ≈ 2,7 giờ), có học sâu ~9–11 giờ. Ước lượng
       "~6 giờ" ghi trước đây là thiếu. Đã ghi số đo vào đầu `he_thong/train_giua_ky.sh`.
+- **Bổ sung 08/12/2026 19:30 — chạy TRỄ 5 ngày, cắt dữ liệu ở 02/12 23:45; ghi TRƯỚC khi nhìn bất kỳ số nào của lần thật:**
+  - Lý do trễ: người dùng bận hoàn tất báo cáo đồ án chuyên ngành, 08/12 mới quay lại ("kéo dữ liệu và bắt đầu xử lý
+    đi… làm hết đi").
+  - S3 đủ 288 tệp/ngày `tomtom_o` từ 29/11 tới 07/12 (08/12 đang thu), không hở ngày nào.
+  - Vấn đề: chế độ `that` để `cuoi: None` (dự định chạy đúng 03/12, khi dữ liệu mới tới ~03/12). Chạy hôm nay thì tuần
+    kiểm tra thành 27/11 → 08/12 (12 ngày), lệch kế hoạch đăng ký "27/11 → 02/12 trọn ngày".
+    - 19:11 đã chạy `train_giua_ky.sh --hoc-sau` rồi DỪNG lúc còn kéo S3 (chưa dựng bạc / vàng, chưa ra số nào).
+  - Sửa (không đổi tham số mô hình, không đổi tiêu chí):
+    - `mo_hinh/train_giua_ky.py` chế độ `that`: `cuoi = 2026-12-02 23:45` (giống cách chạy thử cắt ở cuối tuần thử).
+    - `he_thong/train_giua_ky.sh`: ablation và Graph WaveNet thêm `--cuoi=2026-12-02T23:45`.
+    - Chấm tuyến vẫn đúng 6 ngày 27/11 → 02/12 như cũ.
+  - Lệch còn lại, chấp nhận và ghi rõ: hồ sơ giờ của bước chấm tuyến (`--ho-so-bo-ngay`) và của API dựng từ MỌI ngày
+    trừ ngày đang chấm, nên nay có thêm 03/12 → 08/12. Thiết kế cũ vốn đã dùng các ngày sau ngày đang chấm (chạy 03/12
+    thì chấm 27/11 cũng dùng 28/11 → 03/12), chỉ là nhiều hơn 6 ngày.
+  - Được thêm: 03/12 00:00 → 08/12 là một tuần nữa CHƯA AI NHÌN, giữ làm phép kiểm ngoài mẫu sau này (như QĐ-034).
+    Không chấm, không đọc MAE của khoảng này cho tới khi có kế hoạch đăng ký trước.
+  - **20:05 — `kiem_du_lieu` KHÔNG ĐẠT đúng như cơ chế đã đặt: khoảng "đường trống" MỚI 01/12 (thứ Ba, trong tuần kiểm
+    tra).** Script dừng ở bước 2. Làm theo quy trình ở trên: xem tận mắt → thêm `LOI_NGUON` → ghi ở đây → chạy lại.
+    - Xem tận mắt (tầng bạc, chỉ tỉ lệ ô trống / km/h, KHÔNG có dự báo hay MAE nào):
+      - 01/12 08:30 → 09:25: 92–96% ô mức ≥ 97, mức TB ~98,5, km/h TB ~30,7, ~33 nghìn ô / lượt (đủ như thường).
+      - Cùng giờ thứ Ba 17/11 và thứ Tư 25/11: 15–17% ô, mức ~66, ~21 km/h.
+      - Cùng dấu hiệu 31/10 (km/h ≈ trung vị tốc độ đường trống 30) → lỗi nguồn, không phải đường vắng thật.
+    - Hai đầu khoảng chọn bằng quy tắc, chọn trước khi có số nào: lượt có tỉ lệ ô trống cao hơn trung vị cùng giờ của 6
+      ngày thường đã thấy (17, 18, 19, 20, 25, 26/11) quá 4,4 điểm. 4,4 điểm là độ lệch lớn nhất của chính 6 ngày đó.
+      Kết quả liền mạch **08:15 (+5,8) → 09:45 (+6,1)**; 08:10 và 09:50 không vượt. Đỉnh +81 điểm ở 09:05.
+    - Đã thêm `('2026-12-01 08:15', '2026-12-01 09:45', …)` vào `xu_ly/loi_nguon.py`. Với `BO_LOI_NGUON=1`, các lượt này
+      thành thiếu ở tầng vàng, nên nhãn của chúng không vào phép chấm (không chấm dự báo với "sự thật" sai).
+    - Cũng là lý do thêm để báo kèm "% thấp hơn LS khi BỎ 01/12" đã đăng ký ở trên.
+    - Chạy lại TOÀN BỘ `train_giua_ky.sh --hoc-sau` (bước 1 dựng lại vàng và hồ sơ với khoảng mới).
+  - **20:40 — lần 3 qua bước 1–2 (kiểm 797/797 ĐẠT, pytest 115/115) rồi HẾT BỘ NHỚ ở bước 3** (trước khi in số nào):
+    `Unable to allocate 6.02 GiB … (18780249, 43) float64` lúc fit GBM 15 phút.
+    - Nguyên nhân (đo bằng psutil):
+      - Học 18,8 triệu dòng, nhiều hơn chạy thử 28/11 một tuần.
+      - Đọc vàng xong tiến trình cam kết 12 GB dù bảng chỉ 3,2 GB (pyarrow giữ vùng đệm).
+      - Fit HGB tạo thêm 3 bản float64 ~6 GB: đổi kiểu, ghép cột, tách 10% kiểm định.
+      - Máy 15,3 GB RAM, giới hạn cam kết 31,1 GB, các phần mềm khác (MySQL, 2 SQL Server, Zalo, Riot, OneDrive…) đã giữ
+        ~14,4 GB. Không tắt phần mềm, không đổi tệp hoán đổi khi người dùng vắng.
+    - Sửa MÃ, không đổi tham số / dữ liệu / mô hình:
+      - `dac_trung.tra_bo_nho_dem()` gọi trong `BangHoc`: trả vùng đệm pyarrow (12 → 7,9 GB).
+      - `train_giua_ky.py`: tính đích rồi bỏ `a`, bỏ cả `bang` lúc fit, dựng lại sau (cùng tệp, cùng mốc).
+      - `thu_dich_mat_mat.fit_tiet_kiem`: tách kiểm định TRƯỚC bằng đúng chỉ số HGB tự tách (hạt giống rút từ
+        `random_state` như trong `fit`), truyền `X_val`.
+      - `kiem_thu/test_fit_tiet_kiem.py`: dự báo giống hệt `m.fit(X, y)` ở cả 2 hàm mất mát. Đối chứng: tách sai hạt giống
+        thì khác hẳn (146 vs 195 vòng), nên bài kiểm có nghĩa.
+    - 20:49 chạy lại TOÀN BỘ lần 4. Bước 3 qua: đỉnh cam kết 31,9 / 32,6 GB (Windows tự nới tệp hoán đổi), sát nhưng qua.
+  - **KẾT QUẢ GBM (22:00, lần 4) — tiêu chí KHÔNG ĐẠT, ghi nguyên, không chỉnh gì sau khi thấy số:**
+    - Học 29/10 18:45 → 26/11 19:45 (18,8 triệu dòng), kiểm 27/11 → 02/12 (~4,05 triệu ô mỗi tầm), 39 đặc trưng.
+    - MAE (điểm %) 15 / 30 / 60 phút:
+      - GBM + hồ sơ mới: **5,256 / 5,946 / 5,923**.
+      - Lịch sử: 6,578 / 6,574 / 6,570.
+      - Hồ sơ: 6,392 / 6,393 / 6,400.
+      - Giữ nguyên: 6,235 / 7,986 / 9,413.
+      - GBM cũ (08/11): 5,374 / 6,088 / 6,263.
+    - Thấp hơn lịch sử **20,1 / 9,6 / 9,8%**; KC 95% theo ngày [19,3; 21,1] / [8,6; 10,9] / [8,8; 11,4].
+      Vạch 10% ở cả 3 tầm → **KHÔNG ĐẠT**: hụt 0,4 và 0,2 điểm ở 30 / 60 phút. Vạch nằm trong KC nên chưa nói chắc được là
+      thật sự dưới vạch.
+    - Ghi trước khi nhìn (28/11): ước 24 / 11,3 / 11,2%, "sát vạch 10% ở 30 / 60 phút". Thực tế thấp hơn ước 1,5–4 điểm.
+    - Thấp hơn hồ sơ 17,8 / 7,0 / 7,5%. Mới hơn cũ 2,2 / 2,3 / 5,4%: học thêm dữ liệu có ích, nhất là 60 phút.
+    - Báo kèm đã đăng ký "bỏ 01/12" (TB ngày đều nhau): 19,8 / 9,0 / 9,3%. 01/12 lại là ngày GBM hơn LS nhiều nhất (30 / 60
+      phút 12,6 / 13,1%), đúng như lo LS thứ Ba yếu vì có ngày lễ 24/11, nên bỏ đi thì biên còn thấp hơn.
+    - Ngày thường / cuối tuần (GBM mới): 5,18 / 5,42 (15 ph), 5,80 / 6,23 (30 ph), 5,78 / 6,21 (60 ph).
+    - Mưa tuần kiểm tra: lớn nhất 6,3 mm/h, 1 giờ ≥ 5 mm/h → vẫn chưa kiểm được khi mưa to.
+  - **Ablation (22:03 → 22:38, 35 phút; cấu hình GBM riêng, mẫu học 800 nghìn dòng; chỉ đọc ΔMAE):**
+    - "Đủ" 5,425 / 6,078 / 6,191.
+    - ΔMAE toàn bộ khi BỎ nhóm (15 / 30 / 60 phút):
+      - hồ sơ **+0,293 / +0,644 / +1,047**: nhóm quan trọng nhất, càng xa càng cần;
+      - chung +0,005 / +0,015 / +0,028;
+      - sự cố +0,006 / −0,002 / +0,006;
+      - lân cận +0,002 / −0,001 / +0,006;
+      - thời tiết −0,003 / −0,007 / −0,005.
+    - Ô có sự cố (7,6%): bỏ sự cố +0,027 / +0,019 / −0,004 → giúp chút ít ở 15 / 30 phút.
+    - Ô có mưa (11,2%): bỏ thời tiết −0,025 / −0,037 / −0,031 → đặc trưng thời tiết KHÔNG giúp, còn hơi hại trong tuần này
+      (chỉ mưa nhỏ). Không bỏ nhóm này theo tuần kiểm tra (QĐ-040: không đổi cấu hình theo số của tuần kiểm tra); ghi
+      để xét lại ở lần train cuối khi có mưa to.
+  - **Chấm tuyến thật 27/11 → 02/12 (22:38 → 01:58, ~3,3 giờ; luật QĐ-031, hồ sơ bỏ ngày đang chấm) — ĐẠT:**
+    - 5.400 chuyến (6 ngày × 900).
+    - D so với A: không chậm hơn **90,6%**, nhanh hơn **10,72%** (KC 95% [9,03; 12,44], Wilcoxon p = 2,3e-16).
+      Khắt khe 86,7%; rẽ trái 2,43; đo thật 70,0%; 6/6 ngày, 20/20 khung đạt.
+    - **Tiêu chí QĐ-034 (D không chậm hơn A ≥ 80%, nhanh hơn ≥ 5%): ĐẠT.**
+    - Từng ngày (không chậm / nhanh hơn):
+      - 27/11: 90,9% / 12,71%;
+      - 28/11: 90,2% / 10,84%;
+      - 29/11: 87,3% / 8,29% (Chủ nhật, thấp nhất);
+      - 30/11: 91,2% / 10,68%;
+      - 01/12: 92,4% / 10,30%;
+      - 02/12: 91,7% / 11,11%.
+    - C so với A: 94,9% / 12,65%. E so với A: 93,2% / 11,87%.
+    - Chấm tuyến KHÔNG dùng dự báo (chạy không có `--du-bao`). Vì vậy việc `du_bao_gbm_ls_2026-12-08.parquet` lúc đó còn
+      là của mô hình 08/11 không ảnh hưởng số trên.
+  - **Graph WaveNet (09/12 01:58 → 06:31, 272 phút; cấu hình như diễn tập, `--ho-so --them-kenh --che-su-co`, báo kèm,
+    không phải tiêu chí):**
+    - Mẫu học / kiểm định / kiểm tra 2367 / 263 / 576. Dừng sớm ở vòng 42; bản tốt nhất ở vòng 22, kiểm định 6,37.
+    - Kiểm định đứng ở 6,37–6,41 từ vòng 4. Diễn tập cũng hội tụ sớm như vậy.
+    - Chậm: vòng 1–11 mất 445–680 s, gấp 2–3 lần bình thường. GPU 4 GB đầy vì game của người dùng (`fczf.exe`) chạy
+      chung. Người dùng tắt game khoảng 04:30, từ đó ~266 s/vòng.
+    - MAE 15 / 30 / 60 phút: **5,61 / 6,13 / 6,22**, so với GBM + hồ sơ 5,256 / 5,946 / 5,923 → **kém GBM 6,7 / 3,1 / 5,0%**.
+      - Thấp hơn lịch sử 14,7 / 6,8 / 5,3%, cũng dưới vạch 10% ở 30 / 60 phút.
+      - Theo ngày (60 phút): 27/11 6,43; 28/11 6,91; 29/11 6,30; 30/11 5,93; 01/12 5,69; 02/12 5,99.
+    - F1 bắt kẹt: GWN nhỉnh hơn GBM ở cả 3 tầm (0,649 / 0,600 / 0,585 so với 0,645 / 0,594 / 0,578).
+      - RMSE: GWN 8,95 / 9,80 / 9,91, GBM 8,76 / 9,83 / 9,84.
+      - Cùng kiểu QĐ-027: GBM sai số trung bình thấp hơn, học sâu bắt kẹt khá hơn chút.
+    - Số ô chấm của GWN ít hơn bảng GBM ở trên 0,2–0,7%. Lý do ở mục "Lệch bộ ô chấm" ngay dưới. Trên CÙNG bộ ô chặt,
+      GBM 5,260 / 5,955 / 5,947 → GWN kém 6,7 / 3,0 / 4,6%.
+      - "Giữ nguyên" của hai bên trùng từng số (6,239 / 7,993 / 9,426), xác nhận cùng bộ ô.
+  - **Lệch bộ ô chấm của `train_giua_ky.py` (phát hiện 09/12 06:40, khi tự kiểm `du_bao_moi.py`):**
+    - Nhãn `y_15/30/60` tính sẵn ở tầng vàng. `BangHoc(cuoi=)` chỉ bỏ DÒNG có khung sau mốc, nên dòng 02/12 23:00–23:45
+      vẫn giữ nhãn lấy từ 03/12 00:00 → 00:45.
+    - Bảng GBM ở trên vì vậy có 7.134 / 14.253 / 28.487 ô (0,2 / 0,4 / 0,7%) có giờ đích sau 02/12 23:45. Đó là 45 phút
+      ban đêm đầu tuần "chưa ai nhìn", chỉ đi vào số gộp.
+    - Đây là lỗi ĐỊNH NGHĨA bộ ô chấm, không phải rò rỉ vào phần học. Phần học có khe 75 phút trước kiểm tra, như thiết kế.
+    - Chấm lại trên bộ ô CHẶT (khung 27/11 00:00 → 02/12 23:45 VÀ giờ đích ≤ 02/12 23:45), cùng mô hình, cùng mốc so:
+      - LS 6,583 / 6,584 / 6,592; hồ sơ 6,395 / 6,398 / 6,407; GBM **5,260 / 5,955 / 5,947**;
+      - thấp hơn LS **20,10 / 9,55 / 9,78%** (như đã chạy: 20,10 / 9,55 / 9,85%) → kết luận **KHÔNG ĐẠT không đổi**.
+      - Script chấm lại ra đúng từng số bảng gốc trên bộ ô cũ, nên phép chấm lại đáng tin. Script đặt ở tệp tạm, không
+        vào dự án.
+    - Báo cáo dùng bộ CHẶT làm số chính, ghi kèm số đã chạy. Ở lần train cuối, `train_giua_ky.py` (hay bản kế tiếp) phải
+      lọc giờ đích ≤ mốc cuối.
+    - Lần chạy thử 28/11 (`--thu`) cũng mắc kiểu này, nhưng chỉ là số ước lượng.
+    - Kết luận lần giữa kỳ: GBM + hồ sơ vẫn là mô hình chính cho API. GWN giữ để so, và để thử ghép hai mô hình ở lần
+      train cuối (chọn trên phần học, đăng ký trước).
+  - **Sau khi train — chuyển sang mô hình mới (09/12 02:10, làm đúng 3 việc đã đăng ký ở mục "Sau khi train"):**
+    - `mo_hinh/du_bao_moi.py`:
+      - `HET_HOC = 2026-11-26 19:45`, `CUOI_CU = 2026-12-02 23:45`;
+      - `KY_VONG = 5,256 / 5,946 / 5,923` (số đã báo ở trên);
+      - nạp `gbm_ls_qd032_hoc_toi_20261126_1945.joblib` do `train_giua_ky.py` học, không học lại;
+      - `KY_VONG_CU = None`: `--cu` với mốc mới chưa từng chấm nên không có số để tự kiểm.
+      - Tự kiểm "trùng tệp cũ" bỏ qua tệp có ngày ≤ 02/12, vì các tệp đó do mô hình trước ghi.
+      - Chỉ in MAE theo ngày của ô có nhãn ≤ 02/12 23:45. Ô sau mốc chỉ đếm, để không ai lỡ đọc tuần chưa ai nhìn.
+    - `mo_hinh/kiem_tuan_moi.py`:
+      - trỏ mô hình mới (theo HET_HOC), `DAU_MOI = 03/12 00:00`, phần "bây giờ" so với `du_bao_gbm_ls_2026-12-08.parquet`;
+      - **thiếu cờ `--da-dang-ky` thì dừng**: tuần 03/12 → chỉ chấm sau khi ghi kế hoạch đăng ký trước;
+      - giữ `TEP_MH_08_11` cho `train_giua_ky.py` (so trước / sau);
+      - `soi_ngay_le_chung.py` giữ HET_HOC 08/11 riêng, vì nó soi mô hình 08/11.
+      - Số QĐ-034 tái lập bằng bản git trước 09/12, với tầng vàng dựng khi BO_LOI_NGUON tắt.
+    - `he_thong/cap_nhat_du_lieu.sh`: `BO_LOI_NGUON` mặc định 1 (`BO_LOI_NGUON=0` để dựng như cũ); in giá trị ở đầu log.
+    - Hồ sơ API đã dựng lại ở bước 1 (vàng có BO_LOI_NGUON=1). Còn phải chạy lại `du_bao_moi.py` để lớp dự báo của API
+      dùng mô hình mới. Phải chạy SAU bước 6: chạy song song với học sâu thì tràn RAM.
+      - Đạt khi dòng tự kiểm MAE khớp KY_VONG trong ±0,002.
+    - **06:32 chạy `du_bao_moi.py` (213 s):**
+      - Lần đầu tự kiểm báo KHONG KHOP (5,264 / 5,956 / 5,928). Nguyên nhân: lấy ô từ 26/11 21:00 và lọc giờ đích, khác
+        bộ ô của `train_giua_ky.py`. Tìm ra "Lệch bộ ô chấm" ở trên.
+      - Sửa tự kiểm dùng đúng bộ ô đó (`DAU_KIEM_CU` 27/11 00:00 → 02/12 23:45), chạy lại → **5,256 / 5,946 / 5,923 khớp
+        từng số**.
+      - `du_bao_gbm_ls_2026-12-08.parquet` giờ là của mô hình mới: 8.193.405 ô, 26/11 21:00 → 08/12 20:45. API đọc tệp
+        mới nhất nên dùng ngay.
+      - Ô có nhãn sau 02/12 23:45 (~4,01 triệu mỗi tầm) chỉ đếm, không in MAE.
+      - pytest 118/118.
 
 ## QĐ-041 — App "Né Kẹt" bản 0.1, làm LOCAL: Kotlin + Compose, MapLibre, nền OpenFreeMap; máy ảo riêng API 29 (26/11/2026)
 

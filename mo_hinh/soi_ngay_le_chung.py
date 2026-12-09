@@ -25,10 +25,11 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from dac_trung import NHAN, BangHoc  # noqa: E402
-from du_bao_moi import CAU_HINH, HET_HOC, goc  # noqa: E402
+from du_bao_moi import CAU_HINH, goc  # noqa: E402
 from moc_so_sanh import RA  # noqa: E402
 
 NGAY = '2026-11-24'
+HET_HOC = '2026-11-08 16:15'   # mô hình 08/11 (QĐ-026); du_bao_moi.HET_HOC đổi sang 26/11 từ 09/12/2026
 
 
 def main():

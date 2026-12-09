@@ -17,6 +17,8 @@ cd "$(dirname "$0")/.."
 RA=mo_hinh/ket_qua/train_giua_ky_that
 mkdir -p "$RA"
 NGAY="2026-11-27 2026-11-28 2026-11-29 2026-11-30 2026-12-01 2026-12-02"
+# Chạy trễ (08/12, dữ liệu đã quá 02/12): cắt mọi bước chấm ở cuối tuần kiểm tra đã đăng ký (QĐ-040 bổ sung 08/12).
+CUOI=2026-12-02T23:45
 buoc() { echo "== $1 $(date '+%d/%m %H:%M:%S')"; }
 
 buoc "1. du lieu (BO_LOI_NGUON=1)"
@@ -33,7 +35,7 @@ buoc "3. GBM + ho so, cac moc, so truoc/sau"
 (cd mo_hinh && python train_giua_ky.py) > "$RA/log_gbm.txt" 2>&1 || { echo "DUNG: train_giua_ky.py loi (xem $RA/log_gbm.txt)"; exit 1; }
 tail -8 "$RA/log_gbm.txt"
 buoc "4. ablation"
-(cd mo_hinh && python ablation.py --het-hoc=2026-11-26T19:45 --dau-kiem=2026-11-27T00:00) > "$RA/log_ablation.txt" 2>&1
+(cd mo_hinh && python ablation.py --het-hoc=2026-11-26T19:45 --dau-kiem=2026-11-27T00:00 --cuoi=$CUOI) > "$RA/log_ablation.txt" 2>&1
 buoc "5. cham tuyen tung ngay (luat QĐ-031, ho so bo ngay dang cham)"
 for n in $NGAY; do
   (cd danh_gia && python cham_tuyen_that.py "$n" --diem=zenodo --ho-so-bo-ngay) > "$RA/log_tuyen_$n.txt" 2>&1
@@ -44,6 +46,6 @@ grep -E "TIEU CHI" "$RA/log_tuyen_gop.txt" || true
 if [ "$1" = "--hoc-sau" ]; then
   buoc "6. Graph WaveNet (lau)"
   (cd mo_hinh && python hoc_sau_hcm.py gwn --ho-so --them-kenh --che-su-co --het-hoc=2026-11-26T19:45 \
-      --dau-kiem=2026-11-27T00:00) > "$RA/log_hoc_sau.txt" 2>&1
+      --dau-kiem=2026-11-27T00:00 --cuoi=$CUOI) > "$RA/log_hoc_sau.txt" 2>&1
 fi
 buoc "xong — tom tat: $RA/tom_tat.md; sau do doi HET_HOC / KY_VONG cua du_bao_moi.py, kiem_tuan_moi.py (QĐ-040)"

@@ -1,4 +1,10 @@
 """
+TỪ 09/12/2026 (QĐ-040, sau lần train giữa kỳ): mô hình là gbm_ls_qd032_hoc_toi_20261126_1945.joblib (HET_HOC lấy từ
+du_bao_moi.py), chấm từ DAU_MOI = 03/12 00:00 — tuần CHƯA AI NHÌN. Chỉ chạy khi đã ghi kế hoạch chấm đăng ký trước trong
+note/QUYET_DINH.md, và phải thêm cờ --da-dang-ky (không có cờ thì dừng, để không ai lỡ tay đọc MAE tuần đó).
+Phần "bây giờ" so với tệp dự báo đầu tiên của mô hình mới (du_bao_gbm_ls_2026-12-08.parquet). Số QĐ-034 bên dưới (mô
+hình 08/11, chấm từ 13/11 19:45) tái lập bằng bản git trước 09/12/2026, với tầng vàng dựng khi BO_LOI_NGUON tắt.
+
 QĐ-034 (đăng ký trước 20/11/2026 15:25): chấm dự báo trên dữ liệu MỚI, khung từ 13/11 19:45, mà lúc chốt mô hình
 (QĐ-026) và cấu hình (QĐ-032) chưa ai thấy. Mô hình đã lưu (du_bao_moi.py, học tới 08/11 16:15), KHÔNG học lại; mốc lịch
 sử theo thứ và hồ sơ ngày thường / cuối tuần cũng chỉ dựng từ phần học, nên cả ba cùng "cũ" như nhau.
@@ -17,7 +23,7 @@ sau dữ liệu (khung + h > khung cuối tệp cũ). So với chính các ô đ
 trống" cho cả thành phố 31/10 06:15 → 22:50 (phát hiện 20/11: 99–100% ô ≥ 0,97, km/h ~31 = tốc độ đường trống). GBM giữ
 nguyên (đặc trưng hồ sơ của nó vẫn như lúc học), chỉ mốc đổi.
 
-Chạy:  python kiem_tuan_moi.py [--bo-loi-31-10]
+Chạy:  python kiem_tuan_moi.py --da-dang-ky [--bo-loi-31-10]
 Ra:    mo_hinh/ket_qua/kiem_tuan_moi_<ngày cuối dữ liệu>[_bo_loi_31_10].json (không lên git)
 """
 import json
@@ -34,9 +40,10 @@ from du_bao_moi import CAU_HINH, HET_HOC, LO_DU_BAO, goc
 from ho_so_lich_su import ho_so_mo_rong
 from moc_so_sanh import RA, LichSu, danh_gia, mae_theo_ngay
 
-DAU_MOI = pd.Timestamp('2026-11-13 19:45')
-TEP_MH = os.path.join(RA, 'gbm_ls_qd032_hoc_toi_20261108_1615.joblib')
-TEP_CU = os.path.join(RA, 'du_bao_gbm_ls_2026-11-13.parquet')
+DAU_MOI = pd.Timestamp('2026-12-03 00:00')        # QĐ-034: 13/11 19:45
+TEP_MH = os.path.join(RA, f'gbm_ls_qd032_hoc_toi_{pd.Timestamp(HET_HOC):%Y%m%d_%H%M}.joblib')
+TEP_MH_08_11 = os.path.join(RA, 'gbm_ls_qd032_hoc_toi_20261108_1615.joblib')   # mô hình QĐ-026 (train_giua_ky so trước/sau)
+TEP_CU = os.path.join(RA, 'du_bao_gbm_ls_2026-12-08.parquet')   # QĐ-034: du_bao_gbm_ls_2026-11-13.parquet
 TIEU_CHI = 10.0          # % thấp hơn lịch sử theo thứ
 LOI_31_10 = (pd.Timestamp('2026-10-31 06:15'), pd.Timestamp('2026-10-31 22:45'))   # khung 15 phút đầu / cuối bị ảnh hưởng
 
@@ -69,6 +76,9 @@ def thap_hon(a, b):
 
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
+    if '--da-dang-ky' not in sys.argv:
+        sys.exit(f'DUNG: tu {DAU_MOI:%d/%m/%Y} la tuan CHUA AI NHIN. Ghi ke hoach cham dang ky truoc vao '
+                 'note/QUYET_DINH.md roi chay lai voi --da-dang-ky (QĐ-040).')
     t0 = time.time()
     bang = BangHoc(het_hoc=HET_HOC)
     mh = joblib.load(TEP_MH)
@@ -92,7 +102,7 @@ def main():
     tep_moi = os.path.join(RA, f'du_bao_gbm_ls_{cuoi:%Y-%m-%d}.parquet')
     ghi = pd.read_parquet(tep_moi) if os.path.exists(tep_moi) else None
     kq = {'tao_luc': time.strftime('%Y-%m-%d %H:%M:%S'), 'hoc_toi': str(bang.het_hoc), 'cham_tu': str(DAU_MOI),
-          'du_lieu_toi': str(cuoi), 'tuan_moi': {}, 'bay_gio_13_11': {}}
+          'du_lieu_toi': str(cuoi), 'tuan_moi': {}, 'tep_bay_gio': os.path.basename(TEP_CU), 'bay_gio': {}}
 
     ket_luan = []
     for h, y in NHAN.items():
@@ -135,7 +145,7 @@ def main():
     kq['dat'] = all(ket_luan)
     print('TIEU CHI (GBM+ho so thap hon lich su >= 10% o ca 3 tam):', 'DAT' if kq['dat'] else 'KHONG DAT')
 
-    # Dự báo "bây giờ" ở các khung cuối của tệp 13/11.
+    # Dự báo "bây giờ" ở các khung cuối của tệp TEP_CU (QĐ-034: tệp 13/11).
     if os.path.exists(TEP_CU) and not bo_loi:
         c = pd.read_parquet(TEP_CU, columns=['khung', 'doan', 'du_15', 'du_30', 'du_60'])
         cuoi_cu = c['khung'].max()
@@ -154,8 +164,8 @@ def main():
             g['khung'] = f'{b["khung"].min():%d/%m %H:%M} -> {b["khung"].max():%H:%M}'
             g['o'] = int(len(b))
             g['lech_luc_do_tinh_lai_lon_nhat'] = float(np.abs(luc_do - m['gbm_ls_tinh_lai']).max())
-            kq['bay_gio_13_11'][h] = g
-            print(f'bay gio 13/11 {h:>2} phut | {g["khung"]} | {g["o"]:,} o | MAE luc do {g["gbm_ls_luc_do"]:.3f} | '
+            kq['bay_gio'][h] = g
+            print(f'bay gio {os.path.basename(TEP_CU)[14:24]} {h:>2} phut | {g["khung"]} | {g["o"]:,} o | MAE luc do {g["gbm_ls_luc_do"]:.3f} | '
                   f'tinh lai {g["gbm_ls_tinh_lai"]:.3f} (lech max {g["lech_luc_do_tinh_lai_lon_nhat"]:.2e}) | '
                   f'lich su {g["lich_su"]:.3f} | ho so {g["ho_so"]:.3f} | giu nguyen {g["giu_nguyen"]:.3f}')
 

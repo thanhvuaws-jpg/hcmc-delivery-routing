@@ -32,16 +32,18 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from dac_trung import NHAN, BangHoc
+from dac_trung import NHAN, BangHoc, tra_bo_nho_dem
 from du_bao_moi import CAU_HINH, goc
-from kiem_tuan_moi import TEP_MH as TEP_MH_CU, du_gbm, moc, thap_hon
+from kiem_tuan_moi import TEP_MH_08_11 as TEP_MH_CU, du_gbm, moc, thap_hon
 from moc_so_sanh import RA, LichSu, danh_gia, mae_theo_ngay
-from thu_dich_mat_mat import tao_gbm
+from thu_dich_mat_mat import fit_tiet_kiem, tao_gbm
 
 GOC = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 HET_HOC_CU = '2026-11-08 16:15'
 CHE_DO = {
-    'that': {'het_hoc': '2026-11-26 19:45', 'dau_kiem': '2026-11-27 00:00', 'cuoi': None, 'can_toi': '2026-12-02 23:45'},
+    # 08/12: chạy trễ 5 ngày, dữ liệu đã tới 08/12 → cắt ở 02/12 23:45 cho tuần kiểm tra đúng như đăng ký (QĐ-040 bổ sung 08/12)
+    'that': {'het_hoc': '2026-11-26 19:45', 'dau_kiem': '2026-11-27 00:00', 'cuoi': '2026-12-02 23:45',
+             'can_toi': '2026-12-02 23:45'},
     'thu': {'het_hoc': '2026-11-19 19:45', 'dau_kiem': '2026-11-20 00:00', 'cuoi': '2026-11-26 18:45', 'can_toi': None},
 }
 TIEU_CHI = 10.0
@@ -151,17 +153,29 @@ def main():
     tep_mh = os.path.join(RA, f'gbm_ls_qd032_hoc_toi_{pd.Timestamp(bang.het_hoc):%Y%m%d_%H%M}'
                               f'{"_thu" if ten == "thu" else ""}.joblib')
     mh = {'dac_trung': bang.dac_trung, 'het_hoc': str(bang.het_hoc), 'cau_hinh': CAU_HINH}
+    # 08/12: học 18,8 triệu dòng; fit HGB tạo nhiều bản sao float64 (~6 GB mỗi bản) → hết bộ nhớ ở máy 16 GB (các phần
+    # mềm khác đã giữ ~14 GB cam kết). Bớt bộ nhớ đỉnh, KHÔNG đổi đầu vào hay mô hình:
+    #   - tính đích rồi bỏ `a`; bỏ luôn `bang` trong lúc fit, dựng lại sau (cùng tệp vàng, cùng mốc → bảng y hệt, ~30 s);
+    #   - fit_tiet_kiem: tách kiểm định trước đúng chỉ số HGB tự tách (kiem_thu/test_fit_tiet_kiem.py: dự báo giống hệt).
+    cot_loai = bang.dac_trung.index('loai')
     for h, y in NHAN.items():
         t = time.time()
+        if bang is None:
+            bang = BangHoc(het_hoc=cd['het_hoc'], cuoi=cd['cuoi'])
         a = bang.nhan(bang.hoc, y)
-        Xa = bang.X(a, int(h))
-        m = tao_gbm(CAU_HINH[h][0], bang.dac_trung.index('loai'))
-        m.fit(Xa, a[y].to_numpy() - goc(bang, a, h, Xa, CAU_HINH))
+        kho = [bang.X(a, int(h))]
+        dich, n = a[y].to_numpy() - goc(bang, a, h, kho[0], CAU_HINH), len(a)
+        del a
+        bang = None
+        tra_bo_nho_dem()
+        m = tao_gbm(CAU_HINH[h][0], cot_loai)
+        fit_tiet_kiem(m, kho, dich)
         mh[h] = m
-        print(f'hoc GBM + ho so {h} phut: {len(a):,} dong, {time.time() - t:.0f}s', flush=True)
-        del a, Xa
-        gc.collect()
+        print(f'hoc GBM + ho so {h} phut: {n:,} dong, {m.n_iter_} vong, {time.time() - t:.0f}s', flush=True)
+        del dich
+        tra_bo_nho_dem()
     joblib.dump(mh, tep_mh)
+    bang = BangHoc(het_hoc=cd['het_hoc'], cuoi=cd['cuoi'])
 
     # 2. chấm (kèm mô hình cũ, dựng bảng của chính nó)
     kiem = bang.kiem[bang.kiem['khung'] >= pd.Timestamp(cd['dau_kiem'])]

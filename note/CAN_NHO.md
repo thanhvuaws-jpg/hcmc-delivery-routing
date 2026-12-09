@@ -234,6 +234,22 @@
   `--ho-so-bo-ngay`). Thử đường ống thì dùng `python mo_hinh/train_giua_ky.py --thu` (cắt dữ liệu 26/11 18:45).
   Trước 03/12 không chạy chế độ thật và không đọc MAE của bất kỳ khung nào từ 27/11 (QĐ-040: tuần kiểm tra chưa ai nhìn).
   Học sâu (`--hoc-sau`) mất ~4 giờ trở lên (chạy thử 28/11: 244 phút): để máy cắm sạc, không gập nắp.
+- Chạy một lần chấm "đăng ký trước" TRỄ hơn ngày định sẵn: kiểm xem mọi bước có cắt dữ liệu ở cuối tuần kiểm tra chưa.
+  `cuoi: None` nghĩa là "tới hết dữ liệu", nên chạy trễ thì tuần kiểm tra tự dài ra (08/12 suýt chấm 27/11 → 08/12).
+  Dừng một script bash đang chạy bằng TaskStop KHÔNG giết tiến trình con (aws s3 sync, bash con vẫn chạy): kiểm bằng
+  `Get-CimInstance Win32_Process` rồi dừng từng cái. Đừng sửa tệp `.sh` khi nó đang chạy (bash đọc dần từng dòng).
+- Bộ nhớ máy (15,3 GB RAM, giới hạn cam kết ~31 GB, phần mềm nền giữ ~14 GB): GBM học > ~15 triệu dòng dễ hết bộ nhớ.
+  - `HistGradientBoosting.fit` với cột phân loại tạo ~3 bản float64 cả bảng (đổi kiểu, ghép cột, tách 10% kiểm định).
+  - pyarrow giữ vùng đệm sau `read_parquet` (12 GB cam kết cho bảng 3,2 GB): gọi `dac_trung.tra_bo_nho_dem()`.
+  - Học bảng lớn: dùng `thu_dich_mat_mat.fit_tiet_kiem` (giống hệt `fit`, đã kiểm), bỏ bảng gốc trước khi fit.
+  - Xem cam kết: `Get-Counter '\Memory\Committed Bytes','\Memory\Commit Limit'`. RAM trống không phải chỉ số đúng.
+  - `du_bao_moi.py` lên tới ~17 GB (dự báo cả phần sau mốc). Đừng chạy song song với học sâu hay GBM.
+- Nhãn `y_15/30/60` tính SẴN ở tầng vàng từ các khung sau. `BangHoc(cuoi=X)` chỉ bỏ dòng có khung > X, nên dòng sát X
+  vẫn mang nhãn lấy SAU X. Chấm "tới X" thì phải lọc thêm `khung + h <= X` (09/12: bảng giữa kỳ lọt 0,2–0,7% ô của
+  03/12 00:00–00:45; chấm lại thì kết luận không đổi). Học sâu (`hoc_sau_hcm.py --cuoi`) đã lọc đúng.
+- Trước khi chạy học sâu dài: xem `nvidia-smi` có app nào khác dùng GPU không. GTX 1650 chỉ có 4 GB. 09/12, game
+  `fczf.exe` giữ ~1,7 GB, GPU đầy, Windows đẩy bớt ra RAM thường, nên mỗi vòng chậm gấp 2–3 lần (445–680 s, bình thường
+  ~266 s). Không tự tắt app của người dùng: báo người dùng (PushNotification) rồi chờ.
 - Ablation và bảng chính KHÔNG cùng cấu hình GBM: chỉ so ΔMAE trong ablation, đừng đặt MAE "đủ" của ablation cạnh bảng chính.
 - Thử bộ nhớ tạm OkHttp: đừng dựa vào dòng READ trong `cache/http/journal`, vì dòng này chỉ ghi ra đĩa khi có thao tác
   ghi khác, `am start -S` giết app thì mất. Xem giờ sửa tệp `.0` / `.1`: nhận 200 hay 304 đều ghi lại, đọc từ máy thì không.
