@@ -4,6 +4,125 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 12/12/2026 04:10 → 04:40 — Commit + push; thêm `--ham` (dùng API trên VPS qua đường hầm SSH); hook chặn bí mật đọc thêm tệp VPS
+
+- Người dùng: "commit rồi push đi chưa vội đưa ra internet nha nhưng mà nếu ko đưa ra thì đưa lên đó có sài đc ko m".
+- Quét bí mật trước commit (IP / tên miền trong `vps.json`, mật khẩu `api.env`, giá trị `.env`, mẫu IP / email / khóa):
+  - phát hiện tên miền của đồ án nằm trong 3 tệp note → thay bằng "tên miền của đồ án";
+  - quét lại: sạch.
+- Hook `.githooks/chan_bi_mat.py` trước chỉ đọc `.env` gốc. Nay đọc thêm `he_thong/vps/api.env`, `he_thong/vps/.env`, IP
+  và tên miền trong `he_thong/vps/vps.json`; chặn commit mọi tệp `*.env`, `vps.json`, `dan_token_vao_day.txt`. Thử trong
+  repo nháp với giá trị GIẢ: 7 / 7 ca đúng (1 ca sạch qua, 6 ca bị chặn).
+- Bộ kiểm thử: 132 / 132 đạt.
+- Câu hỏi "không đưa ra Internet thì dùng được không": thử đường hầm SSH tới container (không mở cổng, không link):
+  - container không có cổng nào ra máy chủ (0);
+  - "/" 200; `/api/thong-tin` không mật khẩu 401, có mật khẩu 200 (0,2 s); `/api/du-bao` 30 phút 200 (1,1 s);
+    `/api/tuyen` 200 (1,05 s), đủ 3 phương án.
+- Thêm `day_len_vps.py --ham [cổng]`: mở `http://localhost:8771`, chỉ nghe 127.0.0.1, Ctrl+C để đóng. Thử: 200 / 401 /
+  200, cổng chỉ ở `127.0.0.1:8771`, đóng xong không còn nghe.
+- Commit `953fc38` (mô hình, QĐ-051 → 061) + commit phần VPS (QĐ-062 / 063, hook, note), push nhánh `train-chinh-12-11`.
+- Còn dở: như mục dưới, trừ "chưa commit". App điện thoại vẫn không vào được VPS khi chưa bật link.
+
+## 12/12/2026 01:50 → 02:05 — Dọn bộ đệm build VPS; đưa API lên VPS lần đầu bằng Docker (QĐ-062)
+
+- Người dùng: "xóa luôn bộ đệm build đi với lại check vps còn bao nhiu tài nguyên các loại".
+  - Đã xóa bộ đệm build Docker 2,65 GB. Đĩa VPS từ 9,8 xuống 7,5 / 50 GB.
+  - VPS: 4 nhân, RAM 5,8 GB (dùng 1,3 GB), không có swap.
+- Người dùng trả lời câu hỏi đưa mô hình chốt lên VPS: "đưa lên luôn ko sao tách ra foder riêng đừng chạm vô hệ thống cũ
+  là đc", rồi "à đc thì sài docker cho dự án lun m".
+- Kiểm thì VPS CHƯA TỪNG có API thực tập. QĐ-061 ghi "VPS vẫn chạy mô hình cũ" là sai; đã đánh dấu sai và ghi QĐ-062
+  (01:56) trước khi làm.
+- Dò tệp: chạy đủ mọi đường API ở máy, móc vào lệnh mở tệp. API đọc 15 tệp dữ liệu và tốn ~1,3 GB RAM.
+- Tệp mới:
+  - `he_thong/vps/`: `Dockerfile`, `docker-compose.yml`, `requirements.txt` (ghim phiên bản), `day_len_vps.py`;
+  - `.gitignore` thêm `vps.json`, `*.env`, `dan_token_vao_day.txt` của thư mục này.
+- 01:58 → 02:02 chạy `day_len_vps.py`: lên `/opt/thuctap`, container `thuctap_api` khỏe, tự kiểm đạt. Máy và VPS ra trùng
+  từng byte. Đồ án không đổi. Số liệu chi tiết ở QĐ-062.
+- 02:20 → 02:45 người dùng: tên miền của đồ án còn 29 ngày là hết hạn → không gắn API vào tên miền (QĐ-063). Thêm
+  link tạm Cloudflare Quick Tunnel vào script: `--mo-link` / `--tat-link`, kèm `--trang-thai` báo link. Đã kiểm mọi phần
+  trừ bật link thật (chưa được bảo bật).
+- Còn dở:
+  - chưa ra Internet; khi cần thì `day_len_vps.py --mo-link`. Tunnel có tên miền thì chỉ làm khi có tên miền mới;
+  - app Android chưa trỏ sang VPS;
+  - VPS chưa tự cập nhật dữ liệu: sau `cap_nhat_du_lieu.sh` thì chạy `day_len_vps.py --chi-du-lieu`;
+  - chưa commit (đã commit + push 04:40, xem mục trên).
+
+## 09/12/2026 08:40 — Commit lần train giữa kỳ; cải tiến GBM cho lần train cuối (QĐ-051), chấm tuần kín (QĐ-052)
+
+- Người dùng: "commit rồi push đi" → commit `d8ffa05` (14 tệp, đã quét bí mật), push nhánh `train-chinh-12-11`.
+- Người dùng: "giờ làm gì tiếp m tro ly thi de sau". Claude đề xuất làm tiếp phần lõi: sửa đúng chỗ làm giữa kỳ hụt vạch.
+- Bộ thu AWS vẫn đều: 08/12 đủ 288 / 288 lượt (cả TomTom ô và sự cố), 09/12 tới 08:41 có 105 lượt.
+- Hai phát hiện (chi tiết ở QĐ-051):
+  - GBM 60 phút giữa kỳ dừng ở đúng trần 400 vòng, tức chưa hội tụ;
+  - mô hình chỉ có hồ sơ ngày thường / cuối tuần, trong khi mốc tiêu chí tính theo từng thứ.
+- Ghi QĐ-051 (biến thể V0 / V1 / V2 + luật chọn ≥ 0,2%) TRƯỚC khi chạy.
+- Mã:
+  - `mo_hinh/ho_so_lich_su.py`: thêm `theo_thu=` (7 nhóm theo thứ thay cho 2 nhóm ngày thường / cuối tuần). Mặc định
+    giữ như cũ.
+  - `mo_hinh/dac_trung.py`: `BangHoc(ho_so_thu=True)` thêm 3 đặc trưng `THEM_THU`. Mặc định tắt, nên các mô hình đã
+    lưu vẫn khớp cột.
+  - `kiem_thu/test_moc_so_sanh.py`: thêm `test_ho_so_theo_thu`; 12 / 12 qua.
+  - `mo_hinh/thu_cai_tien_cuoi.py` (mới): học V1 / V2, chấm trên bộ ô chặt 27/11 → 02/12. Tự kiểm V0 và LS phải ra đúng
+    số đã báo.
+- ~08:46 chạy `thu_cai_tien_cuoi.py` ở chế độ nền (~2 giờ). Log ở `mo_hinh/ket_qua/thu_cai_tien_cuoi/log.txt`.
+- ~08:48 ghi QĐ-052 (kế hoạch chấm tuần 03/12 → 08/12) khi chưa có số chọn nào; viết `mo_hinh/kiem_tuan_03_12.py`
+  (thiếu cờ `--da-dang-ky` thì tự dừng, đã thử: exit 1).
+- 09:55 `thu_cai_tien_cuoi.py` xong (exit 0, 4.087 s). Tự kiểm khớp số giữa kỳ. Số CHỌN, không phải số báo cáo:
+  - 15 phút: V2 chỉ giảm 0,10% → giữ V0 (thấp hơn LS 20,10%).
+  - 30 phút: V2 giảm 1,60% → chọn V2, qua vạch (11,00%).
+  - 60 phút: V1 giảm 0,02% (trần mới tự dừng ở 427 vòng, tức lý do 1 sai), V2 thêm 0,15% → giữ V0 (9,78%). Kể cả nhận
+    V2 thì cũng chỉ 9,94%: 60 phút vẫn hụt vạch.
+  - Bảng đủ ở QĐ-051 mục "Kết quả".
+- ~09:57 kéo S3 + dựng bạc / vàng (`BO_LOI_NGUON=1 bash he_thong/cap_nhat_du_lieu.sh`) cho QĐ-052. Log ở
+  `mo_hinh/ket_qua/kiem_tuan_03_12/log_du_lieu.txt`. `du_bao_moi.py` trong đó không in MAE ô sau 02/12, nên tuần kín
+  vẫn chưa ai nhìn.
+- 10:23 dữ liệu xong (exit 0): `kiem_du_lieu` 816 / 816 ĐẠT, pytest 119 qua; dữ liệu tới 09/12 09:45.
+- Rà khoảng "đường trống" mới cho 03/12 → 08/12 theo cách QĐ-040: chỉ 07/12 13:40 – 13:45 lệch +5,4 điểm, nhưng chỉ 25,9%
+  ô trống, km/h bình thường → không phải lỗi nguồn, không thêm khoảng nào. Ghi vào QĐ-052 trước khi chấm.
+- 10:26 chạy `kiem_tuan_03_12.py --da-dang-ky` ở chế độ nền (B chấm trước, rồi học A 3 tầm). Log ở
+  `mo_hinh/ket_qua/kiem_tuan_03_12/log.txt`.
+- 11:19 xong (exit 0, 3.174 s). **Tiêu chí ≥ 10% cả 3 tầm: A và B đều KHÔNG ĐẠT** (bảng ở QĐ-052 mục "Kết quả"):
+  - B giữa kỳ, không học lại: thấp hơn LS 20,14 / 9,65 / 9,74%, gần đúng số tuần 27/11. Hụt vạch lặp lại ở tuần khác.
+  - A cải tiến, học tới 02/12: 18,74 / 9,86 / 8,53%.
+    - GBM của A tốt hơn B ở cả 18 / 18 (ngày × tầm), nhưng LS có thêm 1 tuần lịch sử giảm 2,1% → khoảng cách co lại.
+  - Mưa tối đa 2,5 mm/h → chưa kiểm được khi mưa.
+- Cập nhật KE_HOACH dòng 5, CAN_NHO (LS mạnh dần theo số tuần; `sed -i` đổi CRLF).
+- Sửa đơn vị MAE ghi nhầm "km/h" trong bảng QĐ-051 / QĐ-052 → điểm % tốc độ tương đối (như mọi MAE khác).
+- Người dùng: "ok làm tiếp đi". 15:28 ghi QĐ-053 (chọn cấu hình cho lần train cuối trên tuần 03/12 → 08/12 đã chấm:
+  V0 / V2 / V3 = thêm gốc theo thứ; luật chuỗi ≥ 0,2%) TRƯỚC khi chạy.
+- Viết `mo_hinh/chon_cau_hinh_cuoi.py`; 15:29 chạy ở chế độ nền (học V2_15, V3_30, V2_60, V3_60 rồi chấm). Log ở
+  `mo_hinh/ket_qua/chon_cau_hinh_cuoi/log.txt`.
+- 16:55 QĐ-053 xong (tự kiểm khớp). Chọn 15 V0 / 30 V3 / 60 V2; thấp hơn LS (số CHỌN, lạc quan) 18,74 / 10,21 / 8,82%. Gốc theo thứ giúp 30 phút (+0,39%) nhưng làm 60 phút tệ hơn (−0,20%) → giả thuyết cho 60 phút sai. 60 phút hụt nặng nhất ở T7 / CN (7,4 / 7,2%). Ghi phần Kết quả vào QĐ-053, cập nhật KE_HOACH hàng 5.
+- Người dùng: "ok chạy xong báo t nha" (cho làm hướng dò cây to hơn + trộn với LS cho 60 phút). 19:41 ghi QĐ-054 (dò trên tuần trong 27/11 → 02/12, xác nhận trên 03/12 → 08/12, luật ≥ 0,2%) trước khi chạy. Viết `mo_hinh/do_60_phut.py`; 19:43 chạy ở chế độ nền (log `mo_hinh/ket_qua/do_60_phut/log.txt`).
+- 19:45 tự kiểm tuần trong khớp (V2 5,937, LS 6,592). 21:35 QĐ-054 xong (exit 0). Tuần trong: 127 lá −0,27%, 255 lá −0,30% nữa → chọn G2; trộn với LS / hồ sơ không giúp (a = b = 0). Xác nhận 03/12 → 08/12: G2 5,897 so V2 5,933 (−0,61%, tốt hơn 6/6 ngày) → nhận G2; 60 phút thấp hơn LS 9,37% [8,39; 10,38] (số lạc quan) → vẫn hụt 10%. G2 dừng ở 945 / 1.000 vòng, sát trần. Ghi Kết quả vào QĐ-054, cập nhật KE_HOACH hàng 5, thêm 1 bẫy vào CAN_NHO.
+- Người dùng: "chạy đi" (cây to hơn cho 30 / 60 phút). 10/12 07:27 ghi QĐ-055 trước khi chạy; viết `mo_hinh/do_cay_to.py`; 07:27:37 chạy ở chế độ nền (log `mo_hinh/ket_qua/do_cay_to/log.txt`).
+- 07:29 tự kiểm 30 phút tuần trong khớp (V2_30 5,860, LS 6,584). Tuần trong 30 phút: G0 (V3, 63 lá) 5,835 → G2 (255 lá) 5,799, giảm 0,62% → nhận G2. 08:12 học lại G2 30 phút trên phần học đầy đủ thì **hết bộ nhớ** (không cấp được 7,19 GiB khi sklearn chia thùng dữ liệu): tiến trình đã chấm 2 lần trước đó, phần bộ nhớ để lại không trả hết. Chưa ra số xác nhận nào.
+- Sửa `do_cay_to.py`: mô hình chưa có thì học trong tiến trình con (`--hoc`), tiến trình mẹ in bộ nhớ đang giữ trước khi học; mô hình ra y hệt (cùng hàm, cùng random_state). Log lần 1 giữ ở `ket_qua/do_cay_to/log_lan1_het_bo_nho.txt`. 08:13 chạy lại: học G2 30 phút trong tiến trình mới trước, rồi chạy tiếp script (dùng lại mô hình đã lưu).
+- 08:38 học xong G2 30 phút trên phần học đầy đủ (tiến trình mới, 22.812.049 dòng, 312 vòng). Chạy tiếp script: tự kiểm khớp; **30 phút xác nhận 03/12 → 08/12: G2 5,795 so V3 5,831 (−0,62%, 6/6 ngày) → nhận G2; thấp hơn LS 10,76% [9,91; 11,59]** (số lạc quan). 60 phút: tự kiểm tuần trong khớp (G2 5,903, LS 6,592); tiến trình mẹ giữ 1,1 GiB trước mỗi lần học; G3 (511 lá) tuần trong 5,890 (−0,22% → nhận), nhưng chạm trần 2.000 / 2.000 vòng (4.884 s).
+- ~10:12 bắt đầu học G3 60 phút trên phần học đầy đủ (tiến trình con). **Máy sập** trong khoảng 10:12 → 10:29: màn hình xanh, mã 0x10E VIDEO_MEMORY_MANAGEMENT_INTERNAL (trình quản lý bộ nhớ của driver đồ họa), có minidump `C:\WINDOWS\Minidump\121026-38390-01.dmp`; máy khởi động lại 10:29. Việc học không dùng GPU, nhưng sập đúng lúc bước tốn bộ nhớ nhất đang chạy, nên chưa loại được áp lực bộ nhớ là một phần nguyên nhân. Chưa có `60_G3_xac_nhan.joblib`.
+- 16:36 người dùng hỏi chạy lại được không. Kiểm: các mô hình 30_G0/G2_trong, 30_G2_xac_nhan, 60_G3_trong còn đủ (chạy lại thì dùng lại); chỉ thiếu bước học G3 đầy đủ + chấm xác nhận 60 phút. Ghi kết quả một phần vào QĐ-055, cập nhật KE_HOACH hàng 5, thêm 1 bẫy vào CAN_NHO.
+- Người dùng: "chạy di". 17:19 chạy lại `do_cay_to.py` (bộ nhớ cam kết còn trống 19,3 / 30,7 GB). Log lần 2 (máy sập) giữ ở `log_lan2_may_sap.txt`, kết quả một phần ở `ket_qua_lan2_mot_phan.json`.
+- 17:33 lần chạy lại **hết bộ nhớ lần nữa** (máy không sập): tiến trình con học G3 60 phút không cấp được 2,04 GiB ngay lúc dựng X — khi đó còn giữ cả bảng d, bản chép phần học, phần kiểm tra lẫn a; tiến trình mẹ giữ 1,1 GiB; máy còn trống 17,8 / 30,7 GB cam kết (tệp hoán đổi sau khởi động lại về 15,7 GB, tự lớn dần khi cần; trước khi sập là ~21 GB). Mọi phần chấm trước đó vẫn khớp số cũ. Log ở `log_lan3_het_bo_nho.txt`.
+- Thử bớt bộ nhớ lúc fit bằng cách đưa sklearn mảng float64 xếp theo dòng (`fit_tiet_kiem(c_order=True)`): test y hệt đạt, nhưng ĐO trên bảng giả 2 triệu × 47 thì tốn hơn (thêm 1,79 so 1,45 GiB khi fit) vì sklearn vẫn tách cột phân loại / cột số rồi ghép lại → **bỏ, trả `thu_dich_mat_mat.py` và test về nguyên như git**. Sửa thật trong `do_cay_to.py`: `hoc()` bỏ bang.d / hoc / kiem ngay sau khi có a (bang.X không dùng tới), in bộ nhớ từng bước (`[bo nho]`).
+- 17:39 chạy: học G3 60 phút đầy đủ trong tiến trình riêng (không có tiến trình mẹ), xong mới chạy tiếp script.
+- 17:40 **hết bộ nhớ lần 3**, lần này ở trong sklearn: bước dựng bảng đã qua (đỉnh 12,9 GiB; bỏ d / hoc / kiem còn 5,0 GiB; trước fit 5,3 GiB), nhưng lúc sklearn tách cột phân loại / cột số rồi ghép lại (ColumnTransformer.hstack) không cấp được 7,18 GiB. Ước đỉnh khi fit ~20 GiB (bảng float32 ~4 + cột số float64 ~7,5 + bản ghép ~7,2 + nền), máy rảnh chỉ còn ~17,8 GB cam kết. Log ở `log.txt`.
+- Rủi ro lớn hơn lộ ra: bộ nhớ khi học tỉ lệ với số dòng, KHÔNG phụ thuộc số lá. 5 tuần = 22,8 triệu dòng (60 phút) đã chạm trần máy; lần train cuối ~12 tuần ≈ 55–60 triệu dòng → cần ~50 GB → không học nổi trên máy này với cách hiện tại, kể cả cấu hình giữa kỳ. lightgbm / xgboost chưa cài.
+- Người dùng hỏi nên chọn hướng nào; Claude đề xuất bỏ G3, thử lấy mẫu dòng; người dùng "ok". 18:30 ghi QĐ-056 trước khi chạy; viết `mo_hinh/thu_lay_mau.py`; 18:31 chạy ở chế độ nền (log `mo_hinh/ket_qua/thu_lay_mau/log.txt`).
+- 19:33 QĐ-056 xong (tự kiểm khớp). Học trên 50% dòng: MAE tăng −0,04 / +0,07 / +0,15% (15 / 30 / 60 phút) → dùng được; 30% dòng: +0,00 / +0,02 / +0,22% → không (60 phút vượt 0,2%). Không lần nào hết bộ nhớ; tiến trình học 50% giữ ~3,2 GiB trước fit, đỉnh vẫn là lúc dựng bảng (12,9 GiB). Ghi Kết quả vào QĐ-056, cập nhật KE_HOACH hàng 5, thêm 1 bẫy vào CAN_NHO.
+- 11/12 01:13–01:25 (người dùng: "ok chạy xong báo t nha"): ghi QĐ-057 lúc 01:18 trước khi chạy. Thêm lớp `BangGon` vào `mo_hinh/dac_trung.py`: đọc từng tệp ngày, chỉ giữ 3 cột hẹp để dựng R, lấy mẫu dòng học trước khi dựng X. `BangHoc.X` nay tra vị trí qua `vi_tri()` (BangHoc vẫn theo chỉ số dòng; số không đổi). Kiểm trước: 43 tệp cùng lược đồ, cùng bộ `loai`, cột bool không có ô trống. Thêm `kiem_thu/test_bang_gon.py` (4 tệp ngày thật): 26/26 đạt cùng test_moc_so_sanh và test_fit_tiet_kiem. Viết `mo_hinh/kiem_bang_gon.py` (luật 2 + 3 trên dữ liệu thật, đo bộ nhớ, chạy ở mức ưu tiên thấp).
+- 01:25: máy đang chạy game của người dùng, RAM trống 2,9 GB, cam kết còn 9,5 GB; đường cũ cần ~13 GB → không chạy lúc này. Đặt tác vụ nền chờ game tắt, 90 giây sau mới chạy `kiem_bang_gon.py` (log `mo_hinh/ket_qua/kiem_bang_gon/log.txt`).
+- 01:21 game đã tắt (RAM trống 6,6 GB, cam kết 15,1 GB); `kiem_bang_gon.py` chạy 01:22 → 02:00, ĐẠT cả 3 luật QĐ-057: X + đích trùng mã băm ở 3 tầm, 3 mô hình 50% học lại giống hệt từng cây và từng số dự báo. Đỉnh bộ nhớ: đường cũ 12,9 GiB lúc dựng; đường mới dựng 2,6 GiB, X 6,2 GiB, fit 10,6–11,2 GiB. Sửa nhận định QĐ-056: nút thắt giờ là fit, theo số dòng mẫu (~11,2 GiB ở ~11,4 triệu dòng). Ghi Kết quả QĐ-057, KE_HOACH hàng 5, sửa mục bộ nhớ trong CAN_NHO.
+- 02:05–02:20 (người dùng: "ok chạy xong báo t nha" cho việc 1 chấm gọn + việc 2 sự cố / thời tiết): thêm `BangGon.hep_hoc()`, `BangGon.dong_tu()`; `kiem_tuan_moi.moc()` tra qua `vi_tri()`; tệp mới `mo_hinh/cham_gon.py`, `mo_hinh/kiem_cham_gon.py`, `mo_hinh/ablation_cuoi.py`; thêm 2 bài vào `kiem_thu/test_bang_gon.py` (28/28 đạt). Ghi QĐ-058 và QĐ-059 lúc 02:20 trước khi chạy.
+- 02:20: chạy nền `kiem_cham_gon.py` (log `mo_hinh/ket_qua/kiem_cham_gon/log.txt`); đạt thì tự chạy tiếp `ablation_cuoi.py` (log `mo_hinh/ket_qua/ablation_cuoi/log.txt`), ~2 giờ cả hai.
+- 02:37 QĐ-058 ĐẠT: chấm gọn ra trùng mã băm mọi mảng ở 3 tầm × 3 mô hình, MAE đúng số QĐ-056; đỉnh bộ nhớ khi chấm 12,9 → 4,7 GiB. `ablation_cuoi.py` tự chạy tiếp.
+- 02:37 → 03:44: `ablation_cuoi.py` học xong 5/6 mô hình (15 bỏ sự cố / bỏ thời tiết, 30 cả hai, 60 bỏ sự cố; mỗi cái lưu .joblib rồi mới ghi .json). 03:44:29 Windows Update (MoUsoCoreWorker) tự khởi động lại máy, 03:47:53 khởi động lại lần 2 (TrustedInstaller) — khởi động lại có kế hoạch, KHÔNG phải sập (không có minidump mới). Mất mô hình thứ 6 đang học dở (60 phút bỏ thời tiết), không hỏng tệp nào. Log cũ giữ ở `log_lan1_may_cap_nhat.txt`.
+- 10:54 người dùng hỏi máy tự khởi động lại có sao không; chạy lại `ablation_cuoi.py` (chỉ học mô hình còn thiếu rồi chấm, ~30 phút).
+- 11:29 QĐ-059 xong (tự kiểm khớp). Bỏ sự cố: MAE +0,11 / +0,11 / −0,07% (15 / 30 / 60 phút); trên đoạn đang có sự cố +0,21 / +0,26 / −0,17%. Bỏ thời tiết: +0,01 / +0,08 / −0,21%. Tập mưa chỉ 9 khối → không đủ để kết luận; tuần kiểm tra mưa lớn nhất 2,5 mm/h. Mọi chênh ≤ 0,36%, cùng cỡ nhiễu do điểm dừng sớm (số vòng 60 phút: đủ 369 / bỏ sự cố 544 / bỏ thời tiết 1.000) → chỉ kết luận chắc ở 15 phút. Ghi Kết quả QĐ-059, KE_HOACH hàng 6, CAN_NHO.
+- 14:49–14:55 (người dùng hỏi "m nghĩ cái nào ok hơn", nghe đề xuất rồi "ok thế 1 đi"): ghi QĐ-060 (14:50) và QĐ-061 (14:52) trước khi chạy. Viết `mo_hinh/ablation_vong_co_dinh.py`: 3 tầm × 3 bản, tắt dừng sớm, số vòng 173 / 512 / 1.000; chạy nền từ 14:51 (log `mo_hinh/ket_qua/ablation_vong_co_dinh/log.txt`, ~2,5–3 giờ). Viết lại `mo_hinh/du_bao_moi.py` theo QĐ-061: cấu hình chốt học tới 02/12 19:45, `BangGon`, tự kiểm 5,273 / 5,795 / 5,897 trên bộ ô chặt, tệp mô tả .json; `kiem_tuan_moi.py` giữ mốc giữa kỳ của riêng nó. pytest test_bang_gon + test_moc_so_sanh 25/25 đạt. `du_bao_moi.py` tự chạy sau khi QĐ-060 xong (log `mo_hinh/ket_qua/du_bao_moi_qd061_log.txt`); chưa đụng VPS.
+- 16:55 QĐ-060 xong (tự kiểm LS khớp). Bỏ sự cố: +0,04 / +0,01 / +0,01% toàn bộ, +0,17 / +0,18 / +0,07% ở đoạn có sự cố; bỏ thời tiết: +0,00 / −0,05 / −0,02%. Thời tiết 30 phút và sự cố 60 phút đổi chiều so với QĐ-059 → nằm trong nhiễu của cách học. Chắc chắn chỉ có: sự cố giúp ~0,2% ở đoạn đang có sự cố, 15 / 30 phút. Giữ cấu hình chốt. Ghi Kết quả vào QĐ-060, KE_HOACH dòng 6, CAN_NHO.
+- 16:56 → 16:59 `du_bao_moi.py` mới (QĐ-061) tự kiểm đúng 5,273 / 5,795 / 5,897, ghi `du_bao_gbm_ls_2026-12-09.parquet` + `.json` (02/12 21:00 → 09/12 09:45); tệp cũ cùng ngày chuyển vào `ket_qua/du_bao_cu/`. So với mô hình giữa kỳ trên cùng ô: MAE thấp hơn 0,4 / 3,3 / 1,7% (lạc quan, xem QĐ-061). Chạy thử API ở máy (preview `thuc-tap-web`, cổng 8770): `/api/thong-tin`, `/api/du-bao` 4 tầm đều đúng; đã tắt máy chủ thử. Chưa đụng VPS.
+- Còn dở: đưa mô hình chốt lên VPS (chờ người dùng); số dòng mẫu cho lần train cuối chưa chốt (QĐ riêng); đăng ký trước tuần thi 01/2027; chưa commit.
+
 ## 08/12/2026 19:13 — Chạy lần train giữa kỳ (QĐ-040), trễ 5 ngày
 
 - 30/11 → 07/12 người dùng làm báo cáo đồ án chuyên ngành, không đụng thực tập. 08/12 quay lại: "kéo dữ liệu và bắt

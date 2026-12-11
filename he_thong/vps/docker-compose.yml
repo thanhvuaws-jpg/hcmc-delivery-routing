@@ -1,0 +1,66 @@
+# Chạy trên VPS trong /opt/thuctap (QĐ-062). Project riêng "thuctap", mạng riêng, KHÔNG gắn cổng nào ra máy chủ,
+# không đụng /opt/royal (đồ án), Caddy hay tường lửa. Ra Internet chỉ qua Cloudflare Tunnel (dịch vụ "tunnel", bật khi
+# .env có TUNNEL_TOKEN: docker compose --profile tunnel up -d).
+name: thuctap
+
+services:
+  api:
+    build: ./ma
+    image: thuctap_api:latest
+    container_name: thuctap_api
+    restart: unless-stopped
+    env_file: api.env                  # API_MAT_KHAU (bắt buộc), API_NGUON_WEB (tùy chọn)
+    volumes:
+      - ./du_lieu:/app/du_lieu:ro
+      - ./ket_qua:/app/mo_hinh/ket_qua:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g                      # đo ở máy 12/12: chạy đủ mọi đường ~1,3 GB; chừa RAM cho đồ án
+    cpus: 2
+    networks:
+      - rieng
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: thuctap_tunnel
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN:-}
+    depends_on:
+      - api
+    mem_limit: 256m
+    networks:
+      - rieng
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  # Link tạm (Cloudflare Quick Tunnel): KHÔNG cần tên miền / tài khoản; mỗi lần bật ra một địa chỉ *.trycloudflare.com
+  # mới, không cam kết ổn định — chỉ bật khi cần cho người ngoài xem (day_len_vps.py --mo-link / --tat-link).
+  # restart "no": VPS khởi động lại thì link KHÔNG tự bật (tránh mở ra Internet ngoài ý muốn).
+  link:
+    image: cloudflare/cloudflared:latest
+    container_name: thuctap_link
+    profiles: ["link"]
+    restart: "no"
+    command: tunnel --no-autoupdate --url http://thuctap_api:8770
+    depends_on:
+      - api
+    mem_limit: 256m
+    networks:
+      - rieng
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+networks:
+  rieng:
+    name: thuctap_rieng

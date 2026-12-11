@@ -20,3 +20,8 @@ danh_gia/ket_qua/
 
 # Thiết kế app: nền bản đồ vẽ từ mức kẹt TomTom + HTML nặng (ảnh base64) — chạy lại script là có
 thiet_ke_app/ra/
+
+# Triển khai VPS (QĐ-062): địa chỉ máy chủ, mật khẩu API, token tunnel chỉ nằm ở máy
+he_thong/vps/vps.json
+he_thong/vps/*.env
+he_thong/vps/dan_token_vao_day.txt

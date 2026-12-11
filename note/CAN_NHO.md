@@ -329,9 +329,40 @@
 - Số suy ra từ vài tuyến tự chọn dễ phóng đại: 4 tuyến cho thấy chỉ dẫn gấp 2–4 lần, đo 85 cặp thật chỉ hơn 27%. Có lo ngại thì đo trên bộ cặp điểm cố định trước khi báo.
 - Sửa `dich_vu.py`, `chi_dan.py`, `may_chu.py` phải khởi động lại API (`preview_stop` rồi `preview_start` tên `thuc-tap-web`); sửa `index.html` chỉ cần tải lại trang.
 
+## VPS (từ 12/12/2026, QĐ-062)
+
+- **Trước khi ghi "VPS đang chạy …" phải kiểm trên VPS** (`docker ps`, `ls /opt`). QĐ-061 từng ghi "VPS vẫn chạy mô hình
+  cũ" trong khi VPS chưa có gì của thực tập.
+- **API trên VPS là ảnh chụp dữ liệu từ máy, KHÔNG tự cập nhật.** Sau `he_thong/cap_nhat_du_lieu.sh` phải chạy
+  `python he_thong/vps/day_len_vps.py --chi-du-lieu`. Script chỉ gửi tệp mới / khác và khởi động lại API.
+- **Container chạy chỉ đọc, user không phải root.**
+  - Mã nào cần ghi tệp lúc chạy sẽ lỗi trên VPS, vd `dung_ho_so()` khi thiếu `ho_so_api.npz`. Phải gửi đủ tệp.
+  - Thêm tệp dữ liệu mới cho API thì nhớ thêm vào `DU_LIEU` trong `day_len_vps.py`.
+- **Thư viện ghim đúng phiên bản ở máy** (`he_thong/vps/requirements.txt`), vì `do_thi_xe_may.pkl` là pickle. Nâng
+  pandas / numpy / networkx ở máy thì sửa tệp đó cùng lúc.
+- **Kiểm API trên VPS:** `python he_thong/vps/day_len_vps.py --kiem`. Mật khẩu lấy từ biến môi trường TRONG container, không
+  đi trên dòng lệnh.
+- **Không gắn cổng ra máy chủ, không đụng `/opt/royal`.** Ra Internet chỉ bằng link tạm (`--mo-link`, QĐ-063) hoặc tunnel
+  riêng `thuctap_tunnel` khi có tên miền. Tên miền của đồ án hết hạn khoảng 10/01/2027, đừng gắn gì vào đó.
+- **Link tạm đổi địa chỉ mỗi lần bật**, và VPS khởi động lại thì nó tắt. App / người xem phải lấy địa chỉ mới từ
+  `--mo-link` hoặc `--trang-thai`. Xong việc thì `--tat-link`.
+- **Dùng API trên VPS mà không ra Internet: `--ham`** (đường hầm SSH, `http://localhost:8771`, chỉ máy này vào được).
+  Điện thoại / máy người khác KHÔNG vào được kiểu này; cần thì `--mo-link`.
+- **Hook chặn bí mật đọc cả tệp VPS** (`vps.json`, `api.env`, `he_thong/vps/.env`, từ 12/12). Thêm tệp bí mật mới thì
+  thêm vào `TEP_ENV` / `KHOA_VPS` trong `.githooks/chan_bi_mat.py`, rồi thử bằng giá trị giả trong repo nháp.
+
 ## Bài học mang sang từ đồ án chuyên ngành
 
 - Kiểm thử ghi dữ liệu chỉ chạy trên bản sao, không bao giờ trên dữ liệu thật (đồ án từng mất dữ liệu ngày 22/09/2026 vì một bộ kiểm chạy nhầm CSDL thật).
 - Không mở cổng CSDL ra Internet (đồ án từng bị bot xóa sạch CSDL). Quản trị CSDL qua đường hầm SSH hoặc mạng riêng.
 - Trên Windows, mã có dấu gạch ngược (`\`) thì viết bằng tệp, không qua heredoc của Git Bash (heredoc làm mất dấu `\`).
 - Trợ lý khác (Kiro, Antigravity) có thể cùng sửa dự án: luôn kiểm lại, đừng tin câu "đã test".
+- Mốc LS (TB theo từng thứ) mạnh dần khi thêm tuần lịch sử: 4 → 5 tuần làm MAE của LS giảm 2,1%, GBM chỉ giảm 0,4–2,3% (QĐ-052). So "thấp hơn LS x%" giữa hai lần train có số tuần khác nhau thì phải nhìn cả MAE tuyệt đối. Chọn đặc trưng theo thứ khi mới có 4 tuần dễ đánh giá thấp nó.
+- `sed -i` của Git Bash ghi lại TOÀN tệp bằng LF: các tệp note dùng CRLF. Sửa bằng Python đọc / ghi nhị phân (09/12: lỡ đổi cả `NHAT_KY.md`, đã đổi lại CRLF).
+- Dò cây to hơn thì xem `n_iter_` so với trần: G2 (255 lá) dừng sớm ở 464–636 vòng khi học 4 tuần nhưng 945 / 1.000 khi học 5 tuần (QĐ-054). Thêm dữ liệu thì cần nhiều vòng hơn, trần cũ có thể chặn mà không báo gì.
+- Học trên phần học đầy đủ (~22,8 triệu dòng) trong tiến trình ĐÃ dựng bảng / chấm trước đó có thể hết bộ nhớ dù lần trước cùng việc đó chạy được (10/12, `do_cay_to.py`: không cấp được 7,19 GiB). Học mỗi mô hình lớn trong tiến trình mới hoặc tiến trình con; trước khi chạy xem bộ nhớ cam kết còn trống (máy rảnh còn ~20 / 36 GB).
+- 10/12 máy sập màn hình xanh 0x10E (driver đồ họa) khi đang học G3 60 phút (511 lá) trên ~22,8 triệu dòng. Việc dài phải lưu mô hình ngay khi học xong và chạy lại được từ chỗ dừng (`do_cay_to.py` làm vậy). Trước khi chạy bước nặng, nhắc người dùng lưu việc đang làm và tắt bớt ứng dụng nặng.
+- Bộ nhớ học HistGradientBoosting tỉ lệ với SỐ DÒNG, không theo số lá: với 47 cột, ~20 triệu dòng học cần đỉnh ~20 GiB (bảng float32 + sklearn đổi cột số sang float64 + ColumnTransformer ghép lại thêm 1 bản float64 vì có cột phân loại). Đưa mảng float64 xếp theo dòng thay DataFrame còn tốn hơn (đo 10/12). Lần train cuối nhiều tuần hơn phải có cách khác (máy lớn hơn, lấy mẫu dòng, hoặc thư viện chia thùng từ float32).
+- Bộ nhớ khi học (10–11/12, QĐ-056/057): `BangHoc` dựng bảng đỉnh 12,9 GiB ở 5 tuần (giữ cùng lúc d, phần học, phần kiểm tra, a, X) và tăng theo số tuần → học dữ liệu lớn thì dùng `BangGon` (đỉnh dựng 2,6 GiB, ra giống hệt). Khi đó đỉnh là lúc FIT, theo số dòng mẫu: ~11,2 GiB ở ~11,4 triệu dòng. "Đỉnh" do psutil báo là đỉnh từ lúc tiến trình chạy: bước trước to sẽ che bước sau → muốn đo bước nào thì đo trong tiến trình mới, hoặc ghi đỉnh sau từng bước.
+- Ablation (bỏ nhóm đặc trưng) với HistGradientBoosting dừng sớm: mỗi biến thể dừng ở số vòng khác nhau (11/12, QĐ-059: 60 phút đủ 369 / bỏ thời tiết 1.000 vòng). Chênh MAE vài phần nghìn khi đó lẫn với nhiễu điểm dừng, mà KC95 bootstrap trên tuần kiểm tra KHÔNG tính nhiễu này. Muốn đo đóng góp nhỏ: cố định số vòng (tắt dừng sớm) hoặc lặp nhiều hạt rồi so. Đã thử (QĐ-060): cố định số vòng làm chênh co lại một nửa, nhưng chênh cỡ 0,05% vẫn đổi chiều giữa hai cách học → |Δ| < ~0,1% coi như bằng 0 dù KC95 hẹp.
+- Thử web (`thuc-tap-web`) trong khung trình duyệt của app khi khung đang ẨN: MapLibre không bắn sự kiện load → các nguồn của trang (lớp kẹt, tuyến) chưa được thêm, bản đồ trắng, bật lớp dự báo thì báo "Cannot read properties of undefined (reading 'setData')". Không phải lỗi API. Kiểm API bằng curl / tab-JS; muốn kiểm bản đồ thì nhờ người dùng mở khung trình duyệt ra trước (11/12).

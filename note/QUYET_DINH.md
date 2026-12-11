@@ -2226,3 +2226,683 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
   - chỉnh bảng từ theo cả 170 câu: số báo sẽ đẹp giả.
 - Test mới `kiem_thu/test_tro_ly_luat.py` (6: ngoặc kép + khoản gắn nhầm lớp, mã biển, kéo đoạn gốc, kéo khoản trừ điểm,
   định dạng ngữ cảnh, `/api/hoi-luat`); pytest **115/115**.
+
+## QĐ-051 — Cải tiến GBM cho lần train cuối: CHỌN trên tuần đã chấm 27/11 → 02/12, giữ kín 03/12 → 08/12 (ghi 09/12/2026 khoảng 08:42–08:45, TRƯỚC khi chạy)
+
+- Người dùng 09/12: "giờ làm gì tiếp" (trợ lý luật để sau). Claude đề xuất làm tiếp phần lõi: sửa đúng chỗ làm giữa kỳ hụt vạch.
+- Bối cảnh: giữa kỳ (QĐ-040) hụt vạch 10% ở 30 / 60 phút: 9,55 / 9,78% trên bộ ô chặt.
+  - Muốn đạt cần MAE ≤ 0,9 × LS = 5,926 / 5,933, tức giảm khoảng 0,5% / 0,2% so với hiện tại.
+  - Không đổi tiêu chí, không sửa số giữa kỳ.
+- Hai chỗ đáng sửa, đều có lý do TRƯỚC khi nhìn số mới:
+  1. GBM 60 phút dừng ở đúng trần 400 vòng (`train_giua_ky_that/log_gbm.txt`); 15 / 30 phút tự dừng ở 163 / 290 vòng.
+     Tức là bản 60 phút chưa hội tụ. Thử trần 1.000 vòng; vẫn dừng sớm theo 10% kiểm định nội bộ như cũ.
+  2. Mốc tiêu chí là TB theo TỪNG THỨ, còn mô hình chỉ biết hồ sơ ngày thường / cuối tuần (QĐ-020).
+     - QĐ-028 mục "Rủi ro cho tiêu chí ≥ 10%" đã ghi việc tiếp: thêm hồ sơ theo từng thứ khi mỗi thứ có ≥ 3 tuần. Phần
+       học 29/10 → 26/11 nay có 4 tuần.
+     - Thêm 3 đặc trưng `r_thu_dich`, `thu_tru_r`, `lech_thu`, chống rò rỉ như hồ sơ cũ (khung học bỏ chính nó).
+     - Có thể không giúp: tuần này riêng mốc theo thứ (LS 6,592) còn kém hồ sơ NT/CT (6,407) ở 60 phút.
+- Biến thể: cùng phần học tới 26/11 19:45; cắt dữ liệu ở 02/12 23:45, nên tuần 03/12 không được nạp.
+  - V0: mô hình giữa kỳ đã lưu, không học lại.
+  - V1: V0 + trần 1.000 vòng. Chỉ học lại 60 phút; 15 / 30 phút tự dừng trước 400 nên y hệt V0.
+  - V2: V1 + hồ sơ theo thứ. Học lại cả 3 tầm.
+- Chấm trên bộ ô chặt: khung 27/11 00:00 → 02/12 23:45 VÀ giờ đích ≤ 02/12 23:45.
+- **Luật chọn (ghi trước khi chạy):**
+  - Từng tầm, nhận thay đổi nếu MAE giảm ≥ 0,2% so với biến thể trước (V1 so với V0, V2 so với V1).
+  - Giảm dưới 0,2% thì coi là hòa, giữ bản đơn giản hơn.
+  - Không dò thêm tham số nào khác trên tuần này.
+- Số của phép chọn KHÔNG phải số báo cáo: đã chọn trên chính tuần đó nên lạc quan.
+  - Cấu hình được chọn sẽ kiểm trên tuần 03/12 → 08/12 theo kế hoạch đăng ký riêng, ghi TRƯỚC khi chạy.
+  - Sau đó kiểm lại ở lần train cuối.
+- Phương án bỏ:
+  - Ghép GBM + Graph WaveNet: trọng số phải chọn trên tập kiểm định có sẵn dự báo GWN. Chưa có tập đó; muốn có phải học
+    lại GWN trên phần học ngắn hơn (~4 giờ GPU). Để sau.
+  - Dò lưới siêu tham số: dễ khớp riêng tuần này.
+  - Đổi tiêu chí sang mốc hồ sơ: cấm, vì là đổi luật sau khi đã thấy số.
+
+- **Kết quả (chạy 08:46 → 09:55, 4.087 s; số CHỌN, lạc quan, KHÔNG phải số báo cáo):**
+  - Tự kiểm: V0 và LS khớp số giữa kỳ (±0,002), `tu_kiem = khop`.
+  - MAE trên bộ ô chặt (điểm % tốc độ tương đối, như mọi MAE khác), % là mức giảm so với biến thể trước:
+
+    | Tầm | Số ô | LS | Hồ sơ | V0 | V1 | V2 | Chọn | Thấp hơn LS | KC 95% |
+    |---|---|---|---|---|---|---|---|---|---|
+    | 15 | 4.052.266 | 6,583 | 6,395 | 5,260 | 5,260 (0,00%) | 5,255 (0,10%) | V0 | 20,10% | 19,28 – 21,06 |
+    | 30 | 4.035.762 | 6,584 | 6,398 | 5,955 | 5,955 (0,00%) | 5,860 (1,60%) | **V2** | 11,00% | 10,33 – 12,07 |
+    | 60 | 4.005.876 | 6,592 | 6,407 | 5,947 | 5,946 (0,02%) | 5,937 (0,15%) | V0 | 9,78% | 8,77 – 11,28 |
+
+  - Lý do 1 SAI: trần 1.000 thì bản 60 phút tự dừng ở 427 vòng, MAE chỉ giảm 0,02%. Trần 400 không phải nguyên nhân.
+  - Lý do 2 đúng một phần: hồ sơ theo thứ giúp rõ ở 30 phút (thắng V0 cả 6/6 ngày, qua vạch: 11,00%), còn 15 / 60 phút
+    chỉ giảm 0,10 / 0,15%, dưới ngưỡng 0,2%.
+  - **60 phút vẫn hụt vạch:** theo luật giữ V0 (9,78%). Kể cả nhận V2 thì cũng chỉ 9,94%, vẫn dưới 10%.
+    Không nới ngưỡng 0,2% sau khi đã thấy số.
+  - Cấu hình mang sang QĐ-052 A: 15 phút V0, 30 phút V2, 60 phút V0.
+  - Mô hình thử lưu ở `mo_hinh/ket_qua/thu_cai_tien_cuoi/`, kết quả ở `ket_qua.json` (git bỏ qua cả `mo_hinh/ket_qua/`).
+
+## QĐ-052 — Chấm tuần 03/12 → 08/12 (chưa ai nhìn): ĐĂNG KÝ TRƯỚC — ghi 09/12/2026 ~08:48, khi QĐ-051 còn đang chạy (chưa có số chọn nào)
+
+- Mục đích: kiểm cấu hình cải tiến (QĐ-051) trên tuần chưa ai nhìn, và tái lập mô hình giữa kỳ trên tuần khác.
+- **Dữ liệu:**
+  - Sau khi `thu_cai_tien_cuoi.py` xong (không chạy song song, sợ tràn RAM): kéo S3 + dựng lại bạc / vàng bằng
+    `BO_LOI_NGUON=1 bash he_thong/cap_nhat_du_lieu.sh`. `kiem_du_lieu` phải đạt.
+  - Bắt được khoảng "đường trống" mới trong 03/12 → 08/12 thì thêm vào `xu_ly/loi_nguon.py` theo đúng quy tắc QĐ-040
+    (hai đầu: cao hơn trung vị cùng giờ của 6 ngày thường quá 4,4 điểm), dựng lại, ghi vào đây TRƯỚC khi chấm.
+  - Cắt dữ liệu ở 08/12 23:45 (`BangHoc(cuoi=)`): ngày 09/12 không vào.
+- **Bộ ô chấm (chặt):** khung 03/12 00:00 → 08/12 23:45, có r hiện tại và nhãn, giờ đích ≤ 08/12 23:45.
+- **A — chính:**
+  - Cấu hình do luật QĐ-051 chọn, từng tầm (V0, V1 hoặc V2).
+  - Học lại với phần học 29/10 → 02/12 19:45. Khe 75 phút như cũ, nên tuần kiểm bắt đầu sau khe.
+  - Mốc LS, hồ sơ, tình trạng chung chỉ từ phần học đó.
+  - Tiêu chí như cũ: thấp hơn LS ≥ 10% ở CẢ 3 tầm. Kèm KC 95% bootstrap theo ngày (10.000 lần, hạt giống 42) và mốc hồ
+    sơ NT/CT.
+- **B — phụ (tái lập giữa kỳ, không học lại):**
+  - Mô hình giữa kỳ (học tới 26/11 19:45), mốc LS của chính phần học đó, chấm cùng bộ ô chặt.
+  - Trả lời: giữa kỳ hụt vạch là do tuần 27/11 hay lặp lại ở tuần khác?
+- **Báo cả hai, đạt hay không.** Không chỉnh gì theo tuần này.
+  - A trượt thì ghi nguyên. Lần train cuối (cuối 01/2027) có thêm ~7 tuần, kiểm trên tuần mới khác.
+  - A đạt thì vẫn ghi rõ: cấu hình chọn trên tuần 27/11 → 02/12, mới kiểm trên MỘT tuần.
+- Ghi kèm lượng mưa tuần đó (giờ ≥ 5 mm/h; chưa có thì ghi "chưa kiểm được khi mưa").
+- Chấm tuyến không làm lại: đã đạt 2 lần (QĐ-034, QĐ-040).
+- Script chấm mới `mo_hinh/kiem_tuan_03_12.py` sẽ làm đúng các điều trên. `kiem_tuan_moi.py` không cắt dữ liệu và không lọc
+  giờ đích nên không dùng.
+- **Rà dữ liệu (09/12 10:23 → 10:25, TRƯỚC khi chấm, chưa nhìn MAE nào của tuần này):**
+  - `cap_nhat_du_lieu.sh` xong 10:23, exit 0: `kiem_du_lieu` 816 / 816 ĐẠT (không lượt ban ngày nào ≥ 85% ô đường trống
+    ngoài 2 khoảng đã biết), pytest 119 qua. Tuần 03/12 → 08/12 mỗi ngày có km/h ở 99,4–99,5% dòng.
+  - Rà thêm theo cách QĐ-040 (so trung vị cùng giờ của 6 ngày thường 17–20, 25, 26/11; cuối tuần so tỉ lệ cao nhất cùng giờ
+    của 8 ngày cuối tuần trước): chỉ thứ Hai 07/12 13:40 – 13:45 vượt (+5,4 điểm).
+    - Lượt đó chỉ 25,9% ô trống (lỗi thật là 92–100%), km/h TB 23,2 so với 22,7 cùng giờ: dao động thường, không phải lỗi nguồn.
+    - Không thêm khoảng nào vào `loi_nguon.py`.
+  - Ghi chú: tính lại trên 6 ngày tham chiếu, lệch lớn nhất chỉ ra 3,3 điểm chứ không phải 4,4 như QĐ-040 ghi (có lẽ khác
+    cách lọc ô / khung giờ). Không đổi kết luận, vì không lượt nào gần ngưỡng phát hiện 85%.
+- **Kết quả (chạy 10:26 → 11:19, exit 0; đây là số BÁO CÁO của phép kiểm tuần 03/12 → 08/12):**
+  - Bộ ô chặt: 4.093.134 / 4.083.685 / 4.067.971 ô (15 / 30 / 60 phút), A và B chấm đúng cùng ô (script tự kiểm).
+  - MAE (điểm % tốc độ tương đối), % thấp hơn mốc, KC 95% bootstrap theo ngày:
+
+    | | Tầm | LS | Hồ sơ | GBM | Thấp hơn LS | KC 95% | Thấp hơn hồ sơ |
+    |---|---|---|---|---|---|---|---|
+    | B giữa kỳ (học tới 26/11) | 15 | 6,627 | 6,422 | 5,292 | 20,14% | 19,49 – 21,01 | 17,60% |
+    | | 30 | 6,632 | 6,428 | 5,992 | 9,65% | 8,58 – 11,01 | 6,78% |
+    | | 60 | 6,646 | 6,442 | 5,999 | 9,74% | 8,63 – 11,04 | 6,88% |
+    | A cải tiến (học tới 02/12) | 15 (V0) | 6,489 | 6,352 | 5,273 | 18,74% | 17,96 – 19,54 | 16,99% |
+    | | 30 (V2) | 6,494 | 6,357 | 5,854 | 9,86% | 8,89 – 10,86 | 7,91% |
+    | | 60 (V0) | 6,507 | 6,371 | 5,952 | 8,53% | 7,16 – 9,94 | 6,58% |
+
+  - **Tiêu chí ≥ 10% cả 3 tầm: A KHÔNG ĐẠT, B KHÔNG ĐẠT.** Ghi nguyên, không chỉnh gì theo tuần này.
+  - B lặp lại gần đúng số giữa kỳ (20,10 / 9,55 / 9,78%): hụt vạch ở 30 / 60 phút không phải do riêng tuần 27/11.
+  - A tốt hơn B ở cả 3 tầm và cả 18 / 18 (ngày × tầm): MAE giảm 0,4 / 2,3 / 0,8%.
+    - Nhưng thêm 1 tuần học (mỗi thứ có 5 tuần thay cho 4), mốc LS giảm tới 2,1% ở cả 3 tầm (6,627 → 6,489…), hồ sơ giảm 1,1%.
+    - LS mạnh lên nhanh hơn GBM nên khoảng cách tương đối co lại: 30 phút hụt 0,14 điểm, 60 phút hụt 1,47 điểm.
+  - 60 phút của A là V0: không có hồ sơ theo thứ, gốc là hồ sơ NT/CT, lại dừng ở đúng trần 400 vòng.
+  - Mưa: lớn nhất 2,5 mm/h, 0 giờ ≥ 5 mm/h → **chưa kiểm được khi mưa**.
+  - Rủi ro cho lần train cuối (~12 tuần): LS là TB theo thứ nên còn mạnh lên khi thêm tuần. Giữ nguyên cách làm thì 30 / 60
+    phút nhiều khả năng vẫn hụt vạch. Đây là ước đoán từ 1 lần thêm tuần, chưa đo.
+  - Từ giờ tuần 03/12 → 08/12 là tuần ĐÃ CHẤM: được dùng để chọn cấu hình cho lần train cuối (số chọn ghi là lạc quan). Phép
+    kiểm cuối phải trên một tuần mới khác (01/2027), đăng ký trước như QĐ-052.
+  - Kết quả ở `mo_hinh/ket_qua/kiem_tuan_03_12/ket_qua.json`; mô hình A `A_V0_15`, `A_V2_30`, `A_V0_60`.joblib cùng thư mục
+    (git bỏ qua).
+
+## QĐ-053 — Chọn cấu hình cho lần train cuối trên tuần 03/12 → 08/12 (đã chấm ở QĐ-052): gốc theo thứ (ghi 09/12/2026 15:28, TRƯỚC khi chạy)
+
+- Người dùng 09/12, sau khi nghe kết quả QĐ-052 và đề xuất: "ok làm tiếp đi".
+- Lý do, rút từ QĐ-052:
+  - Thêm 1 tuần lịch sử thì LS (TB theo thứ) giảm 2,1%, hồ sơ NT/CT chỉ giảm 1,1%.
+  - GBM 60 phút lại học đích y − hồ sơ NT/CT (QĐ-032), tức neo vào cái mốc mạnh lên chậm.
+  - Nếu gốc là hồ sơ THEO THỨ ở giờ đích (gần như chính LS, nhưng khung học bỏ chính nó để chống rò rỉ), mô hình hưởng cùng
+    phần mạnh lên đó và chỉ phải học phần lệch so với nó.
+- Chung: phần học 29/10 → 02/12 19:45, dữ liệu cắt ở 08/12 23:45, bộ ô chặt y như QĐ-052.
+- Biến thể:
+  - V0: như giữa kỳ (trần 400; gốc r / r / hồ sơ NT/CT). Dùng lại mô hình đã học ở QĐ-052 (`A_V0_15`, `A_V0_60`).
+  - V2: V0 + hồ sơ theo thứ (3 đặc trưng `THEM_THU`), trần 1.000. 30 phút dùng lại `A_V2_30`; học mới 15 và 60 phút.
+  - V3: V2 + GỐC = hồ sơ theo thứ ở giờ đích (thiếu thì hồ sơ NT/CT, thiếu nữa thì r). Học mới 30 và 60 phút.
+    15 phút không thử: ở tầm ngắn, r hiện tại là gốc tốt hơn hồ sơ (QĐ-032).
+- **Luật chọn (như QĐ-051):** đi theo chuỗi từng tầm — 15: V0 → V2; 30: V2 → V3; 60: V0 → V2 → V3.
+  - Bắt đầu từ biến thể đầu chuỗi. Biến thể sau được nhận nếu MAE thấp hơn biến thể đang giữ ≥ 0,2%.
+  - Không dò thêm tham số nào trên tuần này.
+- Tự kiểm: chấm lại A của QĐ-052 phải ra đúng 5,273 / 5,854 / 5,952 và LS 6,489 / 6,494 / 6,507 (±0,002); lệch thì dừng.
+- Số ở đây là số CHỌN, lạc quan (chọn trên chính tuần này). Có ghi "thấp hơn LS" của bản được chọn, nhưng chỉ để biết
+  khoảng cách, không phải kết quả tiêu chí.
+- Cấu hình được chọn dùng cho lần train cuối (~cuối 01/2027), kiểm trên một tuần mới chưa ai nhìn, đăng ký trước như QĐ-052.
+- Script: `mo_hinh/chon_cau_hinh_cuoi.py`. Ra: `mo_hinh/ket_qua/chon_cau_hinh_cuoi/`.
+- Phương án bỏ / để sau:
+  - Ghép GBM + Graph WaveNet: ~4 giờ GPU, lần trước chỉ hơn GBM 0,3–0,8% (QĐ-027). Để sau, nếu V3 không đủ.
+  - Đổi tiêu chí sang mốc hồ sơ: cấm (đổi luật sau khi thấy số).
+  - Dò lưới siêu tham số, đặt trọng số cho tuần gần: dễ khớp riêng tuần này; để sau.
+- **Kết quả (chạy 09/12 15:29 → 16:55, 5.148 s; tự kiểm khớp số đã báo của A QĐ-052 và LS).** Số CHỌN, lạc quan.
+  MAE theo điểm % tốc độ tương đối; "thấp hơn LS" kèm KC 95% bootstrap theo ngày.
+
+  | Tầm | Ô chấm | LS | Hồ sơ NT/CT | V0 | V2 | V3 | Bước theo luật | Chọn | Thấp hơn LS |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 15 phút | 4.093.134 | 6,489 | 6,352 | 5,273 | 5,263 | — | V2 so V0 giảm 0,19% < 0,2 → giữ V0 | **V0** | 18,74% [17,96; 19,54] |
+  | 30 phút | 4.083.685 | 6,494 | 6,357 | — | 5,854 | 5,831 | V3 so V2 giảm 0,39% → nhận | **V3** | 10,21% [9,36; 11,08] |
+  | 60 phút | 4.067.971 | 6,507 | 6,371 | 5,952 | 5,933 | 5,945 | V2 so V0 giảm 0,32% → nhận; V3 so V2 TĂNG 0,20% → bỏ | **V2** | 8,82% [7,64; 10,02] |
+
+  - Số vòng (trần 1.000, dừng sớm): 15 V2 178; 30 V3 447; 60 V2 547, V3 346.
+  - 60 phút theo ngày (V2 thấp hơn LS): T5 03/12 10,73%; T6 04/12 8,39%; T7 05/12 7,36%; CN 06/12 7,18%; T2 07/12 8,38%;
+    T3 08/12 10,94%. Hụt nặng nhất ở cuối tuần, rồi tới T6 / T2.
+- Phân tích:
+  - Giả thuyết chính của QĐ-053 (gốc theo thứ giúp 60 phút) **sai**: V3 60 phút tệ hơn V2. Gốc theo thứ chỉ giúp 30 phút
+    (+0,39%), đủ đưa 30 phút qua vạch trên tuần chọn, nhưng cận dưới KC 95% là 9,36%, vẫn sát vạch.
+  - 60 phút hụt ngay trên số lạc quan (8,82%). Ở tầm này trạng thái hiện tại không còn mang nhiều thông tin; mô hình chỉ
+    hơn LS nhờ hồ sơ mượt hơn cộng một ít tín hiệu hiện tại.
+  - Hồ sơ NT/CT vẫn thấp hơn LS khoảng 2% ở cả 3 tầm (gộp các thứ làm mốc ổn hơn), nhưng riêng T7 05/12 thì tệ hơn LS
+    (7,03 so 6,74).
+- Mức nghiêm trọng: **cao**. Đây là số lạc quan; lần kiểm trên tuần mới thường thấp hơn, và LS còn mạnh lên khi thêm tuần
+  (QĐ-052). Với các biến thể đã thử, 60 phút nhiều khả năng KHÔNG đạt ở lần train cuối; 30 phút sát vạch.
+- Cấu hình chốt cho lần train cuối (tới khi có quyết định mới): **15 phút V0, 30 phút V3, 60 phút V2**. Chưa nối vào
+  `du_bao_moi.py` / API (API vẫn chạy mô hình giữa kỳ).
+
+## QĐ-054 — 60 phút: dò cây to hơn + trộn với LS / hồ sơ trên tuần trong 27/11 → 02/12, xác nhận trên 03/12 → 08/12 (ghi 09/12/2026 19:41, TRƯỚC khi chạy)
+
+- Người dùng 09/12, sau kết quả QĐ-053 và đề xuất: "ok chạy xong báo t nha".
+- Lý do: 60 phút (V2) chỉ thấp hơn LS 8,82% ngay trên số lạc quan, gốc theo thứ không giúp (QĐ-053). Hai hướng rẻ còn lại:
+  - Cây to hơn: 22,8 triệu dòng mà mỗi cây chỉ 63 lá, có thể thiếu sức chứa.
+  - Trộn dự báo GBM với LS / hồ sơ NT/CT: ở 60 phút trạng thái hiện tại ít thông tin, sai số của GBM và của mốc có thể
+    không trùng nhau.
+- Chỉ 60 phút; 15 / 30 phút giữ như QĐ-053.
+- **Bước 1 — dò trên tuần trong** (không nạp gì sau 02/12 23:45):
+  - Phần học 29/10 → 26/11 19:45, chấm bộ ô chặt 27/11 00:00 → 02/12 23:45 (đúng khung QĐ-051).
+  - Tự kiểm TRƯỚC khi học gì: V2 60 phút của QĐ-051 (`thu_cai_tien_cuoi/V2_60.joblib`) và LS chấm lại phải ra 5,937 và
+    6,592 (±0,002); lệch thì dừng.
+  - Lưới (cùng V2: THEM_THU, gốc hồ sơ NT/CT, mất mát tuyệt đối, lr 0,05, l2 1,0, trần 1.000, dừng sớm như cũ):
+    - G0 = V2: 63 lá, min_samples_leaf 200 (dùng lại).
+    - G1: 127 lá, min_samples_leaf 200.
+    - G2: 255 lá, min_samples_leaf 500.
+    - Chuỗi G0 → G1 → G2, bản sau được nhận khi MAE thấp hơn bản đang giữ ≥ 0,2%.
+  - Trộn trên bản G đã chọn: dự báo = (1 − a − b)·GBM + a·LS + b·hồ sơ NT/CT, a, b ∈ {0; 0,05; …; 0,5}, a + b ≤ 0,5.
+    Lấy (a, b) có MAE nhỏ nhất; nhận nếu thấp hơn không trộn ≥ 0,2%, không thì a = b = 0.
+- **Bước 2 — xác nhận trên 03/12 → 08/12** (tuần đã thấy ở QĐ-052 / 053, nên vẫn là số lạc quan, nhưng không dò gì trên nó):
+  - Bản G đã chọn học lại trên phần học đầy đủ 29/10 → 02/12 19:45 (G0 thì dùng lại `chon_cau_hinh_cuoi/V2_60.joblib`);
+    (a, b) giữ nguyên từ bước 1.
+  - Tự kiểm: V2 60 phút và LS ra đúng 5,933 và 6,507.
+  - Luật: cấu hình mới thay V2 cho 60 phút nếu MAE thấp hơn V2 ≥ 0,2%; không thì giữ V2.
+  - Bước 1 không nhận gì (G0, a = b = 0) thì không có gì để xác nhận, dừng ở đó.
+  - Ghi thêm để chẩn đoán, KHÔNG dùng để chọn: G0 + cùng (a, b) trên 03/12 → 08/12 (khi bản chọn khác G0).
+- Ở lần train cuối: (a, b) dò lại đúng thủ tục bước 1 (học tới hết tuần áp chót, chấm tuần cuối của phần học), vì LS mạnh
+  lên khi thêm tuần nên trọng số có thể khác.
+- Script `mo_hinh/do_60_phut.py`, ra `mo_hinh/ket_qua/do_60_phut/` (không lên git).
+- Phương án bỏ / để sau:
+  - Trọng số trộn riêng ngày thường / cuối tuần: tuần trong chỉ có 1 T7 + 1 CN, ước riêng từ 2 ngày quá ồn.
+  - Hạ learning rate: V2 60 phút tự dừng ở 547 vòng < trần, tức đã hội tụ ở lr 0,05; hạ lr tốn gấp đôi mà thường chỉ nhích ít.
+  - Ghép Graph WaveNet: ~4 giờ GPU, lần trước chỉ +0,3–0,8% (QĐ-027); để sau.
+  - Đổi tiêu chí: cấm.
+- **Kết quả (chạy 09/12 19:43 → 21:35, 6.752 s; tự kiểm khớp ở cả hai bước).** MAE theo điểm % tốc độ tương đối.
+  - Bước 1, tuần trong 27/11 → 02/12 (4.005.876 ô; LS 6,592, hồ sơ NT/CT 6,407):
+
+    | Bản | Lá / min_samples_leaf | Vòng | MAE | Thấp hơn LS | Bước theo luật |
+    |---|---|---|---|---|---|
+    | G0 = V2 | 63 / 200 | 464 | 5,937 | 9,94% | — |
+    | G1 | 127 / 200 | 353 | 5,921 | 10,18% | so G0 giảm 0,27% → nhận |
+    | G2 | 255 / 500 | 636 | 5,903 | 10,45% | so G1 giảm 0,30% → nhận |
+
+    - Trộn trên G2: tốt nhất là KHÔNG trộn (a = b = 0). a = 0,05 đã tệ hơn (5,912), b = 0,05 cũng vậy (5,916) → không nhận.
+  - Bước 2, xác nhận 03/12 → 08/12 (4.067.971 ô; G2 học lại trên 22.775.402 dòng, dừng ở 945 vòng, 3.082 s):
+
+    | Bản | MAE | RMSE | Thấp hơn LS (KC 95% theo ngày) | Thấp hơn hồ sơ NT/CT |
+    |---|---|---|---|---|
+    | LS | 6,507 | | — | |
+    | V2 (QĐ-053) | 5,933 | 9,823 | 8,82% [7,64; 10,02] | 6,87% |
+    | **G2** | **5,897** | 9,811 | **9,37% [8,39; 10,38]** | 7,44% |
+
+    - G2 so V2 giảm 0,61% ≥ 0,2% → **nhận G2 cho 60 phút**. G2 tốt hơn V2 ở cả 6/6 ngày; cuối tuần tăng nhiều nhất
+      (T7 7,36 → 8,31%, CN 7,18 → 7,97%). Theo ngày: T5 11,08; T6 8,92; T7 8,31; CN 7,97; T2 8,74; T3 11,24%.
+- Phân tích:
+  - Cây to hơn có giúp, và đều: mỗi lần gấp đôi số lá giảm khoảng 0,3% ở tuần trong; trên 03/12 → 08/12 thì giảm 0,61%.
+    Tức 63 lá đang thiếu sức chứa với ~20 triệu dòng.
+  - Trộn với LS / hồ sơ không giúp chút nào: GBM đã có LS / hồ sơ làm đặc trưng và làm gốc, trộn thêm chỉ kéo về mốc.
+  - 60 phút vẫn hụt 10% ngay trên số lạc quan (9,37%). Muốn tới 10% trên tuần này thì MAE phải ≤ 5,856, tức giảm thêm 0,7%.
+  - G2 học trên phần học đầy đủ dừng ở 945 / 1.000 vòng, sát trần: lần dò sau phải nâng trần.
+- Mức nghiêm trọng: vẫn **cao** cho 60 phút. Tiến được 0,55 điểm % khoảng cách nhưng chưa qua vạch, mà đây vẫn là số lạc quan.
+- Cấu hình chốt cho lần train cuối (tới khi có quyết định mới): **15 phút V0, 30 phút V3, 60 phút G2** (V2 + 255 lá,
+  min_samples_leaf 500, trần 1.000, không trộn). Chưa nối vào `du_bao_moi.py`.
+
+## QĐ-055 — Cây to hơn: 30 phút V3 lên 255 lá, 60 phút lên 511 lá; trần 2.000 (ghi 10/12/2026 07:27, TRƯỚC khi chạy)
+
+- Người dùng 09/12 tối, sau kết quả QĐ-054 và đề xuất: "chạy đi". Chạy sáng 10/12.
+- Lý do (QĐ-054): mỗi lần gấp đôi số lá giảm MAE 60 phút khoảng 0,3% ở tuần trong, 0,61% khi xác nhận; G2 học 5 tuần dừng
+  ở 945 / 1.000 vòng, sát trần. 30 phút (V3, 63 lá) đang sát vạch (10,21%, cận dưới KC 9,36%) mà chưa thử cây to.
+- Cùng thủ tục QĐ-054: dò trên tuần trong (học 29/10 → 26/11 19:45, chấm bộ ô chặt 27/11 00:00 → 02/12 23:45), rồi xác
+  nhận một lần trên 03/12 → 08/12 (học 29/10 → 02/12 19:45). Ngưỡng nhận ≥ 0,2% ở cả hai bước. Không trộn với mốc.
+- **30 phút** (gốc V3 = hồ sơ theo thứ ở giờ đích, thiếu → hồ sơ NT/CT → r; có THEM_THU; mất mát tuyệt đối):
+  - Tự kiểm tuần trong TRƯỚC khi học: V2_30 của QĐ-051 và LS ra 5,860 và 6,584 (±0,002); lệch thì dừng cả script.
+  - Tuần trong: G0 = V3 như QĐ-053 (63 lá, min_samples_leaf 200, trần 1.000) so G2 (255 lá, min_samples_leaf 500,
+    trần 2.000). Cả hai học mới (tuần trong chưa có V3).
+  - G2 được nhận ở tuần trong thì học lại trên phần học đầy đủ, so V3_30 của QĐ-053 trên 03/12 → 08/12 (tự kiểm V3 5,831,
+    LS 6,494). Thay V3 nếu MAE thấp hơn ≥ 0,2%.
+- **60 phút** (gốc hồ sơ NT/CT, có THEM_THU, như G2 của QĐ-054):
+  - Tự kiểm tuần trong: G2_trong của QĐ-054 và LS ra 5,903 và 6,592.
+  - Tuần trong: G2 (dùng lại) so G3 (511 lá, min_samples_leaf 1.000, trần 2.000).
+  - G3 được nhận thì học lại trên phần học đầy đủ, so G2_xac_nhan của QĐ-054 trên 03/12 → 08/12 (tự kiểm G2 5,897,
+    LS 6,507). Thay G2 nếu MAE thấp hơn ≥ 0,2%.
+- Ở lần train cuối: trần 2.000 vòng cho mọi tầm (dừng sớm quyết định số vòng; thêm dữ liệu thì cần nhiều vòng hơn,
+  CAN_NHO 09/12). Quyết định này không kiểm riêng.
+- Số trên 03/12 → 08/12 vẫn là số lạc quan (tuần đã thấy), không phải số báo cáo.
+- Script `mo_hinh/do_cay_to.py`, ra `mo_hinh/ket_qua/do_cay_to/` (không lên git). Chạy 30 phút trước, 60 phút sau
+  (~5–6 giờ). Mô hình học xong lưu ngay, chạy lại thì dùng lại.
+- Phương án bỏ / để sau:
+  - 127 lá cho 30 phút: ở 60 phút, 127 → 255 vẫn giúp, đi thẳng 255 để bớt một lần học.
+  - 1.023 lá cho 60 phút: chỉ thử nếu 511 còn giúp rõ; mỗi lần học trên 5 tuần đã ~1 giờ trở lên.
+  - Hạ learning rate, ghép Graph WaveNet: để sau.
+  - Đổi tiêu chí: cấm.
+- **Kết quả (một phần, tới 10/12 10:12; máy sập giữa chừng, xem NHAT_KY 10/12).** Tự kiểm khớp ở mọi bước đã chạy.
+  - **30 phút — xong.**
+    - Tuần trong (4.035.762 ô; LS 6,584): G0 (V3, 63 lá) 5,835, 333 vòng → G2 (255 lá) 5,799, 334 vòng; giảm 0,62% → nhận.
+    - Xác nhận 03/12 → 08/12 (4.083.685 ô; LS 6,494, hồ sơ NT/CT 6,357): V3 5,831 → **G2 5,795** (312 / 2.000 vòng),
+      giảm 0,62% → **nhận G2 cho 30 phút**. Thấp hơn LS **10,76% [9,91; 11,59]** (cũ 10,21% [9,36; 11,08]), thấp hơn hồ
+      sơ 8,84%. Tốt hơn V3 ở 6/6 ngày; theo ngày: T5 12,03; T6 10,44; T7 10,50; CN 9,64; T2 9,61; T3 12,28%.
+    - Vẫn là số lạc quan; cận dưới KC 95% vẫn dưới 10% (9,91%).
+  - **60 phút — dở.**
+    - Tuần trong (4.005.876 ô; LS 6,592): G2 5,903 → G3 (511 lá) 5,890; giảm 0,22% → nhận theo luật (vừa qua ngưỡng 0,2%).
+    - G3 chạm trần **2.000 / 2.000 vòng** (4.884 s): chưa hội tụ, tức con số 5,890 có thể còn xuống nếu học thêm vòng.
+    - Bước xác nhận chưa chạy xong: máy sập khi đang học G3 trên phần học đầy đủ, chưa có mô hình, chưa có số.
+
+## QĐ-056 — Bỏ G3 60 phút; thử học trên một phần số dòng (100 / 50 / 30%) để lần train cuối vừa bộ nhớ (ghi 10/12/2026 18:30, TRƯỚC khi chạy)
+
+- Người dùng 10/12, sau 3 lần hết bộ nhớ / 1 lần sập ở bước xác nhận G3 và đề xuất của Claude: hỏi "m nghĩ cái nào tốt nhất",
+  nghe đề xuất rồi "ok".
+- **A. Bỏ G3 (511 lá) cho 60 phút, giữ G2 (255 lá) của QĐ-054.** Đây là thay đổi so với QĐ-055 (luật bảo xác nhận G3):
+  - Bước xác nhận không chạy được trên máy này (hết bộ nhớ ở sklearn, cần ~20 GiB; xem NHAT_KY 10/12).
+  - Chưa ai thấy số của G3 trên 03/12 → 08/12, nên bỏ nó không phải chọn theo số.
+  - G3 chỉ hơn G2 0,22% ở tuần trong (sát ngưỡng) và chạm trần 2.000 vòng.
+  - Lần train cuối (~12 tuần) không học nổi cây nào trên máy này với cách hiện tại, to hay nhỏ, nên dò cây to hơn lúc này
+    không dùng được.
+- Cấu hình chốt tới giờ: 15 phút V0 (63 lá, trần 400), 30 phút G2 gốc V3 (255 lá), 60 phút G2 gốc hồ sơ (255 lá).
+- **B. Thử lấy mẫu dòng khi học.**
+  - Lý do: bộ nhớ khi học tỉ lệ với số dòng. 5 tuần (22,8 triệu dòng ở 60 phút) đã chạm trần máy; 12 tuần ≈ 55–60 triệu.
+    Câu hỏi: học trên một phần dòng ngẫu nhiên thì MAE tăng bao nhiêu?
+  - Cách làm: cùng phần học đầy đủ 29/10 → 02/12 19:45, cùng cấu hình chốt ở trên. Dựng bảng như cũ, rồi lấy ngẫu nhiên 50% và
+    30% số dòng học (hoán vị cố định hạt 42, mẫu 30% nằm trong mẫu 50%), học lại. Bản 100% dùng mô hình đã có: `A_V0_15`
+    (QĐ-052), `30_G2_xac_nhan` (QĐ-055), `G2_xac_nhan` 60 phút (QĐ-054).
+  - Chấm trên bộ ô chặt 03/12 → 08/12. Ở đây không chọn mô hình nào trên tuần này, chỉ đo mức MAE tăng khi bớt dòng.
+  - Tự kiểm: bản 100% và LS ra đúng 5,273 / 5,795 / 5,897 và 6,489 / 6,494 / 6,507.
+  - **Luật:** tỉ lệ f "dùng được" nếu MAE tăng so với 100% dưới 0,2% ở CẢ 3 tầm (cùng ngưỡng "khác biệt đáng kể" của QĐ-051 →
+    055). Lần train cuối sẽ lấy mẫu sao cho số dòng học ≈ số dòng của tỉ lệ nhỏ nhất dùng được, quy về lượng vừa máy.
+  - Không tỉ lệ nào dùng được thì phải tính cách khác: máy AWS lớn hơn (tốn tiền, người dùng duyệt) hoặc LightGBM (cần
+    cho phép cài).
+  - Giới hạn: đây là phép thử ở 5 tuần (22,8 → 11,4 / 6,8 triệu dòng), dùng làm xấp xỉ cho 12 tuần lấy mẫu xuống ~20–25 triệu.
+    Bước dựng bảng 12 tuần (hiện đỉnh 12,9 GiB ở 5 tuần) cũng sẽ không vừa máy → nếu lấy mẫu dùng được, việc tiếp là sửa
+    `BangHoc` để lấy mẫu / bớt bản chép sớm hơn.
+- Script `mo_hinh/thu_lay_mau.py`, ra `mo_hinh/ket_qua/thu_lay_mau/` (không lên git). Mỗi mô hình học trong một tiến trình
+  riêng; ~1,5–2 giờ.
+- Phương án bỏ / để sau:
+  - Lấy mẫu theo khung thời gian (bỏ bớt ngày): mất cả ngày / giờ đặc biệt; lấy theo dòng giữ đủ mọi thứ / giờ.
+  - Chỉ học N tuần gần nhất: hồ sơ theo thứ cần nhiều tuần; để sau nếu lấy mẫu không dùng được.
+  - Chỉnh tệp hoán đổi Windows: người dùng không cho đụng cài đặt hệ thống.
+- **Kết quả (chạy 10/12 18:31 → 19:33, 3.696 s; tự kiểm khớp 5,273 / 5,795 / 5,897 và LS).** MAE điểm % tốc độ tương đối,
+  chấm 03/12 → 08/12 (~4,07–4,09 triệu ô mỗi tầm).
+
+  | Tầm | 100% (22,8 tr dòng) | 50% (11,4 tr) | 30% (6,8 tr) | Thấp hơn LS: 100 / 50 / 30% |
+  |---|---|---|---|---|
+  | 15 phút | 5,273 | 5,271 (−0,04%) | 5,273 (+0,00%) | 18,74 / 18,77 / 18,74% |
+  | 30 phút | 5,795 | 5,799 (+0,07%) | 5,796 (+0,02%) | 10,76 / 10,70 / 10,75% |
+  | 60 phút | 5,897 | 5,906 (+0,15%) | 5,910 (+0,22%) | 9,37 / 9,24 / 9,17% |
+
+  - Theo luật: **50% dùng được** (tăng < 0,2% cả 3 tầm); 30% không (60 phút +0,22%).
+  - 15 và 30 phút gần như không cần thêm dòng. 60 phút là tầm "đói dữ liệu" nhất: bớt dòng thì hụt đều qua các ngày
+    (50%: +0,05 → +0,31%, nặng nhất CN 06/12); bản 100% học tới 945 vòng, bản 50% dừng ở 369.
+  - Bộ nhớ: tiến trình học 50% giữ 3,1–3,2 GiB trước fit và không vượt đỉnh lúc dựng bảng (12,9 GiB). **Giờ nút thắt là bước
+    dựng bảng, không còn là fit.**
+- Diễn giải cho lần train cuối (~12 tuần, 55–60 triệu dòng):
+  - Lấy ~11,4 triệu dòng (số dòng của mẫu 50% ở đây) là vừa máy khi fit. Đó là ~20% của 12 tuần. Phép thử này chỉ cho thấy
+    11,4 triệu dòng rút từ 5 tuần mất ≤ 0,15%; rút từ 12 tuần thì mẫu trải rộng hơn, nhưng chưa đo được → là ngoại suy.
+  - 60 phút sẽ chịu thiệt nhiều nhất khi lấy mẫu, đúng tầm đang hụt vạch.
+  - Bước dựng bảng 12 tuần (~2,5 lần hiện tại, ước ~30 GiB) vẫn không vừa → việc tiếp: sửa `BangHoc` cho gọn bộ nhớ (bớt các
+    bản chép d / hoc / kiem / a / X, lấy mẫu dòng sớm), kiểm mô hình ra y hệt trên dữ liệu hiện tại.
+
+## QĐ-057 — Dựng bảng học gọn bộ nhớ (`BangGon`): đọc từng tệp ngày, lấy mẫu dòng trước khi dựng đặc trưng (ghi 11/12/2026 01:18, TRƯỚC khi chạy)
+
+- Người dùng 10/12 tối, sau kết quả QĐ-056 và đề xuất sửa bước dựng bảng: "ok chạy xong báo t nha".
+- Vấn đề: `BangHoc` gộp cả 43 tệp ngày thành một bảng d (lúc gộp giữ cả danh sách lẫn bảng gộp), rồi chép thêm phần học,
+  phần kiểm tra, a, X. Đỉnh 12,9 GiB ở 5 tuần. 12 tuần ≈ 2,4 lần số dòng → không vừa máy (15,3 GB RAM). Lấy mẫu 50% (QĐ-056)
+  chỉ giúp bước fit, vì mẫu đang lấy SAU khi đã dựng xong cả bảng.
+- **Cách làm (không đổi dữ liệu, đặc trưng, cách lấy mẫu hay mô hình):**
+  - Lớp mới `BangGon` trong `mo_hinh/dac_trung.py`, kế thừa `BangHoc`, dùng cho học với mốc học cố định:
+    - Lượt 1: đọc lần lượt từng tệp ngày. Chỉ giữ 3 cột hẹp (khung, đoạn, r) để dựng ma trận R, hồ sơ H / H7 và tình trạng
+      chung, y như `BangHoc`. Đếm số dòng học có r và nhãn ở từng tầm. Xét cột nào có ≥ 2 giá trị trong phần học
+      (`dac_trung`), theo từng tệp.
+    - Lượt 2 (`hoc_mau`): đọc lại từng tệp, chỉ giữ các dòng học được chọn. Cùng hoán vị hạt 42, trên đúng thứ tự dòng như
+      `a` cũ (`thu_lay_mau.hoc_mot`).
+  - `BangHoc.X` tra vị trí (khung, đoạn) qua hàm mới `vi_tri`: `BangHoc` vẫn tra theo chỉ số dòng như cũ, `BangGon` tra theo
+    cột khung / đoạn. `BangHoc` giữ nguyên cho mọi script cũ.
+- **Luật đạt (cả 3 mới dùng `BangGon` cho lần train cuối; trượt thì tìm chỗ sai, không dùng):**
+  1. `kiem_thu/test_bang_gon.py`: trên 4 tệp ngày thật, `BangGon` và `BangHoc` ra cùng khung, R, H, H7, tình trạng chung,
+     `dac_trung`. Các dòng học được chọn và X của mẫu 100 / 50 / 30% ở 3 tầm giống hệt từng số (kể cả ô trống).
+  2. Dữ liệu thật, như QĐ-056 (học 29/10 → 02/12 19:45, cắt 08/12 23:45), 3 tầm, mẫu 50%: mã băm của X và đích học theo
+     đường mới trùng đường cũ.
+  3. Học lại 3 mô hình 50% theo đường mới (cùng tham số QĐ-056): cùng số vòng, từng cây giống hệt, dự báo trên 1 triệu dòng
+     đầu bằng đúng mô hình 50% đã lưu ở QĐ-056.
+- Đo: bộ nhớ đỉnh của đường mới lúc dựng (trước fit) và lúc fit, ở 5 tuần. Ước cho 12 tuần, ghi rõ là ước.
+- Không quyết ở đây: số dòng lấy mẫu cho lần train cuối (ghi QĐ riêng trước lần train đó). Phần chấm (LS, hồ sơ, dòng của
+  tuần kiểm tra) ở 12 tuần cũng chưa làm gọn. Lần chấm cuối chỉ cần 1 tuần dòng kiểm tra, nhưng LS cần cả phần học (3 cột).
+- Phương án đã bỏ:
+  - Sửa thẳng `BangHoc`: nhiều script cũ (`moc_so_sanh`, `du_bao_moi`, `kiem_tuan_*`) dựa vào `bang.d` / `hoc` / `kiem`, dễ
+    làm lệch số đã báo.
+  - Đọc cả bảng bằng pyarrow rồi `to_pandas(self_destruct=True)`: chỉ bớt bản sao lúc gộp. Vẫn giữ d (~8 GB ở 12 tuần) và
+    các bản chép sau.
+  - Hạ nhãn hay cột về kiểu nhỏ hơn: đích học khác → mô hình khác, phải đo lại từ đầu.
+- **Kết quả (chạy 11/12 01:22 → 02:00, 2.247 s): ĐẠT cả 3 luật.**
+  - Luật 1: `kiem_thu/test_bang_gon.py` 26/26 đạt (cùng test_moc_so_sanh, test_fit_tiet_kiem), chạy trước bước dữ liệu thật.
+  - Luật 2: mã băm X + đích học của đường mới trùng đường cũ ở 15 / 30 / 60 phút (11,42 / 11,41 / 11,39 triệu dòng mẫu trên
+    22,84 / 22,81 / 22,78 triệu).
+  - Luật 3: mô hình học lại theo đường mới giống hệt mô hình 50% của QĐ-056: cùng số vòng (173 / 512 / 369), từng cây trùng
+    từng byte, cùng giá trị gốc, dự báo 1 triệu dòng đầu bằng đúng từng số.
+  - Bộ nhớ đỉnh (cam kết của tiến trình, GiB):
+
+    | Bước | Đường cũ (BangHoc) | Đường mới (BangGon) |
+    |---|---|---|
+    | Dựng bảng | 12,84–12,88 | 2,56–2,57 |
+    | Lấy mẫu xong | (gồm ở trên) | 4,58–4,62 |
+    | Dựng X xong | (gồm ở trên) | 6,24–6,27 |
+    | Fit xong (mẫu ~11,4 triệu dòng) | chưa đo riêng | 10,62 (15 ph) / 11,21 (30 ph) / 11,20 (60 ph) |
+
+  - **Sửa lại nhận định ở QĐ-056:** "nút thắt là bước dựng bảng, không còn là fit" chỉ đúng một nửa. Đỉnh lúc fit trên mẫu
+    ~11,4 triệu dòng là ~11,2 GiB, chỉ thấp hơn đỉnh dựng bảng cũ ~1,7 GiB. QĐ-056 không thấy vì "đỉnh" của tiến trình là
+    đỉnh từ lúc chạy, nên đỉnh dựng bảng che mất. Với `BangGon`, **nút thắt lại là fit, và nó theo số dòng MẪU**, không theo
+    số tuần.
+- Ước cho lần train cuối ~12 tuần (ƯỚC, chưa đo):
+  - Dựng bảng: phần hẹp ~16 byte/dòng (×2 lúc gộp) → ~3,5–4 GiB ở ~56 triệu dòng.
+  - Lấy mẫu, X, fit: theo số dòng mẫu. Giữ ~11,4 triệu dòng thì đỉnh ~11,2 GiB, vừa máy khi máy rảnh (cam kết trống ~15–17,8
+    GB lúc không chạy ứng dụng nặng). Tăng mẫu thì đỉnh tăng ~0,9 GiB mỗi 1 triệu dòng (ước thô từ 1 điểm đo).
+  - Phần chấm ở 12 tuần (LS cần 3 cột của cả phần học; `moc()` còn tra `bang.fi`) chưa làm gọn → việc tiếp trước lần chấm cuối.
+
+## QĐ-058 — Chấm trên bảng gọn (`cham_gon.py`): LS từ 3 cột phần học, dòng kiểm tra đọc riêng theo tệp (ghi 11/12/2026 02:20, TRƯỚC khi chạy)
+
+- Người dùng 11/12 (sau 02:00), sau kết quả QĐ-057 và đề xuất "làm gọn phần chấm, rồi đo sự cố / thời tiết": "ok chạy xong báo t
+  nha".
+- Vấn đề: chấm (LS, hồ sơ, dòng kiểm tra) vẫn dựng cả `BangHoc` (12,9 GiB ở 5 tuần). Lần chấm cuối ~12 tuần sẽ hết bộ nhớ.
+- Cách làm (không đổi số):
+  - `BangGon.hep_hoc()`: chỉ khung, đoạn, r của phần học, đúng thứ tự dòng → `LichSu` (LS chỉ dùng 3 cột này).
+  - `BangGon.dong_tu(mốc)`: mọi cột của các dòng từ mốc đầu kiểm tra, chỉ đọc tệp ngày có khung ≥ mốc.
+  - `kiem_tuan_moi.moc()` tra vị trí qua `bang.vi_tri()` thay vì `bang.fi` / `bang.ni`. Với `BangHoc` ra y như cũ.
+  - `mo_hinh/cham_gon.py`: như `thu_lay_mau.cham`. Mỗi mô hình dự báo trên đúng các cột nó đã học (`feature_names_in_`),
+    nên dùng được cho mô hình bỏ bớt nhóm (QĐ-059).
+- **Luật đạt:**
+  1. `kiem_thu/test_bang_gon.py` thêm 2 bài (4 tệp ngày thật): LS (m1 / m2 / m3) giống hệt; dòng kiểm tra và 3 mốc so
+     sánh (giữ nguyên, LS, hồ sơ) giống hệt ở 3 tầm. Đã chạy trước khi ghi QĐ này: 28/28 đạt.
+  2. `mo_hinh/kiem_cham_gon.py` trên dữ liệu thật, như QĐ-056 (03/12 → 08/12, 3 tầm × mô hình 100 / 50 / 30%): mã băm yt,
+     r, giờ, ngày, LS và cả 3 dự báo trùng cách cũ. MAE ra đúng số đã báo ở QĐ-056.
+  - Trượt thì không dùng `cham_gon` (kể cả cho QĐ-059), tìm chỗ sai.
+- Đo: đỉnh bộ nhớ khi chấm, cũ và mới, ở 5 tuần.
+- **Kết quả (chạy 11/12 02:20 → 02:37, 1.001 s): ĐẠT.**
+  - Mã băm yt, r, giờ, ngày, LS và dự báo của cả 3 mô hình trùng cách cũ ở cả 3 tầm (4,09 / 4,08 / 4,07 triệu ô).
+  - MAE đúng số QĐ-056: LS 6,489 / 6,494 / 6,507; 100% 5,273 / 5,795 / 5,897; 50% 5,271 / 5,799 / 5,906;
+    30% 5,273 / 5,796 / 5,910.
+  - Đỉnh bộ nhớ khi chấm: cũ 12,87–12,95 GiB → mới 4,58–4,71 GiB (dựng bảng 2,6 GiB, cộng LS và dòng tuần kiểm tra).
+  - Ước 12 tuần (chưa đo): phần LS theo số dòng học (3 cột), dòng kiểm tra chỉ 1 tuần → ~6 GiB.
+
+## QĐ-059 — Đo đóng góp của sự cố và thời tiết trên cấu hình chốt, học 50% dòng (câu hỏi 3) (ghi 11/12/2026 02:20, TRƯỚC khi chạy)
+
+- Cùng lời đồng ý như QĐ-058. Câu hỏi 3 của đề tài. Lần đo trước (QĐ-040, giữa kỳ): GBM chung 63 lá học 800 nghìn dòng →
+  sự cố ≈ 0, thời tiết chưa giúp (tuần chỉ mưa nhỏ). Nay đo lại trên cấu hình chốt và mẫu lớn (~11,4 triệu dòng).
+- **Cách làm:** `mo_hinh/ablation_cuoi.py`
+  - Cấu hình chốt 3 tầm như QĐ-056. Học trên cùng mẫu 50% (hạt 42) của phần học 29/10 → 02/12 19:45, bằng `BangGon`
+    (QĐ-057).
+  - Bản "đủ" = mô hình 50% đã có của QĐ-056 (QĐ-057 đã kiểm học lại ra giống hệt).
+  - Biến thể (nhóm theo `dac_trung.NHOM`, có từ giữa kỳ):
+    - `bo_su_co`: bỏ su_co, tre_su_co_s, ty_le_dong.
+    - `bo_thoi_tiet`: bỏ mua_db_0, mua_db_1, kn_mua_db_1.
+    - 6 mô hình mới, mỗi cái một tiến trình con.
+  - Chấm bộ ô chặt 03/12 → 08/12 bằng `cham_gon` (chỉ dùng nếu QĐ-058 đạt).
+  - Tuần này đã thấy, nhưng ở đây chỉ đo, không chọn gì. Tuần thi cuối 01/2027 vẫn chưa ai nhìn.
+  - Tự kiểm: bản đủ 5,271 / 5,799 / 5,906 và LS 6,489 / 6,494 / 6,507 (số QĐ-056).
+- **Đo:** chênh = MAE(bỏ nhóm) − MAE(đủ), kèm % tương đối.
+  - KC95 bootstrap theo khối (ngày, giờ), 2.000 lần, hạt 42, ghép cặp (cùng khối rút cho mọi biến thể).
+  - Trên các tập (như `ablation.py`):
+    - toàn bộ;
+    - ban ngày 6–22 h;
+    - có dữ liệu sự cố;
+    - đoạn đang có sự cố (su_co > 0);
+    - dự báo mưa giờ kế ≥ 1 mm;
+    - đổi mạnh (|thật − hiện tại| ≥ 15 điểm).
+  - Kèm MAE theo ngày và lượng mưa thật của tuần kiểm tra (`mua_tuan`).
+- **Luật đọc (đặt trước):**
+  - KC95 nằm hẳn trên 0 → nhóm **giúp**; hẳn dưới 0 → **làm hại**; chứa 0 → **chưa phân biệt được với nhiễu**.
+  - Tập < 30 khối có ô hoặc < 1.000 ô → **không đủ dữ liệu để kết luận** (dự kiến tập mưa nếu tuần khô).
+  - Câu trả lời chính cho câu hỏi 3:
+    - sự cố: đọc trên tập "đoạn đang có sự cố" và toàn bộ;
+    - thời tiết: đọc trên tập "mưa" và toàn bộ.
+- Không đổi cấu hình chốt dù kết quả ra sao: muốn bỏ nhóm nào khỏi mô hình thì ghi QĐ riêng.
+- Phương án đã bỏ:
+  - Học 100% dòng: không vừa máy ở 30 / 60 phút; QĐ-056 cho thấy 50% gần như bằng 100%.
+  - Bỏ cả hai nhóm cùng lúc, hay bỏ lân cận / hồ sơ / chung: không phải câu hỏi 3. Đã đo ở giữa kỳ; thêm vào thì tốn thêm
+    ~35 phút mỗi biến thể.
+- **Kết quả (chạy 11/12 02:37 → 03:44 học 5/6 mô hình, Windows Update khởi động lại máy; chạy lại 10:54 → 11:29 học mô
+  hình còn thiếu và chấm. Tự kiểm khớp: bản đủ 5,271 / 5,799 / 5,906, LS 6,489 / 6,494 / 6,507).**
+  - Mưa tuần kiểm tra: lớn nhất 2,5 mm/h, 0 giờ mưa to, 8 giờ mưa vừa. Tập "dự báo mưa ≥ 1 mm" chỉ 9 khối (3,5% ô).
+  - Chênh MAE khi BỎ nhóm (dương = nhóm giúp), % tương đối, theo luật đọc đặt trước:
+
+    | Tầm | Tập | Bỏ sự cố | Bỏ thời tiết |
+    |---|---|---|---|
+    | 15 ph | toàn bộ | +0,11% giúp | +0,01% giúp |
+    | 15 ph | đoạn đang có sự cố (8% ô) | +0,21% giúp | +0,00% giúp |
+    | 15 ph | đổi mạnh (13% ô) | +0,36% giúp | +0,08% giúp |
+    | 30 ph | toàn bộ | +0,11% giúp | +0,08% giúp |
+    | 30 ph | đoạn đang có sự cố | +0,26% giúp | +0,07% giúp |
+    | 30 ph | đổi mạnh (19% ô) | +0,01% chưa phân biệt | +0,04% giúp |
+    | 60 ph | toàn bộ | −0,07% làm hại | −0,21% làm hại |
+    | 60 ph | đoạn đang có sự cố | −0,17% làm hại | −0,34% làm hại |
+    | 60 ph | đổi mạnh (23% ô) | −0,03% chưa phân biệt | −0,16% làm hại |
+    | cả 3 | dự báo mưa ≥ 1 mm | không đủ dữ liệu | không đủ dữ liệu |
+
+  - Cùng chiều ở cả 6/6 ngày (15 / 30 phút dương mọi ngày, 60 phút âm mọi ngày).
+- **Đọc kết quả — giới hạn phải nói rõ khi báo cáo:**
+  1. Mọi chênh rất nhỏ: |Δ| ≤ 0,36%, so với vạch 10% của tiêu chí. Sự cố và thời tiết không phải nguồn chính của độ chính
+     xác. Hồ sơ lịch sử mới là nguồn chính: giữa kỳ, bỏ hồ sơ làm MAE tăng +0,29 / +0,64 / +1,05 điểm.
+  2. KC95 chỉ tính nhiễu của TUẦN KIỂM TRA (rút khối ngày × giờ). Nó không tính nhiễu của việc HỌC: điểm dừng sớm, mẫu dòng.
+     Số vòng dừng khác nhau giữa các biến thể:
+     - 15 phút: đủ 173 / bỏ sự cố 159 / bỏ thời tiết 169 (gần nhau).
+     - 30 phút: 512 / 394 / 383.
+     - 60 phút: 369 / 544 / 1.000 (chạm trần).
+     QĐ-056 cho thấy chỉ đổi điểm dừng (50% so với 100% dòng) đã lệch 0,07–0,15%, cùng cỡ các chênh ở đây. Vì vậy "làm hại"
+     ở 60 phút (bản đủ dừng sớm ở 369 vòng, bản bỏ thời tiết học đủ 1.000) và một phần "giúp" ở 30 phút có thể do điểm dừng,
+     không phải do đặc trưng. Kết luận chắc nhất là ở 15 phút (số vòng gần nhau): sự cố giúp ~0,1% toàn bộ, ~0,2% lúc đoạn có
+     sự cố, ~0,4% lúc đường đổi mạnh; thời tiết ≈ 0.
+  3. Thời tiết: tuần kiểm tra gần như khô, và từ tháng 12 TP.HCM vào mùa khô. Dữ liệu tới tuần thi 01/2027 khó có mưa to, nên
+     đóng góp của mưa có thể KHÔNG đo được trong đề tài này. Phải ghi là giới hạn dữ liệu, không ghi "mưa không giúp".
+- Không đổi cấu hình chốt (đúng luật QĐ-059): vẫn giữ cả hai nhóm.
+
+## QĐ-060 — Đo lại đóng góp sự cố / thời tiết với SỐ VÒNG CỐ ĐỊNH, gỡ nhiễu điểm dừng sớm của QĐ-059 (ghi 11/12/2026 14:50, TRƯỚC khi chạy)
+
+- Người dùng 11/12 chiều: hỏi "m nghĩ cái nào ok hơn" giữa (1) đo lại với số vòng cố định và (2) chấp nhận QĐ-059 kèm giới
+  hạn. Nghe Claude chọn (1) thì "ok thế 1 đi".
+- Vấn đề (QĐ-059): mỗi biến thể dừng sớm ở số vòng khác nhau (60 phút: đủ 369 / bỏ sự cố 544 / bỏ thời tiết 1.000). Chênh MAE
+  ≤ 0,36% cùng cỡ nhiễu điểm dừng (QĐ-056: 0,07–0,15%), mà KC95 không tính nhiễu này.
+- **Cách làm:** `mo_hinh/ablation_vong_co_dinh.py`
+  - Như QĐ-059: cấu hình chốt, cùng mẫu 50% hạt 42, `BangGon`, chấm 03/12 → 08/12 bằng `cham_gon`, cùng tập con, cùng
+    bootstrap. Khác duy nhất: TẮT dừng sớm (`early_stopping=False`) và học đúng N vòng cho cả 3 bản (đủ, bỏ sự cố, bỏ thời
+    tiết), học lại cả bản đủ.
+  - N = số vòng LỚN NHẤT mà 3 bản đã dừng ở QĐ-059: 15 phút 173, 30 phút 512, 60 phút 1.000. N chọn theo số vòng lúc học,
+    không theo số chấm.
+  - Làm cả 15 phút (rẻ, ~15 phút máy) để bảng đủ 3 tầm cùng một cách đo.
+  - Không dừng sớm thì mỗi bản học trên cả mẫu (không tách 10% kiểm định). Ba bản vẫn học cùng dòng, nên vẫn so được với
+    nhau. Không có ngẫu nhiên nào khác (HGB không rút mẫu dòng / cột), nên chênh chỉ còn do đặc trưng.
+  - Tự kiểm: LS ra 6,489 / 6,494 / 6,507. Bản đủ mới khác bản đủ QĐ-056 (học hết mẫu, số vòng khác), nên ghi kèm để tham
+    khảo, không so khớp.
+- **Luật đọc: như QĐ-059** (KC95 hẳn trên 0 → giúp; hẳn dưới 0 → làm hại; chứa 0 → chưa phân biệt được; tập < 30 khối hoặc
+  < 1.000 ô → không đủ dữ liệu).
+  - Báo cáo câu hỏi 3 lấy số QĐ-060. QĐ-059 giữ làm hồ sơ.
+  - Nếu hai lần ngược chiều ở tầm nào thì báo cả hai, và nói chênh ở tầm đó nằm trong nhiễu của cách học.
+- Không đổi cấu hình chốt dù kết quả ra sao (muốn bỏ nhóm nào thì QĐ riêng).
+- Phương án đã bỏ:
+  - Lặp nhiều hạt mẫu dòng rồi lấy trung bình: gỡ được cả nhiễu mẫu nhưng tốn gấp 3–5 lần (~8–12 giờ máy).
+  - Cố định N = trần cấu hình (400 / 2.000 / 1.000): 30 phút 2.000 vòng × 3 bản ~3 giờ.
+- **Kết quả (chạy 11/12 14:51 → 16:55, 9 mô hình đúng 173 / 512 / 1.000 vòng; tự kiểm LS 6,489 / 6,494 / 6,507 khớp).**
+  - Bản đủ (học hết mẫu 50%, không tách kiểm định): 5,273 / 5,802 / 5,896. Chỉ tham khảo, không so khớp.
+  - Chênh MAE khi BỎ nhóm (dương = nhóm giúp), % tương đối, luật đọc như QĐ-059; trong ngoặc là số QĐ-059:
+
+    | Tầm | Tập | Bỏ sự cố | Bỏ thời tiết |
+    |---|---|---|---|
+    | 15 ph | toàn bộ | +0,04% giúp (+0,11%) | +0,00% chưa phân biệt (+0,01%) |
+    | 15 ph | đoạn đang có sự cố (8% ô) | +0,17% giúp (+0,21%) | +0,01% giúp (+0,00%) |
+    | 15 ph | đổi mạnh (13% ô) | +0,02% chưa phân biệt (+0,36%) | −0,01% làm hại (+0,08%) |
+    | 30 ph | toàn bộ | +0,01% chưa phân biệt (+0,11%) | −0,05% làm hại (+0,08%) |
+    | 30 ph | đoạn đang có sự cố | +0,18% giúp (+0,26%) | −0,10% làm hại (+0,07%) |
+    | 30 ph | đổi mạnh (19% ô) | −0,05% làm hại (+0,01%) | −0,04% chưa phân biệt (+0,04%) |
+    | 60 ph | toàn bộ | +0,01% chưa phân biệt (−0,07%) | −0,02% chưa phân biệt (−0,21%) |
+    | 60 ph | đoạn đang có sự cố | +0,07% giúp (−0,17%) | +0,06% chưa phân biệt (−0,34%) |
+    | 60 ph | đổi mạnh (23% ô) | −0,05% làm hại (−0,03%) | −0,08% chưa phân biệt (−0,16%) |
+    | cả 3 | dự báo mưa ≥ 1 mm (9 khối) | không đủ dữ liệu | không đủ dữ liệu |
+
+  - Ngược chiều so với QĐ-059 (script tự liệt kê, chỉ xét "toàn bộ" và "có sự cố"):
+    - 30 phút bỏ thời tiết: toàn bộ +0,08% → −0,05%; có sự cố +0,07% → −0,10%.
+    - 60 phút bỏ sự cố: toàn bộ −0,07% → +0,01%; có sự cố −0,17% → +0,07%.
+    - 60 phút bỏ thời tiết, có sự cố: −0,34% → +0,06%.
+    - 15 phút bỏ thời tiết, toàn bộ: +0,01% → +0,00% (đều ≈ 0).
+- **Đọc kết quả (theo luật đặt trước):**
+  1. Chỉ một kết luận đứng được qua cả hai cách học: **sự cố giúp ở đoạn đang có sự cố, tầm 15 và 30 phút** (+0,17 / +0,18%
+     lần này, +0,21 / +0,26% ở QĐ-059, cùng chiều, KC95 hẳn trên 0 cả hai lần). Trên toàn bộ ô thì chỉ còn +0,04% (15 phút)
+     và ≈ 0 ở 30 / 60 phút.
+  2. Thời tiết ở 30 phút, sự cố ở 60 phút đổi chiều giữa hai lần đo → theo luật QĐ-060, chênh ở các ô đó **nằm trong nhiễu của
+     cách học**. Báo cáo ghi cả hai số, không ghi "thời tiết làm hại" hay "sự cố làm hại 60 phút".
+  3. Cố định số vòng làm hầu hết chênh co lại (QĐ-059 lớn nhất 0,36% → lần này 0,18%). Vậy phần lớn chênh của QĐ-059 là do
+     điểm dừng sớm, đúng như đã nghi. Kể cả số vòng cố định, các chênh cỡ 0,05% vẫn có thể đổi chiều, nên mọi |Δ| < ~0,1%
+     coi như bằng 0 dù KC95 hẹp: KC95 chỉ tính nhiễu của tuần kiểm tra.
+  4. Cả hai nhóm đều đóng góp rất nhỏ (≤ 0,2% kể cả ở tập có lợi nhất), so với vạch 10% của tiêu chí; khớp giữa kỳ (QĐ-040:
+     sự cố ≈ 0). Hồ sơ lịch sử vẫn là nguồn chính. Mưa: vẫn không đo được (tuần khô, 9 khối), ghi là giới hạn dữ liệu.
+- Không đổi cấu hình chốt (đúng luật): vẫn giữ cả hai nhóm. Câu hỏi 3 của báo cáo lấy số QĐ-060; QĐ-059 giữ làm hồ sơ.
+
+## QĐ-061 — Lớp dự báo của API dùng cấu hình chốt (học tới 02/12 19:45), dựng bằng bảng gọn (ghi 11/12/2026 14:52, TRƯỚC khi chạy)
+
+- Người dùng 11/12 chiều: "ok thế 1 đi". Đề xuất được đồng ý có nói rõ: trong lúc máy chạy QĐ-060, Claude viết phần nối cấu
+  hình chốt vào API (`du_bao_moi.py`), xong cả hai mới chạy thử.
+- Hiện tại: `du_bao_moi.py` (API / web đọc tệp `du_bao_gbm_ls_<ngày>.parquet` nó ghi) vẫn dùng mô hình giữa kỳ, học tới 26/11
+  19:45 (QĐ-040), và dựng cả `BangHoc` (đỉnh ~13 GiB, sẽ hết bộ nhớ khi dữ liệu tăng).
+- **Đổi:**
+  - Dùng đúng 3 mô hình cấu hình chốt đã lưu, học 100% dòng tới 02/12 19:45, KHÔNG học lại:
+    - 15 phút: `kiem_tuan_03_12/A_V0_15` (gốc r, 63 lá, 174 vòng).
+    - 30 phút: `do_cay_to/30_G2_xac_nhan` (gốc V3, 255 lá, 312 vòng).
+    - 60 phút: `do_60_phut/G2_xac_nhan` (gốc hồ sơ NT/CT, 255 lá, 945 vòng).
+    - Không dùng bản 50%: QĐ-056 cho thấy kém hơn ở 60 phút (+0,15%).
+  - Dựng bằng `BangGon` + `dong_tu`, chỉ các dòng từ mốc đầu kiểm tra (02/12 20:45) trở đi; dự báo theo lô như cũ.
+  - Định dạng tệp ra giữ nguyên (khung, đoạn, r, du_15/30/60, y_15/30/60), nên API và chấm tuyến không phải sửa.
+  - Ghi thêm tệp mô tả `du_bao_gbm_ls_<ngày>.json` (mô hình nào, học tới đâu), để lần sau chỉ tự kiểm với tệp của CÙNG mô hình.
+  - Tệp cùng ngày do mô hình cũ ghi thì chuyển vào `ket_qua/du_bao_cu/` trước khi ghi đè (không xóa).
+  - `kiem_tuan_moi.py` (chấm mô hình giữa kỳ) giữ mốc 26/11 19:45 của riêng nó. Số cũ không đổi.
+- **Tự kiểm (đạt mới ghi tệp ra):**
+  - MAE trên bộ ô chặt 03/12 00:00 → 08/12 23:45 (giờ đích ≤ 08/12 23:45) phải ra đúng 5,273 / 5,795 / 5,897 (QĐ-053 →
+    QĐ-055). Lệch > 0,0005 thì dừng, không ghi tệp.
+  - Với tệp cũ của cùng mô hình: các ô trùng (bỏ 2 giờ cuối của tệp cũ) phải ra cùng số.
+  - Vẫn không in MAE của ô có giờ đích sau 08/12 23:45 (như QĐ-040).
+- Chỉ chạy ở máy. **Không đụng VPS**: đưa lên VPS là việc riêng, hỏi người dùng trước. Bản giữa kỳ tái lập bằng git trước
+  11/12/2026.
+- Phương án đã bỏ:
+  - Giữ mô hình giữa kỳ tới lần train cuối: API sẽ phục vụ mô hình kém hơn trong ~1 tháng.
+  - Học lại trong `du_bao_moi.py` mỗi lần cập nhật: không vừa máy khi dữ liệu tăng, và mô hình đổi liên tục thì không còn
+    "ngoài mẫu" rõ ràng. Lần train cuối làm riêng, có QĐ riêng.
+- **Kết quả (chạy 11/12 16:56 → 16:59, 194 giây, ngay sau QĐ-060):**
+  - Tự kiểm (1) ĐẠT đúng từng số: 5,273 / 5,795 / 5,897. Tự kiểm (2) chưa có gì để so (đây là tệp đầu của mô hình này).
+  - Ghi `mo_hinh/ket_qua/du_bao_gbm_ls_2026-12-09.parquet` + `.json`: 4.482.169 ô, khung 02/12 21:00 → 09/12 09:45 (dữ liệu
+    vàng mới tới 09/12 09:45). Tệp cùng ngày của mô hình giữa kỳ đã chuyển vào `ket_qua/du_bao_cu/`. Cột và kiểu dữ liệu y
+    hệt tệp cũ.
+  - Sửa ghi trước: đầu khoảng dự báo là 02/12 **21:00**, không phải 20:45. `BangGon` tự tính như mọi lần (mốc học + 1 giờ 15,
+    tệp giữa kỳ cũng bắt đầu 26/11 21:00).
+  - Cùng bộ ô 03/12 → 08/12 23:45, mô hình giữa kỳ (đang phục vụ trước đó) ra 5,292 / 5,992 / 5,999 → mô hình mới thấp hơn
+    0,4 / 3,3 / 1,7%. Số này lạc quan: mô hình mới học thêm 6 ngày, và tuần này là tuần xác nhận lúc chọn cấu hình. Số thật
+    phải đợi tuần thi 01/2027.
+  - Chạy thử API ở máy (127.0.0.1:8770, không đụng VPS): `/api/thong-tin` báo khoảng dự báo 02/12 21:00 → 09/12 09:45;
+    `/api/du-bao` tầm 15 / 30 / 45 / 60 trả 5.708 đoạn, r 11–100; hỏi 28/11 thì báo lỗi rõ "chỉ có từ 02/12 21:00". Web:
+    gọi `/api/du-bao` ra 200. Bản đồ không vẽ được vì khung trình duyệt đang ẩn, không do tệp mới (xem CAN_NHO).
+  - Hệ quả phải biết: API không còn dự báo cho 26/11 21:00 → 02/12 20:45 (khoảng đó nay là dữ liệu học của mô hình chốt).
+  - VPS vẫn chạy mô hình cũ. Đưa lên VPS là việc riêng, phải hỏi người dùng. **(SAI, sửa 12/12 ở QĐ-062: VPS chưa từng có API thực tập.)**
+
+## QĐ-062 — Đưa API (mô hình chốt QĐ-061) lên VPS bằng Docker, thư mục riêng `/opt/thuctap`, ra ngoài qua Cloudflare Tunnel riêng, không đụng đồ án (ghi 12/12/2026 01:56, TRƯỚC khi làm)
+
+- Người dùng 12/12:
+  - trả lời câu hỏi "đưa mô hình chốt lên VPS ngay hay chờ lần train cuối": "đưa lên luôn ko sao tách ra foder riêng đừng
+    chạm vô hệ thống cũ là đc";
+  - rồi thêm: "à đc thì sài docker cho dự án lun m".
+- **Sửa ghi sai ở QĐ-061** ("VPS vẫn chạy mô hình cũ"): kiểm 12/12 thì VPS CHƯA TỪNG có API thực tập. `/opt` chỉ có `royal`
+  (đồ án), container chỉ có `resto_*`. Việc lên VPS đã gác từ 20/11 (QĐ-036). Đây là lần đưa lên đầu tiên, gồm cả API + web
+  demo, không chỉ tệp dự báo.
+- **Đổi so với QĐ-017:**
+  - Không đi qua Caddy của đồ án, vì sửa Caddyfile là chạm hệ thống cũ.
+  - Thay bằng Cloudflare Tunnel riêng: container `cloudflared` chỉ kết nối ra ngoài, không mở cổng, không đụng tường lửa
+    DOCKER-USER. Cách này giống game Sử Ký Điều Tra từng chạy trên cùng VPS.
+  - Giữ nguyên: API trong container riêng, có mật khẩu (dữ liệu TomTom gói Evaluation), IP / khóa / token không lên git.
+- **Cách làm:**
+  - Mã triển khai ở `he_thong/vps/` gồm `Dockerfile`, `docker-compose.yml`, `day_len_vps.py`. Tệp bí mật (`vps.json`,
+    `.env`, `dan_token_vao_day.txt`) nằm trong `.gitignore`.
+  - Trên VPS:
+    - mọi thứ nằm trong `/opt/thuctap` (mã + dữ liệu);
+    - compose project `thuctap`, mạng riêng, container `thuctap_api`, thêm `thuctap_tunnel` khi có token;
+    - không gắn cổng nào ra máy chủ.
+  - Giới hạn RAM container API 2 GB. Căn cứ:
+    - đo ở máy 12/12, chạy đủ mọi đường API thì tốn ~1,3 GB;
+    - VPS còn 4,5 GB dùng được, MySQL đồ án ~450 MB.
+  - Dữ liệu là ảnh chụp từ máy nhà (phương án (a) của QĐ-036):
+    - gồm tầng bạc ~1,3 GB, đồ thị, OSM, đoạn luật, và CHỈ tệp dự báo mới nhất (`du_bao_gbm_ls_2026-12-09.parquet` + `.json`);
+    - lần sau chỉ gửi tệp mới hoặc khác;
+    - gắn vào container ở chế độ chỉ đọc;
+    - VPS chưa tự cập nhật; phương án (b) (VPS tự kéo S3) để sau.
+  - Danh sách tệp lấy từ lần dò 12/12: chạy đủ mọi đường API ở máy và ghi lại tệp nào được mở. Mã gồm `he_thong/api`,
+    `he_thong/tro_ly_luat`, `he_thong/web`, `dinh_tuyen` (4 tệp), `xu_ly/loi_nguon.py`.
+  - Thư viện ghim đúng phiên bản đang chạy ở máy, vì tệp pickle đồ thị cần networkx / numpy cùng phiên bản: python 3.13,
+    fastapi 0.141.1, uvicorn 0.52.4, pydantic 2.13.5, pandas 3.0.5, numpy 2.5.2, pyarrow 25.0.1, networkx 3.6.1, scipy
+    1.17.1, numexpr 2.14.2.
+  - Mật khẩu API:
+    - script sinh ngẫu nhiên 24 ký tự ở lần đầu, lưu trong `he_thong/vps/.env` ở máy và `/opt/thuctap/.env` trên VPS
+      (quyền 600);
+    - không in ra màn hình;
+    - người dùng muốn đổi thì sửa tệp đó rồi chạy lại script.
+  - Không đổi gì ở `/opt/royal`, các container `resto_*`, Caddy, tường lửa.
+- **Kiểm sau khi lên:**
+  1. Các container `resto_*` vẫn chạy, cờ bảo trì không đổi.
+  2. `/api/thong-tin` trong container báo khoảng dự báo 02/12 21:00 → 09/12 09:45.
+  3. `/api/du-bao` ở 4 tầm trả 5.708 đoạn, như ở máy.
+  4. Gọi không kèm mật khẩu thì ra 401.
+  5. Đo RAM container.
+- **Phần người dùng tự làm:** đưa ra Internet cần người dùng tự tạo tunnel trên Cloudflare (chọn tên miền con) rồi dán lệnh
+  có token vào tệp ở máy. Claude không tạo, không gõ token.
+- **Phương án đã bỏ:**
+  - Đi qua Caddy của đồ án: chạm hệ thống cũ.
+  - Mở cổng thẳng: tường lửa chỉ nhận Cloudflare, và lộ IP.
+  - VPS tự kéo S3 rồi dựng tầng bạc: làm lâu, tốn RAM, để sau.
+  - Chạy thử image ở máy trước: Docker Desktop ở máy đang tắt, bật lên tốn ~2 GB RAM. Thay bằng hai bước: dò tệp ở máy, rồi
+    build và kiểm thẳng trên VPS.
+- **Kết quả (12/12/2026 01:58 → 02:02, `python he_thong/vps/day_len_vps.py`, 210 giây, exit 0):**
+  - Gửi 126 tệp dữ liệu (1.527 MB) trong 54 giây (~28 MB/s). Mã đóng gói 87 KB. Build image `thuctap_api` trên VPS.
+  - Container `thuctap_api` khỏe sau 23 giây.
+  - Tự kiểm trong container:
+    - `/api/thong-tin` 200: ngày 29/10 → 09/12, mới nhất 09/12 09:55, khoảng dự báo 02/12 21:00 → 09/12 09:45;
+    - `/api/du-bao` lúc 05/12 08:00, cả 4 tầm 15 / 30 / 45 / 60 phút: 200, 5.708 đoạn;
+    - không gửi mật khẩu → 401.
+  - Đối chiếu máy ↔ VPS trên cùng câu hỏi: mã băm JSON của `/api/du-bao` 4 tầm và `/api/tuyen` (05/12 08:00) TRÙNG
+    từng byte. Ba phương án tuyến dài 5.663 / 6.543 / 6.636 m ở cả hai nơi.
+  - RAM:
+    - container 1,12 GiB / giới hạn 2 GiB;
+    - cả VPS dùng 2,4 GiB, còn 3,3 GiB dùng được;
+    - đĩa 11 / 50 GB (có 1,5 GB dữ liệu trong `/opt/thuctap`).
+  - Đồ án: 6 container `resto_*` vẫn chạy như trước. Cờ bảo trì `BAT` vẫn ghi giờ 08/12 08:11:47, không đổi. Không sửa
+    gì trong `/opt/royal`.
+  - CHƯA ra Internet: chưa có tunnel. Người dùng tạo tunnel trên Cloudflare, dán lệnh vào
+    `he_thong/vps/dan_token_vao_day.txt`, rồi chạy lại script.
+  - Mật khẩu API đã sinh, nằm trong `he_thong/vps/api.env` (đã nằm trong `.gitignore`, kiểm bằng `git check-ignore`).
+
+## QĐ-063 — Không gắn API vào tên miền của đồ án; ra Internet chỉ bằng link tạm Cloudflare Quick Tunnel, bật khi cần (12/12/2026 02:45)
+
+- Người dùng 12/12, trả lời việc tạo tunnel Cloudflare có tên miền (QĐ-062): "phải đưa ra internet ha m t 29day nữa hết
+  hạng domain rùi". Claude đề xuất 4 bước dưới đây. Người dùng chốt: "ok thêm lệnh quick tunnel vô script đi".
+- **Vì sao:**
+  - Tên miền hết hạn khoảng 10/01/2027, trước tuần thi 01/2027 và trước hạn nộp (~03/2027).
+  - Phần lõi của đề tài (dữ liệu, mô hình, đánh giá) không cần ra Internet. Chỉ cần khi người ngoài phải tự mở web / app.
+- **Cách làm:**
+  - API cứ chạy trong VPS như QĐ-062.
+  - Demo / chạy thử app thì dùng API ở máy như trước.
+  - Cần cho người ngoài xem thì bật link tạm `day_len_vps.py --mo-link`, xong thì `--tat-link`:
+    - dịch vụ `link` (profile `link`, container `thuctap_link`) chạy `cloudflared tunnel --url http://thuctap_api:8770`;
+    - không cần tên miền hay tài khoản; mỗi lần bật ra một địa chỉ `*.trycloudflare.com` MỚI; không cam kết ổn định;
+    - `restart: "no"`: VPS khởi động lại thì link KHÔNG tự bật, tránh mở ra Internet ngoài ý muốn;
+    - API vẫn đòi mật khẩu (dữ liệu TomTom). Script bật xong thì tự kiểm từ máy này: trang "/" phải 200, `/api/thong-tin`
+      không mật khẩu phải 401.
+  - Cần địa chỉ cố định (ngày bảo vệ) thì lúc đó mới tính: gia hạn hoặc mua tên miền khác, rồi dùng dịch vụ `tunnel` có
+    token (QĐ-062).
+- **Đã kiểm (12/12 02:40):**
+  - cú pháp script; `docker compose config` thấy 3 dịch vụ api / link / tunnel;
+  - nhận đúng địa chỉ link trong log và bỏ qua `api.trycloudflare.com`;
+  - `--trang-thai` báo "Link tam: tat"; `--tat-link` chạy được khi chưa có link; `--kiem` vẫn đạt.
+  - CHƯA bật thử `--mo-link`: đã hứa với người dùng là không mở ra Internet khi chưa được bảo. Lần bật đầu cũng là lần thử
+    thật đầu tiên.
+- **Phương án đã bỏ:**
+  - Tunnel có tên miền của đồ án: hết hạn trước khi cần dùng.
+  - Mở cổng thẳng + DNS miễn phí: phải sửa tường lửa của đồ án và lộ IP.
+- **Bổ sung (12/12 04:40, người dùng hỏi "ko đưa ra thì đưa lên đó có sài đc ko"):** dùng riêng từ máy này bằng
+  `day_len_vps.py --ham` (đường hầm SSH tới IP container, chỉ nghe 127.0.0.1:8771, không mở cổng VPS). Đã thử: "/" 200,
+  `/api/thong-tin` không mật khẩu 401 / có 200, `/api/du-bao` và `/api/tuyen` 200 trong ~1 s. Giới hạn: chỉ máy có khóa
+  SSH dùng được; app trên điện thoại vẫn cần `--mo-link`.
