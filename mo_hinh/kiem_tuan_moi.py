@@ -36,10 +36,11 @@ import numpy as np
 import pandas as pd
 
 from dac_trung import KHOANG_HO, NHAN, BangHoc
-from du_bao_moi import CAU_HINH, HET_HOC, LO_DU_BAO, goc
+from du_bao_moi import CAU_HINH, LO_DU_BAO, goc
 from ho_so_lich_su import ho_so_mo_rong
 from moc_so_sanh import RA, LichSu, danh_gia, mae_theo_ngay
 
+HET_HOC = '2026-11-26 19:45'   # mốc của mô hình giữa kỳ; du_bao_moi.HET_HOC đổi sang 02/12 19:45 từ 11/12/2026 (QĐ-061)
 DAU_MOI = pd.Timestamp('2026-12-03 00:00')        # QĐ-034: 13/11 19:45
 TEP_MH = os.path.join(RA, f'gbm_ls_qd032_hoc_toi_{pd.Timestamp(HET_HOC):%Y%m%d_%H%M}.joblib')
 TEP_MH_08_11 = os.path.join(RA, 'gbm_ls_qd032_hoc_toi_20261108_1615.joblib')   # mô hình QĐ-026 (train_giua_ky so trước/sau)
@@ -53,9 +54,9 @@ def moc(bang, lich_su, b, h, H=None):
     H = bang.H if H is None else H
     r = b['r'].to_numpy()
     ls, dung_thu = lich_su.du_bao(b, int(h))
-    vt = b.index.to_numpy()
-    dich = np.minimum(bang.fi[vt] + int(h) // 15, len(bang.khung) - 1)
-    hs = H[dich, bang.ni[vt]]
+    fi, ni = bang.vi_tri(b)            # BangHoc: theo chỉ số dòng; BangGon: theo cột khung, đoạn (QĐ-058)
+    dich = np.minimum(fi + int(h) // 15, len(bang.khung) - 1)
+    hs = H[dich, ni]
     return {'giu_nguyen': r, 'lich_su': ls, 'ho_so': np.where(np.isnan(hs), r, hs)}, dung_thu
 
 

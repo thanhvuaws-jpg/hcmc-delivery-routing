@@ -100,6 +100,23 @@ def test_ho_so_doan_khong_co_lich_su_la_nan():
     assert np.isnan(ho_so(only, khung, cat=len(khung))[o8[0], 0])  # chỉ có chính nó -> bỏ đi là hết mẫu
 
 
+def test_ho_so_theo_thu():
+    """Hồ sơ theo TỪNG THỨ (QĐ-051): chỉ lấy cùng thứ, vẫn bỏ chính khung học, khung kiểm tra không đóng góp."""
+    khung, R, o8 = _chuoi_tuan()
+    H7 = ho_so(R, khung, cat=len(khung), theo_thu=True)
+    assert H7[o8[0], 0] == pytest.approx(0.8, abs=1e-5)     # thứ Hai ngày 1: thứ Hai còn lại chỉ có ngày 8
+    assert H7[o8[5], 0] == pytest.approx(1.3, abs=1e-5)     # thứ Bảy ngày 6: thứ Bảy còn lại là ngày 13
+    cat = int(o8[7])                                         # học ngày 1..7
+    H7k = ho_so(R, khung, cat=cat, theo_thu=True)
+    assert H7k[o8[7], 0] == pytest.approx(0.1, abs=1e-5)    # ngày 8 (kiểm tra, thứ Hai): thứ Hai phần học = ngày 1
+    assert np.isnan(H7k[o8[1], 0])                           # ngày 2 là thứ Ba duy nhất phần học -> bỏ chính nó là hết
+    R2 = R.copy()
+    R2[cat:, 0] = 0.99
+    assert np.array_equal(ho_so(R2, khung, cat=cat, theo_thu=True), H7k, equal_nan=True)
+    Hm = ho_so_mo_rong(R, khung, cat=cat, them=4, theo_thu=True)
+    assert np.array_equal(Hm[:len(khung)], H7k, equal_nan=True)
+
+
 def test_ho_so_mo_rong_co_gio_dich_sau_khung_cuoi():
     """Khung cuối dữ liệu (dự báo "bây giờ") vẫn có hồ sơ ở giờ đích; phần trong dữ liệu không đổi (QĐ-029 mục 6)."""
     khung, R, o8 = _chuoi_tuan()
