@@ -1,0 +1,1296 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Né Kẹt 0.3 · xem trước giao diện</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap">
+<!--
+  Bản xem trước giao diện app Né Kẹt 0.3 (QĐ-069, 12/12/2026). Mở thẳng bằng trình duyệt.
+  Số liệu thật: chuyến Chợ Bến Thành → ĐH Bách khoa 17:45 thứ Tư 25/11/2026 (thiet_ke_app/ra/so.json, QĐ-038, QĐ-041);
+  câu trả lời thật của trợ lý luật (Haiku 4.5, bản hướng dẫn hd3, du_lieu/luat/tra_loi_claude_haiku-4.5_hd3.jsonl);
+  nguyên văn Điều 7 Nghị định 168/2024/NĐ-CP. Nền bản đồ là hình minh họa, KHÔNG dùng dữ liệu TomTom.
+-->
+<style>
+:root{
+  --trang-nen:#E9E5DC; --trang-chu:#14213D; --trang-phu:#4B5568; --vo:#0B1020;
+  --nen:#F4F1EA; --mat:#FFFFFF; --kinh:rgba(255,255,255,.80); --vien-kinh:rgba(255,255,255,.65);
+  --vien:#E4DED2; --vien2:#D6CFC1;
+  --muc:#14213D; --muc-phu:#4B5568; --muc-mo:#646C7C;
+  --nhan:#1846C8; --nhan-dam:#0E2C86; --nhan-nhat:#E8EEFC; --tren-nhan:#FFFFFF;
+  --thong:#2E9E5B; --dong:#E8A23A; --ket:#D23B2E;
+  --pro-a:#7B5CFF; --pro-b:#1846C8; --pro-nhat:#EFEBFF;
+  --the-re:#14213D;
+  --bd-nen:#EEEAE0; --bd-duong:#FFFFFF; --bd-vien:#DCD5C6; --bd-nuoc:#C6DEE8; --bd-cay:#D5E7CC; --bd-chu:#7D8494;
+  --tuyen-khac:#97A0B1;
+  --bong:0 12px 32px rgba(20,33,61,.13),0 2px 6px rgba(20,33,61,.07);
+  --bong-nho:0 2px 10px rgba(20,33,61,.10);
+  --lo-xo:cubic-bezier(.18,1.25,.4,1); --em:cubic-bezier(.2,.8,.2,1);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --trang-nen:#070B14; --trang-chu:#E6EBF5; --trang-phu:#9AA4B8;
+    --nen:#0C1424; --mat:#141E33; --kinh:rgba(20,30,51,.78); --vien-kinh:rgba(255,255,255,.08);
+    --vien:#24304A; --vien2:#2E3B58; --muc:#EEF2FA; --muc-phu:#B3BCCF; --muc-mo:#8E98AE;
+    --nhan:#5B8CFF; --nhan-dam:#3D6FF0; --nhan-nhat:#1B2848; --tren-nhan:#06102A;
+    --thong:#3CC074; --dong:#F2B14E; --ket:#F05A4B; --pro-nhat:#231C46; --the-re:#1B2742;
+    --bd-nen:#0F1A2E; --bd-duong:#22304C; --bd-vien:#0A1222; --bd-nuoc:#0F2E47; --bd-cay:#11302A; --bd-chu:#6F7A92;
+    --tuyen-khac:#56627F; --bong:0 12px 32px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.35); --bong-nho:0 2px 10px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"], .toi{
+  --trang-nen:#070B14; --trang-chu:#E6EBF5; --trang-phu:#9AA4B8;
+  --nen:#0C1424; --mat:#141E33; --kinh:rgba(20,30,51,.78); --vien-kinh:rgba(255,255,255,.08);
+  --vien:#24304A; --vien2:#2E3B58; --muc:#EEF2FA; --muc-phu:#B3BCCF; --muc-mo:#8E98AE;
+  --nhan:#5B8CFF; --nhan-dam:#3D6FF0; --nhan-nhat:#1B2848; --tren-nhan:#06102A;
+  --thong:#3CC074; --dong:#F2B14E; --ket:#F05A4B; --pro-nhat:#231C46; --the-re:#1B2742;
+  --bd-nen:#0F1A2E; --bd-duong:#22304C; --bd-vien:#0A1222; --bd-nuoc:#0F2E47; --bd-cay:#11302A; --bd-chu:#6F7A92;
+  --tuyen-khac:#56627F; --bong:0 12px 32px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.35); --bong-nho:0 2px 10px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--trang-nen);color:var(--trang-chu);font-family:'Lexend',system-ui,-apple-system,'Segoe UI',sans-serif;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+button,input{font-family:inherit}
+.dau-trang{max-width:1520px;margin:0 auto;padding:36px 0 8px;display:flex;flex-wrap:wrap;gap:20px 32px;align-items:flex-end;justify-content:space-between}
+.dau-trang h1{margin:0;font-size:30px;font-weight:600;letter-spacing:-.02em;text-wrap:balance;display:flex;align-items:center;gap:12px}
+.dau-trang p{margin:8px 0 0;max-width:68ch;color:var(--trang-phu);font-size:14px;line-height:1.6}
+.dieu-khien{display:flex;gap:16px;flex-wrap:wrap}
+.nhom-nut{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--trang-phu)}
+.nhom-nut span{margin-right:4px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;font-size:11px}
+.nhom-nut button{height:34px;padding:0 14px;border-radius:10px;border:1px solid color-mix(in srgb,var(--trang-phu) 30%,transparent);background:transparent;color:var(--trang-chu);font-size:13px;cursor:pointer}
+.nhom-nut button[aria-pressed="true"]{background:var(--trang-chu);color:var(--trang-nen);border-color:var(--trang-chu)}
+main{max-width:1520px;margin:0 auto}
+.nhom{padding-top:44px}
+.nhom>h2{margin:0 0 6px;font-size:20px;font-weight:600;letter-spacing:-.01em}
+.nhom>p{margin:0 0 26px;color:var(--trang-phu);font-size:14px;max-width:72ch;line-height:1.55}
+.hang{display:flex;flex-wrap:wrap;gap:56px 44px}
+.may{margin:0;display:flex;flex-direction:column;gap:16px;align-items:flex-start}
+.may figcaption{font-size:13px;color:var(--trang-phu);padding-left:6px;max-width:360px;line-height:1.45}
+.may figcaption b{color:var(--trang-chu);font-weight:600;margin-right:6px}
+
+/* ---------- khung điện thoại ---------- */
+.man{position:relative;width:360px;height:760px;border-radius:34px;overflow:hidden;background:var(--nen);color:var(--muc);
+  box-shadow:0 0 0 8px var(--vo),0 30px 60px rgba(10,16,32,.30);isolation:isolate;font-size:15px;line-height:1.4;flex:none}
+.man svg.ic{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.man svg.ic.nho{width:18px;height:18px}
+.ban-do{position:absolute;inset:0;overflow:hidden}
+.ban-do>svg{position:absolute;left:0;top:0;width:360px;height:760px;overflow:visible}
+.kinh{background:var(--kinh);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);border:1px solid var(--vien-kinh)}
+.the{background:var(--mat);border-radius:22px;box-shadow:var(--bong)}
+.nut{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:54px;border-radius:17px;border:0;background:var(--nhan);color:var(--tren-nhan);
+  font-size:16px;font-weight:600;cursor:pointer;box-shadow:0 10px 22px color-mix(in srgb,var(--nhan) 32%,transparent);transition:transform .14s var(--em),box-shadow .2s}
+.nut:active,.nut-phu:active,.chip:active,.nut-tron:active{transform:scale(.96)}
+.nut-phu{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:54px;border-radius:17px;border:0;background:var(--nhan-nhat);color:var(--nhan);font-size:16px;font-weight:600;cursor:pointer;transition:transform .14s var(--em)}
+.nut-vien{background:transparent;border:1.5px solid var(--vien2);color:var(--muc)}
+.lien-ket{background:none;border:0;padding:0;color:var(--nhan);font-weight:500;font-size:14px;cursor:pointer}
+.chip{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;background:var(--mat);border:1px solid var(--vien);font-size:13px;font-weight:500;color:var(--muc);white-space:nowrap;cursor:pointer;transition:transform .14s var(--em),background .2s}
+.chip.kinh{background:var(--kinh)}
+.chip svg.ic{width:16px;height:16px}
+.nut-tron{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;border:0;color:var(--muc);cursor:pointer;box-shadow:var(--bong-nho);transition:transform .14s var(--em)}
+.nhan-nho{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muc-mo)}
+.phu{font-size:13px;color:var(--muc-phu)}
+.mo{font-size:12px;color:var(--muc-mo);line-height:1.5}
+.so{font-variant-numeric:tabular-nums}
+.tren{position:absolute;inset:0;padding:54px 20px 24px;display:flex;flex-direction:column}
+.quay-lai{width:44px;height:44px;border-radius:14px;border:1px solid var(--vien);background:var(--mat);color:var(--muc);display:grid;place-items:center;cursor:pointer}
+h3.tieu{margin:0;font-size:27px;font-weight:600;letter-spacing:-.02em;line-height:1.15;text-wrap:balance}
+
+/* nhãn PRO ánh kim */
+.nhan-pro{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:7px;color:#fff;font-size:11px;font-weight:700;letter-spacing:.09em;
+  background:linear-gradient(110deg,var(--pro-a) 0%,var(--pro-b) 38%,#A9C2FF 50%,var(--pro-b) 62%,var(--pro-a) 100%);background-size:260% 100%;animation:anh-kim 3.4s linear infinite}
+.nhan-pro svg.ic{width:12px;height:12px;stroke-width:2.4}
+@keyframes anh-kim{from{background-position:100% 0}to{background-position:-160% 0}}
+
+/* ảnh đại diện có vòng PRO */
+.dai-dien{position:relative;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--nhan-nhat);color:var(--nhan);flex:none}
+.dai-dien.pro::before{content:"";position:absolute;inset:-3px;border-radius:50%;z-index:-1;background:conic-gradient(var(--pro-a),var(--pro-b),#A9C2FF,var(--pro-a));animation:quay 5s linear infinite}
+.dai-dien.pro::after{content:"";position:absolute;inset:-1px;border-radius:50%;z-index:-1;background:var(--mat)}
+.dai-dien.lon{width:76px;height:76px}
+.dai-dien.lon svg.ic{width:34px;height:34px}
+@keyframes quay{to{transform:rotate(1turn)}}
+
+/* thanh điều hướng dưới */
+.dieu-huong{position:absolute;left:0;right:0;bottom:0;height:78px;padding:8px 8px 14px;display:grid;grid-template-columns:repeat(4,1fr);border-left:0;border-right:0;border-bottom:0;z-index:5}
+.muc-dh{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:500;color:var(--muc-mo);background:none;border:0;cursor:pointer}
+.muc-dh .o-bt{width:58px;height:30px;border-radius:15px;display:grid;place-items:center;transition:background .35s var(--em),transform .35s var(--lo-xo)}
+.muc-dh[aria-current="page"]{color:var(--nhan);font-weight:600}
+.muc-dh[aria-current="page"] .o-bt{background:var(--nhan-nhat)}
+.hien .muc-dh[aria-current="page"] .o-bt{animation:nay .6s var(--lo-xo)}
+@keyframes nay{0%{transform:scale(.6)}100%{transform:scale(1)}}
+
+/* đoạn phân chia */
+.phan-doan{display:flex;background:var(--nen);border-radius:12px;padding:3px;gap:2px}
+.phan-doan button{flex:1;height:30px;padding:0 10px;border-radius:9px;border:0;background:transparent;color:var(--muc-phu);font-size:12px;font-weight:500;cursor:pointer;transition:background .25s,color .25s,box-shadow .25s;white-space:nowrap}
+.phan-doan button[aria-pressed="true"]{background:var(--mat);color:var(--muc);box-shadow:0 1px 4px rgba(0,0,0,.14)}
+
+/* thanh tỉ lệ kẹt / đông / thông — 3 màu này CHỈ dùng cho đường */
+.thanh-ket{display:flex;height:10px;border-radius:6px;overflow:hidden;gap:2px;background:var(--nen)}
+.thanh-ket span{height:100%;width:0;transition:width 1s var(--em)}
+.hien .thanh-ket span{width:var(--w)}
+.cham{width:9px;height:9px;border-radius:3px;display:inline-block;flex:none}
+
+/* vòng lượt */
+.vong{width:100%;height:100%;transform:rotate(-90deg)}
+.vong circle{fill:none;stroke-width:3.6}
+.vong .nen-v{stroke:var(--vien)}
+.vong .chay{stroke:var(--nhan);stroke-linecap:round;stroke-dasharray:100px;stroke-dashoffset:100px;transition:stroke-dashoffset 1.1s var(--em)}
+.hien .vong .chay{stroke-dashoffset:calc((100 - var(--p)) * 1px)}
+
+/* chuyển động */
+.len{opacity:0;transform:translateY(14px)}
+.hien .len{animation:len .62s var(--em) var(--tre,0ms) forwards}
+@keyframes len{to{opacity:1;transform:none}}
+.tam-len{transform:translateY(110%)}
+.hien .tam-len{animation:tam .8s var(--lo-xo) var(--tre,150ms) forwards}
+@keyframes tam{to{transform:none}}
+.ve-dan{stroke-dasharray:var(--L,2000);stroke-dashoffset:var(--L,2000)}
+.hien .ve-dan{animation:ve 1.7s cubic-bezier(.6,.05,.2,1) var(--tre,250ms) forwards}
+@keyframes ve{to{stroke-dashoffset:0}}
+.nhip{transform-box:fill-box;transform-origin:center;animation:nhip 2s ease-out infinite}
+@keyframes nhip{0%{transform:scale(.6);opacity:.55}100%{transform:scale(2.6);opacity:0}}
+.xuong{border-radius:8px;background:linear-gradient(90deg,var(--nen) 25%,var(--vien) 50%,var(--nen) 75%);background-size:200% 100%;animation:anh 1.4s linear infinite}
+@keyframes anh{from{background-position:200% 0}to{background-position:-200% 0}}
+.con-tro{display:inline-block;width:2px;height:1.1em;background:var(--nhan);vertical-align:-3px;margin-left:1px;animation:nhay-tro 1s steps(1) infinite}
+@keyframes nhay-tro{50%{opacity:0}}
+
+:root[data-motion="giam"] *, :root[data-motion="giam"] *::before{animation:none!important;transition:none!important}
+:root[data-motion="giam"] .len{opacity:1;transform:none}
+:root[data-motion="giam"] .tam-len{transform:none}
+:root[data-motion="giam"] .ve-dan{stroke-dashoffset:0}
+:root[data-motion="giam"] .thanh-ket span{width:var(--w)}
+:root[data-motion="giam"] .vong .chay{stroke-dashoffset:calc((100 - var(--p)) * 1px)}
+@media (prefers-reduced-motion: reduce){
+  *, *::before{animation:none!important;transition:none!important}
+  .len{opacity:1;transform:none} .tam-len{transform:none} .ve-dan{stroke-dashoffset:0}
+  .thanh-ket span{width:var(--w)} .vong .chay{stroke-dashoffset:calc((100 - var(--p)) * 1px)}
+}
+
+/* ---------- 01 khởi động ---------- */
+.kd .ban-do{opacity:.55}
+.kd .lop-mo{position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--nen) 30%,transparent) 0%,var(--nen) 58%)}
+.kd .giua{position:absolute;left:0;right:0;top:150px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;padding:0 30px}
+.logo-lon{width:96px;height:96px;filter:drop-shadow(0 16px 30px rgba(20,33,61,.28))}
+.logo-lon .duong-logo{stroke-dasharray:40;stroke-dashoffset:40}
+.hien .logo-lon .duong-logo{animation:ve-logo 1.2s var(--em) .3s forwards}
+@keyframes ve-logo{to{stroke-dashoffset:0}}
+.logo-lon .cham-logo{transform-box:fill-box;transform-origin:center;transform:scale(0)}
+.hien .logo-lon .cham-logo{animation:bat 0.6s var(--lo-xo) 1.3s forwards}
+@keyframes bat{to{transform:scale(1)}}
+:root[data-motion="giam"] .logo-lon .duong-logo{stroke-dashoffset:0} :root[data-motion="giam"] .logo-lon .cham-logo{transform:none}
+.kd h3{margin:6px 0 0;font-size:40px;font-weight:700;letter-spacing:-.035em}
+.kd .khau-hieu{margin:0;font-size:16px;color:var(--muc-phu);line-height:1.5;max-width:26ch}
+.kd .diem-manh{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:10px}
+.kd .duoi{position:absolute;left:20px;right:20px;bottom:30px;display:flex;flex-direction:column;gap:12px;align-items:center}
+
+/* ---------- form ---------- */
+.o-nhap{display:flex;align-items:center;gap:10px;height:56px;border-radius:17px;border:1.5px solid var(--vien2);background:var(--mat);padding:0 14px;transition:border-color .2s,box-shadow .2s}
+.o-nhap.dang-go{border-color:var(--nhan);box-shadow:0 0 0 4px color-mix(in srgb,var(--nhan) 16%,transparent)}
+.o-nhap input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--muc);font-size:16px;letter-spacing:.02em}
+.o-nhap input::placeholder{color:var(--muc-mo)}
+.o-nhap .dau-so{display:flex;align-items:center;gap:6px;padding-right:10px;margin-right:2px;border-right:1px solid var(--vien);font-weight:600;font-size:15px}
+.nhan-o{font-size:13px;font-weight:500;color:var(--muc-phu);margin-bottom:8px;display:block}
+.do-manh{display:flex;gap:4px;margin-top:10px}
+.do-manh i{flex:1;height:4px;border-radius:2px;background:var(--vien)}
+.do-manh i.co{background:var(--nhan)}
+.hop-tin{display:flex;gap:12px;padding:14px;border-radius:16px;background:var(--nhan-nhat);color:var(--muc);font-size:13px;line-height:1.5}
+.hop-tin svg.ic{color:var(--nhan)}
+.o-otp{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.o-otp span{height:58px;border-radius:15px;border:1.5px solid var(--vien2);background:var(--mat);display:grid;place-items:center;font-size:24px;font-weight:600;transition:border-color .2s,transform .3s var(--lo-xo),background .3s}
+.o-otp span.co{border-color:var(--nhan);transform:translateY(-3px)}
+.o-otp.xong span{border-color:var(--nhan);background:var(--nhan-nhat);transform:none}
+.ma-demo{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;border:1.5px dashed color-mix(in srgb,var(--pro-a) 55%,transparent);background:var(--pro-nhat);font-size:13px;color:var(--muc)}
+.ma-demo b{letter-spacing:.14em;font-weight:600}
+
+/* ---------- trang chủ ---------- */
+.thanh-tim{position:absolute;top:52px;left:14px;right:14px;height:58px;border-radius:20px;display:flex;align-items:center;gap:12px;padding:0 9px 0 16px;box-shadow:var(--bong);z-index:3}
+.thanh-tim .goi-y{flex:1;font-size:16px;font-weight:500;color:var(--muc-phu)}
+.hang-chip{position:absolute;top:122px;left:14px;right:0;display:flex;gap:8px;overflow:hidden;z-index:3}
+.cot-nut{position:absolute;right:14px;top:176px;display:flex;flex-direction:column;gap:10px;z-index:3}
+.tam-chu{position:absolute;left:10px;right:10px;bottom:88px;padding:10px 16px 16px;z-index:4}
+.tay-nam{width:38px;height:4px;border-radius:2px;background:var(--vien2);margin:0 auto 12px}
+.ba-so{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 12px}
+.ba-so .nhan-so{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muc-phu);font-weight:500}
+.ba-so .gt{font-size:26px;font-weight:600;letter-spacing:-.02em;margin-top:2px}
+.ba-so .gt small{font-size:14px;font-weight:500;color:var(--muc-phu);margin-left:1px}
+
+/* ---------- tìm ---------- */
+.dong-kq{display:flex;align-items:center;gap:14px;padding:12px 4px;border-bottom:1px solid var(--vien)}
+.dong-kq:last-child{border-bottom:0}
+.o-bieu{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--nhan-nhat);color:var(--nhan);flex:none}
+.o-bieu.xam{background:var(--nen);color:var(--muc-phu)}
+.dong-kq .ten{font-size:15px;font-weight:500}
+.dong-kq .ten mark{background:none;color:var(--nhan);font-weight:600}
+
+/* ---------- chọn tuyến ---------- */
+.the-hanh-trinh{position:absolute;top:50px;left:12px;right:12px;border-radius:20px;padding:10px 10px 10px 14px;display:flex;align-items:center;gap:12px;box-shadow:var(--bong);z-index:3}
+.hai-diem{flex:1;display:flex;flex-direction:column;gap:2px;position:relative;padding-left:20px}
+.hai-diem::before{content:"";position:absolute;left:5px;top:12px;bottom:12px;width:2px;background:repeating-linear-gradient(var(--muc-mo) 0 3px,transparent 3px 6px)}
+.hai-diem .diem{position:relative;font-size:14px;font-weight:500;height:24px;display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hai-diem .diem::before{content:"";position:absolute;left:-20px;width:12px;height:12px;border-radius:50%;border:3px solid var(--nhan);background:var(--mat);box-sizing:border-box}
+.hai-diem .diem.den::before{border-radius:3px;background:var(--muc);border-color:var(--muc)}
+.tam-tuyen{position:absolute;left:0;right:0;bottom:0;top:306px;border-radius:28px 28px 0 0;padding:10px 14px 16px;display:flex;flex-direction:column;gap:10px;z-index:4}
+.tam-tuyen .chip{height:30px;padding:0 10px;font-size:12px;gap:5px}
+.the-tuyen{border:1.5px solid var(--vien);border-radius:18px;padding:11px 14px;display:flex;flex-direction:column;gap:8px;background:var(--mat);cursor:pointer;transition:border-color .25s,box-shadow .25s,transform .2s var(--em);text-align:left;color:var(--muc);width:100%}
+.the-tuyen[aria-pressed="true"]{border-color:var(--nhan);box-shadow:0 0 0 4px color-mix(in srgb,var(--nhan) 13%,transparent)}
+.the-tuyen .dong1{display:flex;align-items:baseline;gap:8px}
+.the-tuyen .phut{font-size:22px;font-weight:600;letter-spacing:-.02em}
+.the-tuyen .phut small{font-size:13px;font-weight:500;color:var(--muc-phu)}
+.the-tuyen .loai{font-size:12px;font-weight:600;padding:3px 8px;border-radius:7px;background:var(--nen);color:var(--muc-phu)}
+.the-tuyen[aria-pressed="true"] .loai{background:var(--nhan);color:var(--tren-nhan)}
+.the-tuyen .chi-tiet{display:flex;gap:12px;font-size:12px;color:var(--muc-phu);flex-wrap:wrap}
+.the-tuyen .chi-tiet span{display:inline-flex;align-items:center;gap:5px}
+.the-tuyen .giai-thich{font-size:12px;color:var(--nhan);display:flex;gap:6px;align-items:flex-start;line-height:1.45}
+.the-tuyen:not([aria-pressed="true"]) .an-khi-bo{display:none}
+
+/* ---------- dẫn đường ---------- */
+.dd .ban-do>svg{transform-origin:204px 471.5px;transform:translate(-24px,128px) perspective(520px) rotateX(54deg) scale(2.3) rotate(115.5deg)}
+.dd .suong{position:absolute;left:0;right:0;top:0;height:330px;background:linear-gradient(var(--nen) 34%,color-mix(in srgb,var(--nen) 0%,transparent));z-index:1;pointer-events:none}
+.the-re{position:absolute;top:48px;left:12px;right:12px;border-radius:26px;padding:16px 16px 14px;background:var(--the-re);color:#fff;box-shadow:0 18px 40px rgba(10,18,40,.35);z-index:3}
+.the-re .dong-chinh{display:flex;gap:14px;align-items:center}
+.o-re{width:68px;height:68px;border-radius:20px;background:rgba(255,255,255,.12);display:grid;place-items:center;flex:none}
+.o-re svg.ic{width:42px;height:42px;stroke-width:2.6}
+.hien .o-re svg.ic{animation:nhich 1.8s ease-in-out infinite}
+@keyframes nhich{0%,100%{transform:none}50%{transform:translate(3px,-3px)}}
+.the-re .met{font-size:36px;font-weight:600;letter-spacing:-.03em;line-height:1}
+.the-re .met small{font-size:18px;font-weight:500;opacity:.8;margin-left:2px}
+.the-re .lenh{font-size:16px;font-weight:500;margin-top:4px;line-height:1.3}
+.the-re .sau-do{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:11px;border-top:1px solid rgba(255,255,255,.14);font-size:13px;opacity:.82}
+.the-truoc{position:absolute;top:212px;left:12px;right:12px;border-radius:18px;padding:11px 14px;z-index:3;box-shadow:var(--bong-nho)}
+.dai-truoc{position:relative;height:8px;border-radius:4px;background:var(--vien);margin:8px 0 6px;overflow:hidden}
+.dai-truoc i{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--ket)}
+.thanh-den{position:absolute;left:12px;right:12px;bottom:16px;height:86px;border-radius:24px;display:flex;align-items:center;gap:12px;padding:0 12px;box-shadow:var(--bong);z-index:3}
+.thanh-den .giua{flex:1;text-align:center}
+.thanh-den .gio{font-size:28px;font-weight:600;letter-spacing:-.02em;line-height:1}
+.nut-ket-thuc{height:46px;padding:0 16px;border-radius:15px;border:0;background:var(--muc);color:var(--nen);font-weight:600;font-size:14px;cursor:pointer}
+.the-doi{position:absolute;left:10px;right:10px;bottom:12px;border-radius:28px;padding:18px 18px 16px;z-index:4}
+.the-doi .so-lon{font-size:34px;font-weight:600;letter-spacing:-.03em;line-height:1.05}
+.so-sanh{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.so-sanh>div{padding:10px 12px;border-radius:14px;background:var(--nen)}
+.so-sanh>div.moi{background:var(--nhan-nhat)}
+.so-sanh b{display:block;font-size:18px;font-weight:600;margin-top:2px}
+.hai-nut{display:grid;grid-template-columns:1fr 1.25fr;gap:10px}
+
+/* ---------- đã đến ---------- */
+.dau-tich{width:84px;height:84px}
+.dau-tich circle{fill:var(--nhan-nhat);stroke:var(--nhan);stroke-width:3;stroke-dasharray:240;stroke-dashoffset:240}
+.dau-tich path{fill:none;stroke:var(--nhan);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40}
+.hien .dau-tich circle{animation:ve-tich .8s var(--em) .2s forwards}
+.hien .dau-tich path{animation:ve-tich .5s var(--em) .85s forwards}
+@keyframes ve-tich{to{stroke-dashoffset:0}}
+:root[data-motion="giam"] .dau-tich circle, :root[data-motion="giam"] .dau-tich path{stroke-dashoffset:0}
+.luoi-so{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}
+.luoi-so>div{padding:12px 10px;border-radius:16px;background:var(--nen);text-align:center}
+.luoi-so b{display:block;font-size:22px;font-weight:600;letter-spacing:-.02em}
+
+/* ---------- trợ lý ---------- */
+.dau-chat{position:absolute;top:0;left:0;right:0;padding:48px 16px 10px;display:flex;align-items:center;gap:12px;z-index:3;border-top:0;border-left:0;border-right:0}
+.ai-dai-dien{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--nhan),var(--pro-a));box-shadow:0 8px 18px color-mix(in srgb,var(--nhan) 35%,transparent);flex:none}
+.o-luot{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:999px;background:var(--nen);font-size:12px;font-weight:600}
+.o-luot .vong-nho{width:28px;height:28px;position:relative}
+.o-luot .vong-nho span{position:absolute;inset:0;display:grid;place-items:center;font-size:10px;font-weight:700}
+.thanh-che-do{position:absolute;top:106px;left:16px;right:16px;z-index:3}
+.tin{position:absolute;top:150px;left:0;right:0;bottom:140px;overflow-y:auto;padding:6px 14px 18px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth;scrollbar-width:none}
+.tin::-webkit-scrollbar{display:none}
+.bong-ng{align-self:flex-end;max-width:82%;padding:11px 14px;border-radius:20px 20px 6px 20px;background:var(--nhan);color:var(--tren-nhan);font-size:14.5px;line-height:1.45;box-shadow:0 6px 16px color-mix(in srgb,var(--nhan) 25%,transparent);animation:vao .45s var(--lo-xo)}
+.bong-ai{align-self:flex-start;max-width:92%;padding:13px 14px;border-radius:20px 20px 20px 6px;background:var(--mat);box-shadow:var(--bong-nho);font-size:14.5px;line-height:1.55;animation:vao .45s var(--lo-xo)}
+@keyframes vao{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+.so-dan{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;margin:0 1px;border-radius:6px;border:0;background:var(--nhan-nhat);color:var(--nhan);font-size:11px;font-weight:700;vertical-align:1px;cursor:pointer;font-family:inherit}
+.nguon{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.the-nguon{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:6px 10px 6px 6px;border-radius:10px;border:1px solid var(--vien);background:var(--nen);font-size:12px;color:var(--muc);cursor:pointer;text-align:left}
+.the-nguon b{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:5px;background:var(--nhan);color:var(--tren-nhan);font-size:10px;flex:none}
+.luu-y{margin-top:10px;font-size:11.5px;color:var(--muc-mo);display:flex;gap:6px;line-height:1.45}
+.dang-go{display:inline-flex;gap:5px;padding:4px 2px}
+.dang-go i{width:7px;height:7px;border-radius:50%;background:var(--muc-mo);animation:go 1.2s infinite}
+.dang-go i:nth-child(2){animation-delay:.15s}.dang-go i:nth-child(3){animation-delay:.3s}
+@keyframes go{0%,60%,100%{transform:none;opacity:.45}30%{transform:translateY(-5px);opacity:1}}
+.goi-y-chat{position:absolute;left:0;right:0;bottom:84px;padding:0 14px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;z-index:3}
+.goi-y-chat::-webkit-scrollbar{display:none}
+.o-hoi{position:absolute;left:12px;right:12px;bottom:16px;height:58px;border-radius:20px;display:flex;align-items:center;gap:10px;padding:0 7px 0 16px;box-shadow:var(--bong);z-index:3}
+.o-hoi input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--muc);font-size:15px}
+.o-hoi input::placeholder{color:var(--muc-mo)}
+.nut-gui{width:44px;height:44px;border-radius:15px;border:0;background:var(--nhan);color:var(--tren-nhan);display:grid;place-items:center;cursor:pointer}
+.man-mo{position:absolute;inset:0;background:rgba(6,10,22,.42);z-index:6;opacity:0;pointer-events:none;transition:opacity .3s}
+.man-mo.mo-ra{opacity:1;pointer-events:auto}
+.tam-dan{position:absolute;left:0;right:0;bottom:0;max-height:82%;overflow-y:auto;border-radius:28px 28px 0 0;padding:10px 18px 22px;background:var(--mat);z-index:7;transform:translateY(105%);transition:transform .55s var(--lo-xo);scrollbar-width:none}
+.tam-dan.mo-ra,.tam-dan.luon-mo{transform:none}
+.tam-dan::-webkit-scrollbar{display:none}
+.doan-luat{margin-top:12px;padding:14px;border-radius:16px;background:var(--nen);font-size:13.5px;line-height:1.6}
+.doan-luat p{margin:0 0 8px}
+.doan-luat p:last-child{margin:0}
+.doan-luat p.sang{background:color-mix(in srgb,var(--nhan) 13%,transparent);margin-left:-8px;margin-right:-8px;padding:6px 8px;border-radius:10px;box-shadow:inset 3px 0 0 var(--nhan)}
+.kem-theo{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:4px 9px;border-radius:8px;background:var(--mat);border:1px solid var(--vien);font-size:12px;font-weight:500;color:var(--muc)}
+.kem-theo svg.ic{width:14px;height:14px;color:var(--nhan)}
+.bao-het{display:flex;gap:12px;padding:14px;border-radius:18px;background:var(--nhan-nhat);font-size:13px;line-height:1.5}
+.the-pro{position:relative;padding:16px;border-radius:20px;background:var(--mat);box-shadow:var(--bong-nho)}
+.the-pro::before{content:"";position:absolute;inset:0;border-radius:20px;padding:1.5px;background:linear-gradient(120deg,var(--pro-a),var(--pro-b),#A9C2FF);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+
+/* ---------- tài khoản ---------- */
+.dong-cd{display:flex;align-items:center;gap:14px;padding:13px 2px;border-bottom:1px solid var(--vien);font-size:15px}
+.dong-cd:last-child{border-bottom:0}
+.dong-cd .o-bieu{width:38px;height:38px;border-radius:12px}
+.cong-tac{width:46px;height:28px;border-radius:14px;background:var(--nhan);position:relative;flex:none}
+.cong-tac::after{content:"";position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.hai-vong{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.o-vong{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:14px 10px 12px;border-radius:18px;background:var(--nen)}
+.o-vong .vong-to{width:52px;height:52px;position:relative;flex:none}
+.o-vong .vong-to span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:700}
+.bang-goi{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.bang-goi th{font-size:12px;font-weight:600;color:var(--muc-phu);text-align:center;padding:0 4px 10px}
+.bang-goi th:first-child{text-align:left}
+.bang-goi td{padding:9px 4px;border-top:1px solid var(--vien);text-align:center;font-weight:500}
+.bang-goi td:first-child{text-align:left;color:var(--muc-phu);font-weight:400}
+.bang-goi td.cot-pro{color:var(--nhan);font-weight:600}
+.bang-goi svg.ic{width:18px;height:18px;vertical-align:-4px}
+
+/* ---------- ghi chú thiết kế ---------- */
+.ghi-chu{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+.khoi-gc{padding:22px;border-radius:22px;background:color-mix(in srgb,var(--trang-chu) 5%,transparent);border:1px solid color-mix(in srgb,var(--trang-chu) 10%,transparent);min-width:0}
+.khoi-gc h3{margin:0 0 12px;font-size:15px;font-weight:600}
+.khoi-gc ul{margin:0;padding-left:18px;color:var(--trang-phu);font-size:13.5px;line-height:1.65}
+.mau-o{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.mau-o div{font-size:11.5px;color:var(--trang-phu);line-height:1.4}
+.mau-o i{display:block;height:44px;border-radius:12px;margin-bottom:6px;border:1px solid color-mix(in srgb,var(--trang-chu) 12%,transparent)}
+@media (max-width:420px){
+  .man{transform:scale(.88);transform-origin:top left;margin-bottom:-91px;margin-right:-43px}
+  .dau-trang h1{font-size:24px}
+}
+</style>
+</head>
+<body>
+
+<!-- ======= kho biểu tượng + bản đồ minh họa dùng chung ======= -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="g-pro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7B5CFF"/><stop offset=".55" stop-color="#1846C8"/><stop offset="1" stop-color="#A9C2FF"/></linearGradient>
+    <pattern id="luoi" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(-18)">
+      <path d="M0 0H22M0 0V22" stroke="rgba(130,134,150,.16)" stroke-width="1.3" fill="none"/>
+    </pattern>
+    <g id="ban-do">
+      <rect x="-500" y="-500" width="1400" height="1800" style="fill:var(--bd-nen)"/>
+      <rect x="-500" y="-500" width="1400" height="1800" fill="url(#luoi)"/>
+      <rect x="150" y="176" width="64" height="46" rx="12" style="fill:var(--bd-cay)"/>
+      <rect x="292" y="498" width="52" height="40" rx="10" style="fill:var(--bd-cay)"/>
+      <rect x="18" y="600" width="72" height="42" rx="11" style="fill:var(--bd-cay)"/>
+      <rect x="44" y="96" width="46" height="34" rx="9" style="fill:var(--bd-cay)"/>
+      <path d="M-30 716 C60 692 120 734 200 710 S330 652 400 672" style="fill:none;stroke:var(--bd-nuoc);stroke-width:22;stroke-linecap:round"/>
+      <g style="fill:none;stroke:var(--bd-vien);stroke-width:11.5;stroke-linecap:round;stroke-linejoin:round">
+        <path d="M-40 570 C80 520 160 470 240 455 S330 430 400 395"/>
+        <path d="M30 -40 C70 120 95 260 120 380 S150 600 175 800"/>
+        <path d="M400 245 C300 280 220 300 140 320 S40 345 -40 362"/>
+        <path d="M250 -40 C245 120 255 260 270 380 S300 620 312 800"/>
+        <path d="M-40 195 C60 230 140 260 210 330 S300 470 400 565"/>
+        <path d="M115 800 C160 680 210 600 260 540 S330 470 400 452"/>
+        <path d="M-40 452 C60 440 120 420 180 400 S300 360 400 338"/>
+        <path d="M180 -40 C175 100 185 200 195 300 S205 520 215 800"/>
+        <path d="M262 455 C225 458 185 480 138 503 C128 470 122 420 118 372 L112 332"/>
+        <path d="M262 455 C255 400 250 330 235 300 C190 312 150 318 112 332"/>
+        <path d="M262 455 C220 420 170 380 140 350 L112 332"/>
+      </g>
+      <g style="fill:none;stroke:var(--bd-duong);stroke-width:8.5;stroke-linecap:round;stroke-linejoin:round">
+        <path d="M-40 570 C80 520 160 470 240 455 S330 430 400 395"/>
+        <path d="M30 -40 C70 120 95 260 120 380 S150 600 175 800"/>
+        <path d="M400 245 C300 280 220 300 140 320 S40 345 -40 362"/>
+        <path d="M250 -40 C245 120 255 260 270 380 S300 620 312 800"/>
+        <path d="M-40 195 C60 230 140 260 210 330 S300 470 400 565"/>
+        <path d="M115 800 C160 680 210 600 260 540 S330 470 400 452"/>
+        <path d="M-40 452 C60 440 120 420 180 400 S300 360 400 338"/>
+        <path d="M180 -40 C175 100 185 200 195 300 S205 520 215 800"/>
+        <path d="M262 455 C225 458 185 480 138 503 C128 470 122 420 118 372 L112 332"/>
+        <path d="M262 455 C255 400 250 330 235 300 C190 312 150 318 112 332"/>
+        <path d="M262 455 C220 420 170 380 140 350 L112 332"/>
+      </g>
+      <g style="fill:none;stroke-width:3.4;stroke-linecap:butt;opacity:.92">
+        <path d="M-40 570 C80 520 160 470 240 455 S330 430 400 395" style="stroke:var(--ket)" stroke-dasharray="95 3000"/>
+        <path d="M-40 570 C80 520 160 470 240 455 S330 430 400 395" style="stroke:var(--dong)" stroke-dasharray="150 3000" stroke-dashoffset="-95"/>
+        <path d="M-40 570 C80 520 160 470 240 455 S330 430 400 395" style="stroke:var(--thong)" stroke-dasharray="200 3000" stroke-dashoffset="-245"/>
+        <path d="M400 245 C300 280 220 300 140 320 S40 345 -40 362" style="stroke:var(--dong)" stroke-dasharray="210 3000"/>
+        <path d="M400 245 C300 280 220 300 140 320 S40 345 -40 362" style="stroke:var(--ket)" stroke-dasharray="70 3000" stroke-dashoffset="-210"/>
+        <path d="M400 245 C300 280 220 300 140 320 S40 345 -40 362" style="stroke:var(--thong)" stroke-dasharray="200 3000" stroke-dashoffset="-280"/>
+        <path d="M250 -40 C245 120 255 260 270 380 S300 620 312 800" style="stroke:var(--thong)" stroke-dasharray="200 3000"/>
+        <path d="M250 -40 C245 120 255 260 270 380 S300 620 312 800" style="stroke:var(--dong)" stroke-dasharray="170 3000" stroke-dashoffset="-200"/>
+        <path d="M250 -40 C245 120 255 260 270 380 S300 620 312 800" style="stroke:var(--ket)" stroke-dasharray="70 3000" stroke-dashoffset="-370"/>
+        <path d="M250 -40 C245 120 255 260 270 380 S300 620 312 800" style="stroke:var(--dong)" stroke-dasharray="260 3000" stroke-dashoffset="-440"/>
+        <path d="M-40 195 C60 230 140 260 210 330 S300 470 400 565" style="stroke:var(--dong)" stroke-dasharray="260 3000" stroke-dashoffset="-40"/>
+        <path d="M-40 195 C60 230 140 260 210 330 S300 470 400 565" style="stroke:var(--ket)" stroke-dasharray="120 3000" stroke-dashoffset="-300"/>
+        <path d="M-40 452 C60 440 120 420 180 400 S300 360 400 338" style="stroke:var(--thong)" stroke-dasharray="320 3000"/>
+        <path d="M180 -40 C175 100 185 200 195 300 S205 520 215 800" style="stroke:var(--dong)" stroke-dasharray="170 3000" stroke-dashoffset="-130"/>
+        <path d="M115 800 C160 680 210 600 260 540 S330 470 400 452" style="stroke:var(--thong)" stroke-dasharray="190 3000" stroke-dashoffset="-60"/>
+      </g>
+      <g style="fill:var(--bd-chu);font:600 9px Lexend,system-ui,sans-serif;letter-spacing:.2em">
+        <text x="196" y="160">QUẬN 3</text>
+        <text x="30" y="292">QUẬN 10</text>
+        <text x="282" y="590">QUẬN 1</text>
+      </g>
+    </g>
+
+    <symbol id="logo" viewBox="0 0 40 40">
+      <path d="M11 0h18a11 11 0 0 1 11 11v18a11 11 0 0 1-11 11H11A11 11 0 0 1 0 29V11A11 11 0 0 1 11 0z" fill="#14213D"/>
+      <path class="duong-logo" d="M11 31c0-7 6-7 9-11s1-9 9-9" stroke="#fff" stroke-width="4.2" stroke-linecap="round" fill="none"/>
+      <path class="cham-logo" d="M25.4 11a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0-7.2 0" fill="#2E9E5B" stroke="#14213D" stroke-width="1.6"/>
+    </symbol>
+    <symbol id="i-tim" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></symbol>
+    <symbol id="i-ban-do" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></symbol>
+    <symbol id="i-tro-ly" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M12 8.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></symbol>
+    <symbol id="i-chuyen" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></symbol>
+    <symbol id="i-nguoi" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></symbol>
+    <symbol id="i-mua" viewBox="0 0 24 24"><path d="M7 15a4 4 0 1 1 .9-7.9A5 5 0 0 1 17.5 9 3.5 3.5 0 0 1 17 15H7z"/><path d="M8 18.5 7 21M12 18.5 11 21M16 18.5 15 21"/></symbol>
+    <symbol id="i-trieu" viewBox="0 0 24 24"><path d="M3 10c2 0 2-2 4.5-2S10 10 12 10s2-2 4.5-2S19 10 21 10M3 15.5c2 0 2-2 4.5-2s2.5 2 4.5 2 2-2 4.5-2 2.5 2 4.5 2"/></symbol>
+    <symbol id="i-giot" viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></symbol>
+    <symbol id="i-lop" viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="M2 13l10 5 10-5"/></symbol>
+    <symbol id="i-dinh-vi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    <symbol id="i-re-phai" viewBox="0 0 24 24"><path d="M7 20v-7a4 4 0 0 1 4-4h8"/><path d="M15 5l4 4-4 4"/></symbol>
+    <symbol id="i-re-trai" viewBox="0 0 24 24"><path d="M17 20v-7a4 4 0 0 0-4-4H5"/><path d="M9 5 5 9l4 4"/></symbol>
+    <symbol id="i-doi" viewBox="0 0 24 24"><path d="M7 4v16M7 4 3 8M7 4l4 4M17 20V4M17 20l-4-4M17 20l4-4"/></symbol>
+    <symbol id="i-dong-ho" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-gui" viewBox="0 0 24 24"><path d="M4 12 20 4l-6 16-3-7-7-1z"/></symbol>
+    <symbol id="i-sao" viewBox="0 0 24 24"><path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M19 3v4M17 5h4"/></symbol>
+    <symbol id="i-sach" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5z"/><path d="M4 19a2 2 0 0 1 2-2h13M8 7h7M8 10.5h5"/></symbol>
+    <symbol id="i-khien" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-khoa" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-dien-thoai" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-mat" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-phai" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-trai" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-tong-quan" viewBox="0 0 24 24"><path d="M3 8V3h5M21 8V3h-5M3 16v5h5M21 16v5h-5"/><path d="M8 15c2-4 6-2 8-6"/></symbol>
+    <symbol id="i-co" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></symbol>
+    <symbol id="i-sao-chep" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-tia" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></symbol>
+    <symbol id="i-trang" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/></symbol>
+    <symbol id="i-xe-may" viewBox="0 0 24 24"><circle cx="6" cy="16.5" r="3"/><circle cx="18" cy="16.5" r="3"/><path d="M6 16.5l4-7h4l3 7M13 9.5l1.5-3H17"/></symbol>
+    <symbol id="i-hoc" viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5-10-5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/></symbol>
+    <symbol id="i-cho" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></symbol>
+    <symbol id="i-y-te" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/></symbol>
+    <symbol id="i-ghim" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+    <symbol id="i-dung" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+    <symbol id="i-tin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-ra" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></symbol>
+    <symbol id="i-ngang" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+  </defs>
+</svg>
+
+<header class="dau-trang">
+  <div>
+    <h1><svg width="38" height="38" aria-hidden="true"><use href="#logo"/></svg>Né Kẹt 0.3 · bản xem trước giao diện</h1>
+    <p>16 màn trong khung điện thoại, bấm thử được (chọn tuyến, gợi ý câu hỏi, số dẫn nguồn, mã kích hoạt). Số liệu thật: chuyến Chợ Bến Thành → ĐH Bách khoa lúc 17:45 thứ Tư 25/11/2026; câu trả lời thật của trợ lý luật (Haiku 4.5, bản hd3). Nền bản đồ là hình minh họa, app thật vẫn dùng MapLibre và lớp kẹt xe từ API.</p>
+  </div>
+  <div class="dieu-khien">
+    <div class="nhom-nut" role="group" aria-label="Chủ đề màu"><span>Chủ đề</span>
+      <button type="button" data-chu-de="he-thong" aria-pressed="true">Theo máy</button>
+      <button type="button" data-chu-de="light" aria-pressed="false">Sáng</button>
+      <button type="button" data-chu-de="dark" aria-pressed="false">Tối</button>
+    </div>
+    <div class="nhom-nut" role="group" aria-label="Hiệu ứng"><span>Hiệu ứng</span>
+      <button type="button" data-hieu-ung="bat" aria-pressed="true">Bật</button>
+      <button type="button" data-hieu-ung="giam" aria-pressed="false">Giảm</button>
+    </div>
+  </div>
+</header>
+
+<main>
+<!-- ================= 1. VÀO APP ================= -->
+<section class="nhom" aria-labelledby="n1">
+  <h2 id="n1">1 · Vào app</h2>
+  <p>Chưa đăng nhập vẫn xem bản đồ, dẫn đường và tra cứu luật. Hỏi AI thì cần tài khoản bằng số điện thoại, mỗi số chỉ một tài khoản (QĐ-068). Mã OTP đang giả lập nên hiện "mã demo".</p>
+  <div class="hang">
+
+    <figure class="may">
+      <div class="man kd" data-man="khoi-dong">
+        <div class="ban-do"><svg viewBox="0 0 360 760" aria-hidden="true"><use href="#ban-do"/>
+          <path class="ve-dan" d="M262 455 C225 458 185 480 138 503 C128 470 122 420 118 372 L112 332" style="fill:none;stroke:var(--nhan);stroke-width:6;stroke-linecap:round;--tre:600ms"/></svg></div>
+        <div class="lop-mo"></div>
+        <div class="giua">
+          <svg class="logo-lon" viewBox="0 0 40 40" aria-hidden="true">
+            <path d="M11 0h18a11 11 0 0 1 11 11v18a11 11 0 0 1-11 11H11A11 11 0 0 1 0 29V11A11 11 0 0 1 11 0z" fill="#14213D"/>
+            <path class="duong-logo" d="M11 31c0-7 6-7 9-11s1-9 9-9" stroke="#fff" stroke-width="4.2" stroke-linecap="round" fill="none"/>
+            <path class="cham-logo" d="M25.4 11a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0-7.2 0" fill="#2E9E5B" stroke="#14213D" stroke-width="1.6"/>
+          </svg>
+          <h3 class="len" style="--tre:200ms">Né Kẹt</h3>
+          <p class="khau-hieu len" style="--tre:320ms">Né đường kẹt, giao hàng đúng giờ ở TP. Hồ Chí Minh</p>
+          <div class="diem-manh len" style="--tre:450ms">
+            <span class="chip"><svg class="ic" aria-hidden="true"><use href="#i-dong-ho"/></svg>Dự báo kẹt 15–60 phút</span>
+            <span class="chip"><svg class="ic" aria-hidden="true"><use href="#i-xe-may"/></svg>Dẫn đường xe máy</span>
+            <span class="chip"><svg class="ic" aria-hidden="true"><use href="#i-sach"/></svg>Hỏi luật giao thông</span>
+          </div>
+        </div>
+        <div class="duoi">
+          <button type="button" class="nut len" style="--tre:600ms"><svg class="ic" aria-hidden="true"><use href="#i-dien-thoai"/></svg>Tạo tài khoản bằng số điện thoại</button>
+          <button type="button" class="nut-phu len" style="--tre:680ms">Đăng nhập</button>
+          <button type="button" class="lien-ket len" style="--tre:760ms;margin-top:4px">Dùng thử, chưa cần tài khoản</button>
+        </div>
+      </div>
+      <figcaption><b>01</b>Khởi động · tuyến vẽ dần trên nền bản đồ, logo tự vẽ</figcaption>
+    </figure>
+
+    <figure class="may">
+      <div class="man" data-man="dang-ky">
+        <div class="tren" style="gap:22px">
+          <button type="button" class="quay-lai" aria-label="Quay lại"><svg class="ic" aria-hidden="true"><use href="#i-trai"/></svg></button>
+          <div class="len">
+            <div class="nhan-nho" style="margin-bottom:8px">Bước 1/2</div>
+            <h3 class="tieu">Tạo tài khoản</h3>
+            <p class="phu" style="margin:8px 0 0;font-size:14px;line-height:1.5">Mỗi ngày có 5 câu hỏi AI miễn phí. Tra cứu luật thì không giới hạn.</p>
+          </div>
+          <div class="len" style="--tre:100ms">
+            <label class="nhan-o" for="dk-sdt">Số điện thoại</label>
+            <div class="o-nhap dang-go"><span class="dau-so">+84</span><input id="dk-sdt" type="tel" placeholder="Số điện thoại của bạn" autocomplete="off"></div>
+          </div>
+          <div class="len" style="--tre:180ms">
+            <label class="nhan-o" for="dk-mk">Mật khẩu</label>
+            <div class="o-nhap"><svg class="ic nho" aria-hidden="true" style="color:var(--muc-mo)"><use href="#i-khoa"/></svg><input id="dk-mk" type="password" value="matkhau-demo" aria-describedby="dk-manh"><button type="button" class="lien-ket" aria-label="Hiện mật khẩu" style="color:var(--muc-mo)"><svg class="ic nho" aria-hidden="true"><use href="#i-mat"/></svg></button></div>
+            <div class="do-manh" aria-hidden="true"><i class="co"></i><i class="co"></i><i class="co"></i><i></i></div>
+            <div id="dk-manh" class="mo" style="margin-top:6px">Ít nhất 8 ký tự · độ mạnh: khá</div>
+          </div>
+          <div class="hop-tin len" style="--tre:260ms"><svg class="ic" aria-hidden="true"><use href="#i-khien"/></svg><span>Mỗi số điện thoại chỉ tạo được <b>một</b> tài khoản. Bạn sẽ nhận mã 6 số để xác nhận số này là của bạn.</span></div>
+          <div style="margin-top:auto;display:flex;flex-direction:column;gap:14px;align-items:center;--tre:320ms" class="len">
+            <button type="button" class="nut">Gửi mã xác nhận</button>
+            <span class="phu">Đã có tài khoản? <button type="button" class="lien-ket">Đăng nhập</button></span>
+          </div>
+        </div>
+      </div>
+      <figcaption><b>02</b>Đăng ký · ô đang nhập phát sáng, thanh độ mạnh mật khẩu</figcaption>
+    </figure>
+
+    <figure class="may">
+      <div class="man" data-man="otp">
+        <div class="tren" style="gap:22px">
+          <button type="button" class="quay-lai" aria-label="Quay lại"><svg class="ic" aria-hidden="true"><use href="#i-trai"/></svg></button>
+          <div class="len">
+            <div class="nhan-nho" style="margin-bottom:8px">Bước 2/2</div>
+            <h3 class="tieu">Nhập mã xác nhận</h3>
+            <p class="phu" style="margin:8px 0 0;font-size:14px;line-height:1.5">Mã 6 số đã gửi tới <b style="color:var(--muc)">09•• ••• 123</b>. <button type="button" class="lien-ket" style="font-size:14px">Đổi số</button></p>
+          </div>
+          <div class="o-otp len" style="--tre:100ms" aria-label="Mã xác nhận 6 số"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="len" style="--tre:180ms;display:flex;flex-direction:column;gap:14px;align-items:flex-start">
+            <span class="ma-demo"><svg class="ic nho" aria-hidden="true" style="color:var(--pro-a)"><use href="#i-sao"/></svg>Bản demo, chưa gửi SMS thật · mã <b>482 913</b></span>
+            <span class="phu">Gửi lại mã sau <b class="so dem-nguoc" style="color:var(--muc)">0:48</b></span>
+          </div>
+          <div style="margin-top:auto;--tre:260ms" class="len">
+            <button type="button" class="nut">Xác nhận</button>
+          </div>
+        </div>
+      </div>
+      <figcaption><b>03</b>Mã OTP · từng ô nảy lên khi điền, mã giả lập hiện rõ</figcaption>
+    </figure>
+
+    <figure class="may">
+      <div class="man" data-man="dang-nhap">
+        <div class="tren" style="gap:22px">
+          <svg width="52" height="52" aria-hidden="true" class="len"><use href="#logo"/></svg>
+          <div class="len" style="--tre:80ms">
+            <h3 class="tieu">Chào mừng trở lại</h3>
+            <p class="phu" style="margin:8px 0 0;font-size:14px">Đăng nhập để hỏi AI về luật giao thông.</p>
+          </div>
+          <div class="len" style="--tre:150ms">
+            <label class="nhan-o" for="dn-sdt">Số điện thoại</label>
+            <div class="o-nhap"><span class="dau-so">+84</span><input id="dn-sdt" type="tel" value="9•• ••• 123" readonly></div>
+          </div>
+          <div class="len" style="--tre:220ms">
+            <label class="nhan-o" for="dn-mk">Mật khẩu</label>
+            <div class="o-nhap dang-go"><svg class="ic nho" aria-hidden="true" style="color:var(--muc-mo)"><use href="#i-khoa"/></svg><input id="dn-mk" type="password" value="matkhau" readonly></div>
+            <div style="text-align:right;margin-top:10px"><button type="button" class="lien-ket">Quên mật khẩu?</button></div>
+          </div>
+          <div style="margin-top:auto;display:flex;flex-direction:column;gap:14px;align-items:center;--tre:300ms" class="len">
+            <button type="button" class="nut">Đăng nhập</button>
+            <span class="phu">Chưa có tài khoản? <button type="button" class="lien-ket">Tạo tài khoản</button></span>
+          </div>
+        </div>
+      </div>
+      <figcaption><b>04</b>Đăng nhập · cùng bộ ô nhập với màn đăng ký</figcaption>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ================= 2. BẢN ĐỒ & DẪN ĐƯỜNG ================= -->
+<section class="nhom" aria-labelledby="n2">
+  <h2 id="n2">2 · Bản đồ và dẫn đường</h2>
+  <p>Cùng một ngôn ngữ: thẻ kính mờ nổi trên bản đồ, tấm kéo từ dưới lên có lò xo, thanh điều hướng 4 mục (ẩn khi đang dẫn đường). Ba màu kẹt / đông / thông chỉ dùng cho tình trạng đường và luôn kèm chữ.</p>
+  <div class="hang">
+
+    <figure class="may">
+      <div class="man" data-man="trang-chu">
+        <div class="ban-do"><svg viewBox="0 0 360 760" aria-hidden="true" style="transform:translateY(-92px)"><use href="#ban-do"/>
+          <circle class="nhip" cx="262" cy="455" r="9" style="fill:var(--nhan)"/>
+          <circle cx="262" cy="455" r="8" style="fill:var(--nhan);stroke:#fff;stroke-width:3"/></svg></div>
+        <div class="thanh-tim kinh len">
+          <svg class="ic" aria-hidden="true" style="color:var(--muc-phu)"><use href="#i-tim"/></svg>
+          <span class="goi-y">Giao tới đâu?</span>
+          <span class="dai-dien pro" aria-label="Tài khoản Pro"><svg class="ic nho" aria-hidden="true"><use href="#i-nguoi"/></svg></span>
+        </div>
+        <div class="hang-chip len" style="--tre:100ms">
+          <button type="button" class="chip kinh"><svg class="ic" aria-hidden="true"><use href="#i-mua"/></svg>Không mưa · 17:45</button>
+          <button type="button" class="chip kinh"><svg class="ic" aria-hidden="true"><use href="#i-trieu"/></svg>Triều cường</button>
+          <button type="button" class="chip kinh"><svg class="ic" aria-hidden="true"><use href="#i-giot"/></svg>Điểm dễ ngập</button>
+        </div>
+        <div class="cot-nut len" style="--tre:160ms">
+          <button type="button" class="nut-tron kinh" aria-label="Lớp bản đồ"><svg class="ic" aria-hidden="true"><use href="#i-lop"/></svg></button>
+          <button type="button" class="nut-tron kinh" aria-label="Vị trí của tôi" style="color:var(--nhan)"><svg class="ic" aria-hidden="true"><use href="#i-dinh-vi"/></svg></button>
+        </div>
+        <div class="tam-chu the tam-len" style="--tre:120ms">
+          <div class="tay-nam"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+            <div><div style="font-weight:600;font-size:16px">Đường chính</div><div class="mo">17:45 · thứ Tư 25/11</div></div>
+            <div class="phan-doan" role="group" aria-label="Thời điểm" data-khung>
+              <button type="button" aria-pressed="true" data-khung-chon="bay_gio">Bây giờ</button>
+              <button type="button" aria-pressed="false" data-khung-chon="sau_30">Sau 30 phút</button>
+            </div>
+          </div>
+          <div class="ba-so">
+            <div><div class="nhan-so"><i class="cham" style="background:var(--ket)"></i>Kẹt</div><div class="gt so"><span data-dem="30.8" data-k="ket">30,8</span><small>%</small></div></div>
+            <div><div class="nhan-so"><i class="cham" style="background:var(--dong)"></i>Đông</div><div class="gt so"><span data-dem="56.4" data-k="dong">56,4</span><small>%</small></div></div>
+            <div><div class="nhan-so"><i class="cham" style="background:var(--thong)"></i>Thông</div><div class="gt so"><span data-dem="12.7" data-k="thong">12,7</span><small>%</small></div></div>
+          </div>
+          <div class="thanh-ket" aria-hidden="true">
+            <span data-w="ket" style="--w:30.8%;background:var(--ket)"></span><span data-w="dong" style="--w:56.4%;background:var(--dong)"></span><span data-w="thong" style="--w:12.7%;background:var(--thong)"></span>
+          </div>
+          <div class="mo" style="margin-top:10px" data-chu-khung>Trên <span class="so" data-k="km">281,6</span> km đường chính trong khung nhìn.</div>
+        </div>
+        <nav class="dieu-huong kinh" aria-label="Điều hướng chính">
+          <button type="button" class="muc-dh" aria-current="page"><span class="o-bt"><svg class="ic" aria-hidden="true"><use href="#i-ban-do"/></svg></span>Bản đồ</button>
+          <button type="button" class="muc-dh"><span class="o-bt"><svg class="ic" aria-hidden="true"><use href="#i-tro-ly"/></svg></span>Trợ lý</button>
+          <button type="button" class="muc-dh"><span class="o-bt"><svg class="ic" aria-hidden="true"><use href="#i-chuyen"/></svg></span>Chuyến đi</button>
+          <button type="button" class="muc-dh"><span class="o-bt"><svg class="ic" aria-hidden="true"><use href="#i-nguoi"/></svg></span>Tài khoản</button>
+        </nav>
+      </div>
+      <figcaption><b>05</b>Trang chủ · số đếm chạy, thanh tỉ lệ lớn dần; bấm "Sau 30 phút" để xem dự báo</figcaption>
+    </figure>
+
+    <figure class="may">
+      <div class="man" data-man="tim">
+        <div class="tren" style="padding-top:52px;gap:16px">
+          <div style="display:flex;gap:10px;align-items:center" class="len">
+            <button type="button" class="quay-lai" aria-label="Quay lại"><svg class="ic" aria-hidden="true"><use href="#i-trai"/></svg></button>
+            <div class="o-nhap dang-go" style="flex:1;height:50px"><svg class="ic nho" aria-hidden="true" style="color:var(--nhan)"><use href="#i-tim"/></svg><input type="search" value="bach khoa" aria-label="Tìm địa điểm" readonly></div>
+          </div>
+          <div style="display:flex;gap:8px;--tre:60ms" class="len">
+            <span class="chip"><svg class="ic" aria-hidden="true"><use href="#i-hoc"/></svg>Trường học</span>
+            <span class="chip"><svg class="ic" aria-hidden="true"><use href="#i-y-te"/></svg>Bệnh viện</span>
+            <span class="chip"><svg class="ic" aria-hidden="true"><use href="#i-cho"/></svg>Chợ</span>
+          </div>
+          <div class="the len" style="--tre:120ms;padding:6px 14px;border-radius:20px">
+            <div class="dong-kq"><span class="o-bieu"><svg class="ic" aria-hidden="true"><use href="#i-hoc"/></svg></span><div style="min-width:0"><div class="ten">Trường Đại học <mark>Bách khoa</mark></div><div class="mo">Lý Thường Kiệt, Quận 10</div></div></div>
+            <div class="dong-kq" aria-label="Đang tìm thêm"><span class="o-bieu xuong" style="background-color:transparent"></span><div style="flex:1;display:flex;flex-direction:column;gap:7px"><div class="xuong" style="height:13px;width:72%"></div><div class="xuong" style="height:10px;width:46%"></div></div></div>
+          </div>
+          <div class="nhan-nho len" style="--tre:180ms;margin-top:4px">Gần đây</div>
+          <div class="the len" style="--tre:220ms;padding:6px 14px;border-radius:20px">
+            <div class="dong-kq"><span class="o-bieu xam"><svg class="ic" aria-hidden="true"><use href="#i-dong-ho"/></svg></span><div><div class="ten">Chợ Bến Thành</div><div class="mo">Quận 1</div></div></div>
+            <div class="dong-kq"><span class="o-bieu xam"><svg class="ic" aria-hidden="true"><use href="#i-dong-ho"/></svg></span><div><div class="ten">Bệnh viện Chợ Rẫy</div><div class="mo">Quận 5</div></div></div>
+          </div>
+          <div class="the len" style="--tre:280ms;padding:6px 14px;border-radius:20px">
+            <div class="dong-kq"><span class="o-bieu"><svg class="ic" aria-hidden="true"><use href="#i-ghim"/></svg></span><div class="ten" style="flex:1">Chọn trên bản đồ</div><svg class="ic nho" aria-hidden="true" style="color:var(--muc-mo)"><use href="#i-phai"/></svg></div>
+            <div class="dong-kq"><span class="o-bieu"><svg class="ic" aria-hidden="true"><use href="#i-dinh-vi"/></svg></span><div class="ten" style="flex:1">Dùng vị trí của tôi</div><svg class="ic nho" aria-hidden="true" style="color:var(--muc-mo)"><use href="#i-phai"/></svg></div>
+          </div>
+        </div>
+      </div>
+      <figcaption><b>06</b>Tìm điểm · gõ không dấu vẫn ra, dòng đang tải có khung xương lấp lánh</figcaption>
+    </figure>
+
+    <figure class="may">
+      <div class="man" data-man="chon-tuyen">
+        <div class="ban-do"><svg viewBox="0 0 360 760" aria-hidden="true" style="transform:translate(-10px,-202px) scale(.9)"><use href="#ban-do"/>
+          <g data-tuyen-ve>
+            <path data-tuyen="nhanh" d="M262 455 C255 400 250 330 235 300 C190 312 150 318 112 332" style="fill:none;stroke:var(--tuyen-khac);stroke-width:6;stroke-linecap:round;stroke-linejoin:round;transition:stroke .3s"/>
+            <path data-tuyen="ngan" d="M262 455 C220 420 170 380 140 350 L112 332" style="fill:none;stroke:var(--tuyen-khac);stroke-width:6;stroke-linecap:round;stroke-linejoin:round;transition:stroke .3s"/>
+            <path data-tuyen="toi-uu" class="ve-dan" d="M262 455 C225 458 185 480 138 503 C128 470 122 420 118 372 L112 332" style="fill:none;stroke:var(--nhan);stroke-width:7;stroke-linecap:round;stroke-linejoin:round;transition:stroke .3s"/>
+          </g>
+          <circle cx="262" cy="455" r="8" style="fill:var(--mat);stroke:var(--nhan);stroke-width:4"/>
+          <rect x="104" y="324" width="16" height="16" rx="4" style="fill:var(--muc);stroke:var(--mat);stroke-width:3"/></svg></div>
+        <div class="the-hanh-trinh kinh len">
+          <div class="hai-diem"><div class="diem">Chợ Bến Thành</div><div class="diem den">Trường ĐH Bách khoa</div></div>
+          <button type="button" class="nut-tron" style="width:42px;height:42px;background:var(--nen);box-shadow:none" aria-label="Đổi chiều"><svg class="ic nho" aria-hidden="true"><use href="#i-doi"/></svg></button>
+        </div>
+        <div class="tam-tuyen the tam-len" style="--tre:100ms">
+          <div class="tay-nam" style="margin-bottom:2px"></div>
+          <div style="display:flex;gap:6px;overflow:hidden">
+            <span class="chip"><svg class="ic" aria-hidden="true"><use href="#i-dong-ho"/></svg>17:45 · T4 25/11</span>
+            <span class="chip"><svg class="ic" aria-hidden="true"><use href="#i-mua"/></svg>Không mưa</span>
+            <span class="chip"><svg class="ic" aria-hidden="true"><use href="#i-trieu"/></svg>Triều tắt</span>
+          </div>
+          <div data-ds-tuyen style="display:flex;flex-direction:column;gap:8px">
+            <button type="button" class="the-tuyen len" style="--tre:250ms" aria-pressed="true" data-chon="toi-uu">
+              <span class="dong1"><span class="phut so">23,9 <small>phút</small></span><span class="loai">Tối ưu</span><span class="mo" style="margin-left:auto">6,2 km · đến 18:08</span></span>
+              <span class="thanh-ket an-khi-bo" aria-hidden="true" style="height:7px"><span style="--w:19.4%;background:var(--ket)"></span><span style="--w:80.6%;background:var(--dong)"></span></span>
+              <span class="chi-tiet an-khi-bo"><span><i class="cham" style="background:var(--ket)"></i>1,2 km kẹt</span><span><i class="cham" style="background:var(--dong)"></i>5,0 km đông</span><span><svg class="ic nho" aria-hidden="true"><use href="#i-re-trai"/></svg>1 rẽ trái lớn</span><span>18 hẻm</span></span>
+              <span class="giai-thich an-khi-bo"><svg class="ic nho" aria-hidden="true"><use href="#i-tin"/></svg>Chậm hơn đường nhanh nhất 0,8 phút nhưng chỉ 1 lần rẽ trái lớn thay vì 3.</span>
+            </button>
+            <button type="button" class="the-tuyen len" style="--tre:330ms" aria-pressed="false" data-chon="nhanh">
+              <span class="dong1"><span class="phut so">23,1 <small>phút</small></span><span class="loai">Nhanh nhất</span><span class="mo" style="margin-left:auto">6,0 km · đến 18:08</span></span>
+              <span class="thanh-ket an-khi-bo" aria-hidden="true" style="height:7px"><span style="--w:20%;background:var(--ket)"></span><span style="--w:80%;background:var(--dong)"></span></span>
+              <span class="chi-tiet an-khi-bo"><span><i class="cham" style="background:var(--ket)"></i>1,2 km kẹt</span><span><svg class="ic nho" aria-hidden="true"><use href="#i-re-trai"/></svg>3 rẽ trái lớn</span><span>16 hẻm</span></span>
+            </button>
+            <button type="button" class="the-tuyen len" style="--tre:410ms" aria-pressed="false" data-chon="ngan">
+              <span class="dong1"><span class="phut so">26,3 <small>phút</small></span><span class="loai">Ngắn nhất</span><span class="mo" style="margin-left:auto">5,5 km · đến 18:11</span></span>
+              <span class="thanh-ket an-khi-bo" aria-hidden="true" style="height:7px"><span style="--w:23.6%;background:var(--ket)"></span><span style="--w:76.4%;background:var(--dong)"></span></span>
+              <span class="chi-tiet an-khi-bo"><span><i class="cham" style="background:var(--ket)"></i>1,3 km kẹt</span><span><svg class="ic nho" aria-hidden="true"><use href="#i-re-trai"/></svg>1 rẽ trái lớn</span><span>11 hẻm</span></span>
+            </button>
+          </div>
+          <button type="button" class="nut len" style="--tre:480ms;margin-top:auto"><svg class="ic" aria-hidden="true"><use href="#i-xe-may"/></svg>Bắt đầu dẫn đường</button>
+        </div>
+      </div>
+      <figcaption><b>07</b>Chọn tuyến · thẻ lần lượt trượt lên, bấm thẻ để đổi tuyến sáng trên bản đồ</figcaption>
+    </figure>
+
+    <figure class="may">
+      <div class="man dd" data-man="dan-duong">
+        <div class="ban-do"><svg viewBox="0 0 360 760" aria-hidden="true"><use href="#ban-do"/>
+          <path d="M262 455 C243.5 456.5 224.25 462.75 203.75 471.5" style="fill:none;stroke:var(--tuyen-khac);stroke-width:6;stroke-linecap:round;opacity:.8"/>
+          <path d="M203.75 471.5 C183.25 480.25 161.5 491.5 138 503 C128 470 122 420 118 372 L112 332" style="fill:none;stroke:var(--mat);stroke-width:9;stroke-linecap:round;stroke-linejoin:round"/>
+          <path d="M203.75 471.5 C183.25 480.25 161.5 491.5 138 503 C128 470 122 420 118 372 L112 332" style="fill:none;stroke:var(--nhan);stroke-width:6;stroke-linecap:round;stroke-linejoin:round"/>
+          <g transform="translate(203.75 471.5) rotate(244.5)">
+            <circle class="nhip" r="8" style="fill:var(--nhan)"/>
+            <circle r="8.5" style="fill:var(--nhan);stroke:#fff;stroke-width:2.6"/>
+            <path d="M0 -5 L4 4 L0 2 L-4 4 Z" fill="#fff"/>
+          </g></svg></div>
+        <div class="suong"></div>
+        <div class="the-re len">
+          <div class="dong-chinh">
+            <span class="o-re"><svg class="ic" aria-hidden="true"><use href="#i-re-phai"/></svg></span>
+            <div style="min-width:0"><div class="met so">50<small>m</small></div><div class="lenh">Rẽ phải vào Hẻm 21 Nguyễn Thiện Thuật</div></div>
+          </div>
+          <div class="sau-do"><svg class="ic nho" aria-hidden="true"><use href="#i-re-trai"/></svg>Sau đó rẽ trái · Hẻm 595 Nguyễn Đình Chiểu</div>
+        </div>
+        <div class="the-truoc kinh len" style="--tre:120ms">
+          <div style="display:flex;justify-content:space-between;font-size:12px"><b style="font-weight:600">Phía trước</b><span class="mo">còn 4,0 km</span></div>
+          <div class="dai-truoc" aria-hidden="true"><i style="left:10.6%;width:6.8%"></i><i style="left:32.1%;width:7.2%"></i></div>
+          <div style="display:flex;align-items:center;gap:6px;font-size:12px"><i class="cham" style="background:var(--ket)"></i>Kẹt sau 430 m (dài 280 m), rồi sau 1,3 km (dài 290 m)</div>
+        </div>
+        <div class="thanh-den kinh len" style="--tre:200ms">
+          <button type="button" class="nut-tron" style="background:var(--nen);box-shadow:none" aria-label="Xem tổng quan tuyến"><svg class="ic" aria-hidden="true"><use href="#i-tong-quan"/></svg></button>
+          <div class="giua"><div class="gio so">18:08</div><div class="mo">còn 15 phút · 4,0 km</div></div>
+          <button type="button" class="nut-ket-thuc">Kết thúc</button>
+        </div>
+      </div>
+      <figcaption><b>08</b>Dẫn đường · bản đồ nghiêng nhìn từ sau xe, mũi tên rẽ nhích nhẹ, dải kẹt phía trước</figcaption>
+    </figure>
+
+    <figure class="may">
+      <div class="man dd toi" data-man="doi-tuyen">
+        <div class="ban-do"><svg viewBox="0 0 360 760" aria-hidden="true" style="transform:translate(-24px,-96px) perspective(520px) rotateX(54deg) scale(2.3) rotate(115.5deg)"><use href="#ban-do"/>
+          <path d="M203.75 471.5 C200 430 196 380 190 340 C160 336 130 334 112 332" class="ve-dan" style="fill:none;stroke:var(--nhan);stroke-width:5;stroke-linecap:round;stroke-dasharray:2 9;opacity:.95;--tre:500ms"/>
+          <path d="M203.75 471.5 C183.25 480.25 161.5 491.5 138 503 C128 470 122 420 118 372 L112 332" style="fill:none;stroke:var(--tuyen-khac);stroke-width:6;stroke-linecap:round;stroke-linejoin:round"/>
+          <g transform="translate(203.75 471.5) rotate(244.5)">
+            <circle class="nhip" r="8" style="fill:var(--nhan)"/>
+            <circle r="8.5" style="fill:var(--nhan);stroke:#fff;stroke-width:2.6"/>
+            <path d="M0 -5 L4 4 L0 2 L-4 4 Z" fill="#fff"/>
+          </g></svg></div>
+        <div class="suong"></div>
+        <div class="len" style="position:absolute;top:52px;left:0;right:0;display:flex;justify-content:center;z-index:3">
+          <span class="chip kinh"><svg class="ic" aria-hidden="true"><use href="#i-trang"/></svg>Trời tối: bản đồ tự chuyển sang nền tối</span>
+        </div>
+        <div class="the-doi the tam-len" style="--tre:350ms">
+          <div style="display:flex;align-items:center;gap:12px">
+            <span class="ai-dai-dien" style="border-radius:50%"><svg class="ic" aria-hidden="true"><use href="#i-chuyen"/></svg></span>
+            <div><div style="font-weight:600;font-size:16px">Có đường nhanh hơn</div><div class="mo">Lần chụp kẹt xe 17:50 · bạn đã đi 539 m</div></div>
+          </div>
+          <div class="so-lon so" style="margin-top:14px">Đỡ <span data-dem="42" data-so="0">42</span> giây</div>
+          <div class="so-sanh">
+            <div class="moi"><span class="mo">Đường mới · 5,6 km</span><b class="so">21,0 phút</b></div>
+            <div><span class="mo">Đường đang đi</span><b class="so">21,7 phút</b></div>
+          </div>
+          <div class="mo" style="margin:-4px 0 14px">Đường mới: đi về hướng tây nam trên Lê Lai, chếch phải vào Lương Hữu Khánh…</div>
+          <div class="hai-nut">
+            <button type="button" class="nut-phu nut-vien">Giữ đường cũ</button>
+            <button type="button" class="nut">Đổi đường</button>
+          </div>
+        </div>
+      </div>
+      <figcaption><b>09</b>Đổi tuyến ban đêm · luôn hỏi trước (QĐ-039), đường mới chạy nét đứt</figcaption>
+    </figure>
+
+    <figure class="may">
+      <div class="man" data-man="da-den">
+        <div class="ban-do"><svg viewBox="0 0 360 760" aria-hidden="true" style="transform:translate(-8px,-218px) scale(1.05);transform-origin:190px 420px"><use href="#ban-do"/>
+          <path class="ve-dan" d="M262 455 C225 458 185 480 138 503 C128 470 122 420 118 372 L112 332" style="fill:none;stroke:var(--nhan);stroke-width:6;stroke-linecap:round;stroke-linejoin:round"/>
+          <circle cx="262" cy="455" r="7" style="fill:var(--mat);stroke:var(--nhan);stroke-width:4"/>
+          <g transform="translate(112 332)"><circle class="nhip" r="10" style="fill:var(--nhan)"/><circle r="10" style="fill:var(--muc);stroke:var(--mat);stroke-width:3"/><path d="M-3.5 4.5V-5h6l-1.2 2.2L2.5 -.6h-6" style="fill:none;stroke:#fff;stroke-width:1.6;stroke-linejoin:round"/></g></svg></div>
+        <div class="the tam-len" style="position:absolute;left:10px;right:10px;bottom:12px;padding:22px 18px 18px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;--tre:200ms">
+          <svg class="dau-tich" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="38"/><path d="M27 43l10 10 20-21"/></svg>
+          <div><div style="font-size:22px;font-weight:600;letter-spacing:-.02em">Đã đến nơi</div><div class="phu" style="margin-top:4px">Trường ĐH Bách khoa</div></div>
+          <div class="luoi-so">
+            <div><b class="so"><span data-dem="23.9">23,9</span></b><span class="mo">phút thực đi</span></div>
+            <div><b class="so"><span data-dem="23.8">23,8</span></b><span class="mo">phút dự kiến</span></div>
+            <div><b class="so"><span data-dem="6.2">6,2</span></b><span class="mo">km</span></div>
+          </div>
+          <div class="mo">Lệch 0,1 phút so với dự kiến lúc xuất phát 17:45.</div>
+          <div class="hai-nut" style="width:100%"><button type="button" class="nut-phu">Xem lại chuyến</button><button type="button" class="nut">Xong</button></div>
+        </div>
+      </div>
+      <figcaption><b>10</b>Đã đến nơi · dấu tích tự vẽ, số chạy lên (chạy lại thật 23,9 / dự kiến 23,8 phút)</figcaption>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ================= 3. TRỢ LÝ LUẬT ================= -->
+<section class="nhom" aria-labelledby="n3">
+  <h2 id="n3">3 · Trợ lý luật giao thông</h2>
+  <p>Câu trả lời hiện dần như đang gõ, mỗi ý có số dẫn nguồn bấm được để mở nguyên văn điều luật kèm phần "kèm theo" (trừ điểm, tước bằng) mà hệ thống tự tra. Hết lượt AI thì tự chuyển sang tra cứu, không chặn người dùng.</p>
+  <div class="hang">
+
+    <figure class="may">
+      <div class="man" data-man="chat">
+        <div class="dau-chat kinh">
+          <span class="ai-dai-dien"><svg class="ic" aria-hidden="true"><use href="#i-sao"/></svg></span>
+          <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:16px">Trợ lý luật</div><div class="mo">Trả lời có dẫn nguồn luật</div></div>
+          <span class="o-luot" title="Lượt AI còn lại hôm nay"><span class="vong-nho"><svg class="vong" viewBox="0 0 36 36" aria-hidden="true"><circle class="nen-v" cx="18" cy="18" r="15.5"/><circle class="chay" cx="18" cy="18" r="15.5" pathLength="100" data-vong-luot style="--p:80"/></svg><span data-so-luot>4</span></span>/5</span>
+        </div>
+        <div class="thanh-che-do">
+          <div class="phan-doan" role="group" aria-label="Cách trả lời">
+            <button type="button" aria-pressed="true"><svg class="ic nho" aria-hidden="true" style="vertical-align:-4px;margin-right:4px"><use href="#i-sao"/></svg>AI trả lời</button>
+            <button type="button" aria-pressed="false"><svg class="ic nho" aria-hidden="true" style="vertical-align:-4px;margin-right:4px"><use href="#i-sach"/></svg>Tra cứu nhanh</button>
+          </div>
+        </div>
+        <div class="tin" data-tin aria-live="polite"></div>
+        <div class="goi-y-chat" data-goi-y></div>
+        <div class="o-hoi kinh">
+          <input type="text" placeholder="Hỏi về luật giao thông…" aria-label="Câu hỏi">
+          <button type="button" class="nut-gui" aria-label="Gửi"><svg class="ic" aria-hidden="true"><use href="#i-gui"/></svg></button>
+        </div>
+        <div class="man-mo" data-man-mo></div>
+        <div class="tam-dan" data-tam-dan role="dialog" aria-label="Căn cứ pháp luật"></div>
+      </div>
+      <figcaption><b>11</b>Hỏi AI · chữ hiện dần, bấm gợi ý để hỏi tiếp (vòng lượt giảm), bấm số [1] để mở căn cứ</figcaption>
+    </figure>
+
+    <figure class="may">
+      <div class="man" data-man="can-cu">
+        <div class="dau-chat kinh">
+          <span class="ai-dai-dien"><svg class="ic" aria-hidden="true"><use href="#i-sao"/></svg></span>
+          <div style="flex:1"><div style="font-weight:600;font-size:16px">Trợ lý luật</div><div class="mo">Trả lời có dẫn nguồn luật</div></div>
+        </div>
+        <div style="position:absolute;top:120px;left:14px;right:14px;display:flex;flex-direction:column;gap:12px">
+          <div class="bong-ng" style="animation:none">Chạy xe máy vượt đèn đỏ bị phạt bao nhiêu tiền, có bị trừ điểm bằng không?</div>
+          <div class="bong-ai" style="animation:none">Bạn bị phạt tiền từ 4.000.000 đồng đến 6.000.000 đồng <span class="so-dan">1</span> và bị trừ 04 điểm…</div>
+        </div>
+        <div class="man-mo mo-ra"></div>
+        <div class="tam-dan luon-mo" data-tam-tinh="k7:c:1"></div>
+      </div>
+      <figcaption><b>12</b>Căn cứ · tấm kéo lên với nguyên văn khoản luật, dòng liên quan được tô, kèm "trừ 04 điểm"</figcaption>
+    </figure>
+
+    <figure class="may">
+      <div class="man" data-man="het-luot">
+        <div class="dau-chat kinh">
+          <span class="ai-dai-dien" style="background:var(--vien2);box-shadow:none;color:var(--muc-phu)"><svg class="ic" aria-hidden="true"><use href="#i-sach"/></svg></span>
+          <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:16px">Trợ lý luật</div><div class="mo">Đang dùng tra cứu nhanh (miễn phí)</div></div>
+          <span class="o-luot" style="color:var(--muc-mo)"><span class="vong-nho"><svg class="vong" viewBox="0 0 36 36" aria-hidden="true"><circle class="nen-v" cx="18" cy="18" r="15.5"/><circle class="chay" cx="18" cy="18" r="15.5" pathLength="100" style="--p:0"/></svg><span>0</span></span>/5</span>
+        </div>
+        <div style="position:absolute;top:116px;left:14px;right:14px;bottom:16px;display:flex;flex-direction:column;gap:12px;overflow:hidden">
+          <div class="bao-het len"><svg class="ic" aria-hidden="true" style="color:var(--nhan)"><use href="#i-tin"/></svg><div><b>Bạn đã dùng hết 5 câu AI hôm nay.</b> Câu hỏi được trả lời bằng tra cứu nhanh, không giới hạn. Lượt AI mới lúc 00:00.</div></div>
+          <div class="bong-ng len" style="--tre:120ms;animation:none">Chở 3 người trên xe máy bị phạt bao nhiêu?</div>
+          <div class="bong-ai len" style="--tre:220ms;animation:none;max-width:100%">
+            <div class="nhan-nho" style="display:flex;align-items:center;gap:6px;margin-bottom:8px"><svg class="ic nho" aria-hidden="true"><use href="#i-sach"/></svg>Tra cứu · 3 đoạn luật liên quan</div>
+            <div style="font-weight:600;font-size:13px">[1] Khoản 3 Điều 7 Nghị định số 168/2024/NĐ-CP</div>
+            <div class="doan-luat" style="margin-top:8px;padding:10px 12px;font-size:12.5px">
+              <p>3. Phạt tiền từ 600.000 đồng đến 800.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:</p>
+              <p class="sang">b) Chở theo từ 03 người trở lên trên xe;<br><span class="kem-theo"><svg class="ic" aria-hidden="true"><use href="#i-tia"/></svg>Kèm theo: trừ 02 điểm giấy phép lái xe (điểm a khoản 13)</span></p>
+            </div>
+            <div class="mo" style="margin-top:8px">[2] Khoản 13 Điều 7 · [3] Khoản 2 Điều 7 — bấm để mở</div>
+          </div>
+          <div class="the-pro len" style="--tre:340ms">
+            <div style="display:flex;align-items:center;gap:8px"><span class="nhan-pro"><svg class="ic" aria-hidden="true"><use href="#i-tia"/></svg>PRO</span><b style="font-size:15px">Thêm 100 câu AI mỗi tháng</b></div>
+            <p class="phu" style="margin:8px 0 12px;line-height:1.5">Hết lượt ngày thì dùng tiếp kho Pro, AI tóm ý và dẫn nguồn cho bạn.</p>
+            <button type="button" class="nut" style="height:46px;background:linear-gradient(110deg,var(--pro-a),var(--pro-b))">Xem gói Pro</button>
+          </div>
+        </div>
+      </div>
+      <figcaption><b>13</b>Hết lượt AI · tự chuyển sang tra cứu (nguyên văn khoản luật + chế tài kèm theo), gợi ý Pro</figcaption>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ================= 4. TÀI KHOẢN ================= -->
+<section class="nhom" aria-labelledby="n4">
+  <h2 id="n4">4 · Tài khoản, gói Pro, chuyến đi</h2>
+  <p>Nhãn PRO tím–xanh ánh kim (cố ý khác màu "đông" của đường). Lượt đếm ở máy chủ: Basic 5 câu/ngày; Pro thêm kho 100 câu/tháng. Bản demo kích hoạt Pro bằng mã; thanh toán thật cắm vào sau mà không đổi màn này.</p>
+  <div class="hang">
+
+    <figure class="may">
+      <div class="man" data-man="tai-khoan">
+        <div class="tren" style="padding-top:56px;gap:16px;padding-bottom:92px">
+          <div class="len" style="display:flex;align-items:center;gap:16px">
+            <span class="dai-dien lon pro"><svg class="ic" aria-hidden="true"><use href="#i-nguoi"/></svg></span>
+            <div>
+              <div style="display:flex;align-items:center;gap:8px"><b style="font-size:19px;font-weight:600" class="so">09•• ••• 123</b><span class="nhan-pro"><svg class="ic" aria-hidden="true"><use href="#i-tia"/></svg>PRO</span></div>
+              <div class="mo" style="margin-top:4px">Pro đến 12/01/2027 · kích hoạt bằng mã</div>
+            </div>
+          </div>
+          <div class="the len" style="--tre:100ms;padding:16px;border-radius:22px">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px"><b style="font-size:15px;font-weight:600">Lượt hỏi AI</b><span class="mo">đếm trên máy chủ</span></div>
+            <div class="hai-vong">
+              <div class="o-vong"><span class="vong-to"><svg class="vong" viewBox="0 0 36 36" aria-hidden="true"><circle class="nen-v" cx="18" cy="18" r="15.5"/><circle class="chay" cx="18" cy="18" r="15.5" pathLength="100" style="--p:60"/></svg><span class="so">3/5</span></span><div><b style="font-weight:600;font-size:14px">Hôm nay</b><div class="mo">đặt lại lúc 00:00</div></div></div>
+              <div class="o-vong"><span class="vong-to"><svg class="vong" viewBox="0 0 36 36" aria-hidden="true"><circle class="nen-v" cx="18" cy="18" r="15.5"/><circle class="chay" cx="18" cy="18" r="15.5" pathLength="100" style="--p:87;stroke:url(#g-pro)"/></svg><span class="so">87</span></span><div><b style="font-weight:600;font-size:14px">Kho Pro</b><div class="mo">87/100 câu · tháng 12</div></div></div>
+            </div>
+            <div class="mo" style="margin-top:10px">Hết lượt hôm nay sẽ dùng tới kho Pro; hết cả hai thì chuyển sang tra cứu.</div>
+          </div>
+          <div class="the len" style="--tre:180ms;padding:4px 16px;border-radius:22px">
+            <div class="dong-cd"><span class="o-bieu"><svg class="ic nho" aria-hidden="true"><use href="#i-trang"/></svg></span><span style="flex:1">Nền tối khi trời tối</span><span class="cong-tac" role="img" aria-label="Đang bật"></span></div>
+            <div class="dong-cd"><span class="o-bieu"><svg class="ic nho" aria-hidden="true"><use href="#i-khoa"/></svg></span><span style="flex:1">Đổi mật khẩu</span><svg class="ic nho" aria-hidden="true" style="color:var(--muc-mo)"><use href="#i-phai"/></svg></div>
+            <div class="dong-cd"><span class="o-bieu"><svg class="ic nho" aria-hidden="true"><use href="#i-tin"/></svg></span><span style="flex:1">Nguồn dữ liệu và điều khoản</span><svg class="ic nho" aria-hidden="true" style="color:var(--muc-mo)"><use href="#i-phai"/></svg></div>
+            <div class="dong-cd"><span class="o-bieu xam"><svg class="ic nho" aria-hidden="true"><use href="#i-ra"/></svg></span><span style="flex:1">Đăng xuất</span></div>
+          </div>
+        </div>
+        <nav class="dieu-huong kinh" aria-label="Điều hướng chính">
+          <button type="button" class="muc-dh"><span class="o-bt"><svg class="ic" aria-hidden="true"><use href="#i-ban-do"/></svg></span>Bản đồ</button>
+          <button type="button" class="muc-dh"><span class="o-bt"><svg class="ic" aria-hidden="true"><use href="#i-tro-ly"/></svg></span>Trợ lý</button>
+          <button type="button" class="muc-dh"><span class="o-bt"><svg class="ic" aria-hidden="true"><use href="#i-chuyen"/></svg></span>Chuyến đi</button>
+          <button type="button" class="muc-dh" aria-current="page"><span class="o-bt"><svg class="ic" aria-hidden="true"><use href="#i-nguoi"/></svg></span>Tài khoản</button>
+        </nav>
+      </div>
+      <figcaption><b>14</b>Tài khoản Pro · vòng sáng quay quanh ảnh, vòng lượt tự lấp đầy</figcaption>
+    </figure>
+
+    <figure class="may">
+      <div class="man" data-man="nang-cap">
+        <div class="tren" style="padding-top:50px;gap:13px">
+          <button type="button" class="quay-lai" aria-label="Đóng"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+          <div class="len" style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px">
+            <span class="nhan-pro" style="height:34px;padding:0 14px;font-size:15px;border-radius:11px;box-shadow:0 12px 30px color-mix(in srgb,var(--pro-a) 40%,transparent)"><svg class="ic" aria-hidden="true" style="width:16px;height:16px"><use href="#i-tia"/></svg>PRO</span>
+            <h3 class="tieu" style="font-size:25px">Hỏi luật thoải mái hơn</h3>
+            <p class="phu" style="margin:0;max-width:30ch;line-height:1.5">Giữ 5 câu mỗi ngày, cộng thêm kho 100 câu AI mỗi tháng.</p>
+          </div>
+          <div class="the len" style="--tre:100ms;padding:16px;border-radius:22px">
+            <table class="bang-goi">
+              <thead><tr><th scope="col">Quyền lợi</th><th scope="col">Basic</th><th scope="col">Pro</th></tr></thead>
+              <tbody>
+                <tr><td>Câu AI mỗi ngày</td><td class="so">5</td><td class="cot-pro so">5</td></tr>
+                <tr><td>Kho câu AI thêm mỗi tháng</td><td aria-label="Không có"><svg class="ic" aria-hidden="true" style="color:var(--muc-mo)"><use href="#i-ngang"/></svg></td><td class="cot-pro so">100</td></tr>
+                <tr><td>Tra cứu luật nhanh</td><td>Không giới hạn</td><td class="cot-pro">Không giới hạn</td></tr>
+                <tr><td>Bản đồ, dự báo, dẫn đường</td><td aria-label="Có"><svg class="ic" aria-hidden="true"><use href="#i-dung"/></svg></td><td class="cot-pro" aria-label="Có"><svg class="ic" aria-hidden="true"><use href="#i-dung"/></svg></td></tr>
+                <tr><td>Nhãn PRO trên tài khoản</td><td aria-label="Không có"><svg class="ic" aria-hidden="true" style="color:var(--muc-mo)"><use href="#i-ngang"/></svg></td><td class="cot-pro" aria-label="Có"><svg class="ic" aria-hidden="true"><use href="#i-dung"/></svg></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="len" style="--tre:180ms">
+            <label class="nhan-o" for="ma-pro">Có mã kích hoạt?</label>
+            <div style="display:flex;gap:8px">
+              <div class="o-nhap" style="flex:1;height:52px"><input id="ma-pro" type="text" placeholder="NEKET-XXXX-XXXX" autocomplete="off" style="font-size:15px;letter-spacing:.06em" data-o-ma></div>
+              <button type="button" class="nut" style="width:auto;padding:0 18px;height:52px" data-kich-hoat>Kích hoạt</button>
+            </div>
+            <div class="mo" style="margin-top:8px" data-ket-qua-ma>Giá gói: [GIÁ / THÁNG] — chưa chốt.</div>
+          </div>
+          <div class="mo len" style="--tre:240ms;margin-top:auto;text-align:center">Bản demo kích hoạt bằng mã. Thanh toán qua Google Play hoặc MoMo / VNPay sẽ thêm sau, màn này giữ nguyên.</div>
+        </div>
+      </div>
+      <figcaption><b>15</b>Nâng cấp Pro · bảng so sánh gói; gõ mã bất kỳ rồi bấm "Kích hoạt" để xem trạng thái thành công</figcaption>
+    </figure>
+
+    <figure class="may">
+      <div class="man" data-man="chuyen-di">
+        <div class="tren" style="padding-top:56px;gap:16px;padding-bottom:92px">
+          <div class="len"><h3 class="tieu">Chuyến đi</h3><p class="phu" style="margin:6px 0 0">Chỉ lưu trên máy này, tối đa 100 chuyến.</p></div>
+          <div class="the len" style="--tre:100ms;padding:16px;border-radius:22px;display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;align-items:center;justify-content:space-between"><span class="nhan-nho">Thứ Tư 25/11 · 17:45</span><span class="chip" style="height:26px;font-size:11.5px;padding:0 9px;background:var(--nhan-nhat);border-color:transparent;color:var(--nhan)">Lệch 0,1 phút</span></div>
+            <div class="hai-diem" style="padding-left:20px"><div class="diem">Chợ Bến Thành</div><div class="diem den">Trường ĐH Bách khoa</div></div>
+            <svg viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true" style="width:100%;height:64px;border-radius:14px;background:var(--nen)">
+              <path class="ve-dan" d="M255 46.9 C203.2 47.8 147.2 54.8 81.4 62 C67.4 51.6 59 35.8 53.4 20.6 L45 8" style="fill:none;stroke:var(--nhan);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round"/>
+              <circle cx="255" cy="46.9" r="4.5" style="fill:var(--mat);stroke:var(--nhan);stroke-width:2.5"/>
+              <rect x="40.5" y="3.5" width="9" height="9" rx="2.5" style="fill:var(--muc)"/>
+            </svg>
+            <div style="display:flex;gap:18px">
+              <div><b class="so" style="font-size:20px;font-weight:600">23,9</b> <span class="mo">phút</span></div>
+              <div><b class="so" style="font-size:20px;font-weight:600">6,2</b> <span class="mo">km</span></div>
+              <div><b class="so" style="font-size:20px;font-weight:600">18</b> <span class="mo">hẻm</span></div>
+            </div>
+          </div>
+          <div class="len" style="--tre:180ms;border:1.5px dashed var(--vien2);border-radius:22px;padding:22px 18px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px">
+            <span class="o-bieu xam"><svg class="ic" aria-hidden="true"><use href="#i-chuyen"/></svg></span>
+            <b style="font-weight:600">Các chuyến sau sẽ hiện ở đây</b>
+            <span class="mo">Mỗi chuyến lưu giờ đi, tuyến, thời gian thực đi so với dự kiến.</span>
+          </div>
+        </div>
+        <nav class="dieu-huong kinh" aria-label="Điều hướng chính">
+          <button type="button" class="muc-dh"><span class="o-bt"><svg class="ic" aria-hidden="true"><use href="#i-ban-do"/></svg></span>Bản đồ</button>
+          <button type="button" class="muc-dh"><span class="o-bt"><svg class="ic" aria-hidden="true"><use href="#i-tro-ly"/></svg></span>Trợ lý</button>
+          <button type="button" class="muc-dh" aria-current="page"><span class="o-bt"><svg class="ic" aria-hidden="true"><use href="#i-chuyen"/></svg></span>Chuyến đi</button>
+          <button type="button" class="muc-dh"><span class="o-bt"><svg class="ic" aria-hidden="true"><use href="#i-nguoi"/></svg></span>Tài khoản</button>
+        </nav>
+      </div>
+      <figcaption><b>16</b>Chuyến đi · thẻ chuyến có tuyến thu nhỏ tự vẽ; trống thì có hướng dẫn</figcaption>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ================= GHI CHÚ ================= -->
+<section class="nhom" aria-labelledby="n5">
+  <h2 id="n5">Nguyên tắc chung (áp cho mọi màn khi code Compose)</h2>
+  <p>Giữ nhận diện đã duyệt ở QĐ-038, thêm lớp hiện đại: kính mờ, lò xo, chế độ tối, chuyển động có chủ đích.</p>
+  <div class="ghi-chu">
+    <div class="khoi-gc">
+      <h3>Màu</h3>
+      <div class="mau-o">
+        <div><i style="background:#14213D"></i>Mực #14213D</div>
+        <div><i style="background:#1846C8"></i>Nhấn #1846C8</div>
+        <div><i style="background:#F4F1EA"></i>Nền ngà #F4F1EA</div>
+        <div><i style="background:#0C1424"></i>Nền tối #0C1424</div>
+        <div><i style="background:linear-gradient(110deg,#7B5CFF,#1846C8)"></i>PRO tím–xanh</div>
+        <div><i style="background:linear-gradient(90deg,#D23B2E 33%,#E8A23A 33% 66%,#2E9E5B 66%)"></i>Kẹt · đông · thông (chỉ cho đường)</div>
+      </div>
+    </div>
+    <div class="khoi-gc">
+      <h3>Chữ và hình khối</h3>
+      <ul>
+        <li>Lexend: 40 / 27 / 22 / 16 / 15 / 13 / 11 (chữ hoa giãn cách).</li>
+        <li>Bo góc: nút 17, thẻ 22, tấm kéo 28, chip tròn hẳn.</li>
+        <li>Chạm tối thiểu 44 px; số dùng chữ số đều cột.</li>
+        <li>Tự vẽ mọi thành phần: không Toast, hộp thoại hay nút mặc định.</li>
+      </ul>
+    </div>
+    <div class="khoi-gc">
+      <h3>Chuyển động</h3>
+      <ul>
+        <li>Vào màn: trượt lên + hiện dần 0,6 s, lệch nhau 60–120 ms.</li>
+        <li>Tấm kéo, thẻ đổi tuyến: lò xo (vượt nhẹ rồi dừng) 0,8 s.</li>
+        <li>Tuyến vẽ dần 1,7 s; số đếm chạy 0,9 s; vòng lượt lấp 1,1 s.</li>
+        <li>Chat: chấm đang gõ, chữ hiện dần; khung xương khi tải.</li>
+        <li>Máy bật "giảm chuyển động" thì tắt hết, hiện ngay kết quả.</li>
+      </ul>
+    </div>
+    <div class="khoi-gc">
+      <h3>Còn chờ chốt</h3>
+      <ul>
+        <li>Giá gói Pro (đang để [GIÁ / THÁNG]).</li>
+        <li>SMS OTP thật và thanh toán thật: sau, phải báo giá và hỏi trước.</li>
+        <li>Đưa bản này lên Figma (tệp Né Kẹt) nếu còn lượt.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+(() => {
+  const goc = document.documentElement;
+  const giam = () => goc.dataset.motion === 'giam' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const vn = (x, n = 1) => Number(x).toFixed(n).replace('.', ',');
+
+  /* ---- nút chủ đề / hiệu ứng ---- */
+  const capNhat = () => {
+    document.querySelectorAll('[data-chu-de]').forEach(b => b.setAttribute('aria-pressed', String((goc.dataset.theme || 'he-thong') === b.dataset.chuDe)));
+    document.querySelectorAll('[data-hieu-ung]').forEach(b => b.setAttribute('aria-pressed', String((goc.dataset.motion || 'bat') === b.dataset.hieuUng)));
+  };
+  document.querySelectorAll('[data-chu-de]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.chuDe === 'he-thong') delete goc.dataset.theme; else goc.dataset.theme = b.dataset.chuDe;
+    capNhat();
+  }));
+  document.querySelectorAll('[data-hieu-ung]').forEach(b => b.addEventListener('click', () => { goc.dataset.motion = b.dataset.hieuUng; capNhat(); }));
+
+  /* ---- hẹn giờ theo từng màn để dừng khi màn ra khỏi tầm nhìn ---- */
+  const hen = (m, f, ms) => { const id = setTimeout(f, ms); (m._hen ||= []).push(id); return id; };
+  const dungHet = m => { (m._hen || []).forEach(clearTimeout); m._hen = []; };
+
+  document.querySelectorAll('.ve-dan').forEach(p => { try { p.style.setProperty('--L', Math.ceil(p.getTotalLength())); } catch (e) {} });
+
+  /* ---- số đếm chạy ---- */
+  const demSo = (el, toi) => {
+    const dich = toi ?? parseFloat(el.dataset.dem), n = el.dataset.so ? +el.dataset.so : 1;
+    if (giam()) { el.textContent = vn(dich, n); return; }
+    const tu = el._gt ?? 0, t0 = performance.now(), dai = 900;
+    const buoc = t => { const k = Math.min(1, (t - t0) / dai), e = 1 - Math.pow(1 - k, 3); el.textContent = vn(tu + (dich - tu) * e, n); if (k < 1) requestAnimationFrame(buoc); };
+    requestAnimationFrame(buoc); el._gt = dich;
+  };
+
+  /* ---- dữ liệu thật: câu trả lời hd3 + nguyên văn Điều 7 NĐ 168/2024 ---- */
+  const LUAT = {
+    k7: { ten: 'Khoản 7 Điều 7 Nghị định số 168/2024/NĐ-CP', dau: '7. Phạt tiền từ 4.000.000 đồng đến 6.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:', muc: [
+      ['a', 'Đi ngược chiều của đường một chiều, đi ngược chiều trên đường có biển “Cấm đi ngược chiều”, trừ hành vi vi phạm quy định tại điểm b khoản này và các trường hợp xe ưu tiên đang đi làm nhiệm vụ khẩn cấp theo quy định; điều khiển xe đi trên vỉa hè, trừ trường hợp điều khiển xe đi qua vỉa hè để vào nhà, cơ quan;', 'trừ 02 điểm giấy phép lái xe (điểm a khoản 13)'],
+      ['b', 'Điều khiển xe đi vào đường cao tốc, trừ xe phục vụ việc quản lý, bảo trì đường cao tốc;', 'trừ 06 điểm giấy phép lái xe (điểm c khoản 13)'],
+      ['c', 'Không chấp hành hiệu lệnh của đèn tín hiệu giao thông;', 'trừ 04 điểm giấy phép lái xe (điểm b khoản 13)'],
+      ['d', 'Không chấp hành hiệu lệnh, hướng dẫn của người điều khiển giao thông hoặc người kiểm soát giao thông;', 'trừ 04 điểm giấy phép lái xe (điểm b khoản 13)'],
+      ['đ', 'Không nhường đường hoặc gây cản trở xe được quyền ưu tiên đang phát tín hiệu ưu tiên đi làm nhiệm vụ.', 'trừ 04 điểm giấy phép lái xe (điểm b khoản 13)']] },
+    k13: { ten: 'Khoản 13 Điều 7 Nghị định số 168/2024/NĐ-CP', dau: '13. Ngoài việc bị áp dụng hình thức xử phạt, người điều khiển xe thực hiện hành vi vi phạm còn bị trừ điểm giấy phép lái xe như sau:', muc: [
+      ['a', 'Thực hiện hành vi quy định tại điểm b khoản 3; khoản 5; điểm b, điểm c, điểm d khoản 6; điểm a khoản 7 Điều này bị trừ điểm giấy phép lái xe 02 điểm;'],
+      ['b', 'Thực hiện hành vi quy định tại điểm đ khoản 4; điểm a khoản 6; điểm c, điểm d, điểm đ khoản 7; điểm a khoản 8 Điều này bị trừ điểm giấy phép lái xe 04 điểm;'],
+      ['c', 'Thực hiện hành vi quy định tại điểm b khoản 7, điểm c khoản 9 Điều này bị trừ điểm giấy phép lái xe 06 điểm;'],
+      ['d', 'Thực hiện hành vi quy định tại điểm b khoản 8, khoản 10 Điều này bị trừ điểm giấy phép lái xe 10 điểm.']] },
+    k8: { ten: 'Khoản 8 Điều 7 Nghị định số 168/2024/NĐ-CP', dau: '8. Phạt tiền từ 6.000.000 đồng đến 8.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:', muc: [
+      ['a', 'Điều khiển xe chạy quá tốc độ quy định trên 20 km/h;', 'trừ 04 điểm giấy phép lái xe (điểm b khoản 13)'],
+      ['b', 'Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 50 miligam đến 80 miligam/100 mililít máu hoặc vượt quá 0,25 miligam đến 0,4 miligam/1 lít khí thở.', 'trừ 10 điểm giấy phép lái xe (điểm d khoản 13)']] },
+    k6: { ten: 'Khoản 6 Điều 7 Nghị định số 168/2024/NĐ-CP', dau: '6. Phạt tiền từ 2.000.000 đồng đến 3.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:', muc: [
+      ['a', 'Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn nhưng chưa vượt quá 50 miligam/100 mililít máu hoặc chưa vượt quá 0,25 miligam/1 lít khí thở;', 'trừ 04 điểm giấy phép lái xe (điểm b khoản 13)'],
+      ['b', 'Đi vào khu vực cấm, đường có biển báo hiệu có nội dung cấm đi vào đối với loại phương tiện đang điều khiển, trừ các hành vi vi phạm quy định tại điểm a, điểm b khoản 7 Điều này và các trường hợp xe ưu tiên đang đi làm nhiệm vụ khẩn cấp theo quy định;', 'trừ 02 điểm giấy phép lái xe (điểm a khoản 13)'],
+      ['c', 'Không giảm tốc độ (hoặc dừng lại) và nhường đường khi điều khiển xe đi từ đường không ưu tiên ra đường ưu tiên, từ đường nhánh ra đường chính;', 'trừ 02 điểm giấy phép lái xe (điểm a khoản 13)']] }
+  };
+  const CAU = {
+    q001: { hoi: 'Chạy xe máy vượt đèn đỏ bị phạt bao nhiêu tiền, có bị trừ điểm bằng không?', dap: 'Bạn bị phạt tiền từ 4.000.000 đồng đến 6.000.000 đồng [1] và bị trừ 04 điểm giấy phép lái xe [1][2]. Vượt đèn đỏ là hành vi không chấp hành hiệu lệnh của đèn tín hiệu giao thông, một trong những vi phạm nghiêm trọng nhất.', dan: { 1: ['k7', 'c'], 2: ['k13', 'b'] } },
+    q011: { hoi: 'Nồng độ cồn từ trên 50 đến 80 mg/100 ml máu khi lái xe máy bị phạt và trừ điểm thế nào?', ngan: 'Nồng độ cồn 50–80 mg phạt sao?', dap: 'Bị phạt tiền từ 6.000.000 đồng đến 8.000.000 đồng [1] và bị trừ 10 điểm giấy phép lái xe [1][2]. Đây là hành vi điều khiển xe với nồng độ cồn vượt quá 50 miligam đến 80 miligam/100 mililít máu, được coi là vi phạm nghiêm trọng.', dan: { 1: ['k8', 'b'], 2: ['k13', 'd'] } },
+    q010: { hoi: 'Uống một ít bia, thổi nồng độ cồn dưới 50 mg/100 ml máu khi đi xe máy bị phạt sao?', ngan: 'Uống ít bia, dưới 50 mg?', dap: 'Bị phạt tiền từ 2.000.000 đồng đến 3.000.000 đồng [3], bị trừ 04 điểm giấy phép lái xe [3]. Đây là trường hợp có nồng độ cồn nhưng chưa vượt quá 50 miligam/100 mililít máu, mức xử phạt nhẹ nhất cho vi phạm nồng độ cồn.', dan: { 3: ['k6', 'a'] } },
+    q033: { hoi: 'Chạy vào đường có biển cấm xe máy thì bị phạt bao nhiêu?', ngan: 'Chạy vào đường cấm xe máy?', dap: 'Bị phạt từ 2.000.000 đồng đến 3.000.000 đồng [8]. Ngoài ra, bị trừ 02 điểm giấy phép lái xe [8].', dan: { 8: ['k6', 'b'] } }
+  };
+  const nhanNgan = k => LUAT[k].ten.replace(' Nghị định số 168/2024/NĐ-CP', ' · NĐ 168/2024');
+
+  const veCanCu = (tam, k, sang, so) => {
+    const L = LUAT[k];
+    tam.innerHTML = '';
+    const nam = document.createElement('div'); nam.className = 'tay-nam'; tam.appendChild(nam);
+    const dau = document.createElement('div'); dau.style.cssText = 'display:flex;align-items:center;gap:8px';
+    dau.innerHTML = '<span class="so-dan" style="cursor:default">' + so + '</span><span class="nhan-nho">Căn cứ</span>';
+    const dong = document.createElement('button'); dong.type = 'button'; dong.className = 'quay-lai'; dong.setAttribute('aria-label', 'Đóng'); dong.style.cssText = 'margin-left:auto;width:36px;height:36px;border-radius:11px';
+    dong.innerHTML = '<svg class="ic nho" aria-hidden="true"><use href="#i-x"/></svg>'; dong.dataset.dongTam = '1'; dau.appendChild(dong); tam.appendChild(dau);
+    const ten = document.createElement('div'); ten.style.cssText = 'font-size:17px;font-weight:600;margin-top:8px;line-height:1.35'; ten.textContent = L.ten; tam.appendChild(ten);
+    const hl = document.createElement('div'); hl.className = 'mo'; hl.style.marginTop = '4px'; hl.textContent = 'Hiệu lực từ 01/01/2025 · nguồn: vbpl.vn'; tam.appendChild(hl);
+    const hop = document.createElement('div'); hop.className = 'doan-luat';
+    const p0 = document.createElement('p'); p0.textContent = L.dau; hop.appendChild(p0);
+    L.muc.forEach(([c, t, kem]) => {
+      const p = document.createElement('p'); if (c === sang) p.className = 'sang';
+      p.appendChild(document.createTextNode(c + ') ' + t));
+      if (kem) { const s = document.createElement('span'); s.className = 'kem-theo'; s.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-tia"/></svg>'; s.appendChild(document.createTextNode('Kèm theo: ' + kem)); p.appendChild(document.createElement('br')); p.appendChild(s); }
+      hop.appendChild(p);
+    });
+    tam.appendChild(hop);
+    const ghi = document.createElement('div'); ghi.className = 'mo'; ghi.style.marginTop = '10px';
+    ghi.textContent = 'Dòng "kèm theo" do hệ thống tự tra từ khoản trừ điểm của cùng Điều (QĐ-067).'; tam.appendChild(ghi);
+    const nut = document.createElement('div'); nut.className = 'hai-nut'; nut.style.marginTop = '14px';
+    nut.innerHTML = '<button type="button" class="nut-phu"><svg class="ic nho" aria-hidden="true"><use href="#i-sao-chep"/></svg>Sao chép</button><button type="button" class="nut">Mở văn bản gốc</button>';
+    tam.appendChild(nut);
+    requestAnimationFrame(() => { const s = hop.querySelector('.sang'); tam.scrollTop = s ? Math.max(0, s.offsetTop - 150) : 0; });
+  };
+  document.querySelectorAll('[data-tam-tinh]').forEach(t => { const [k, s, so] = t.dataset.tamTinh.split(':'); veCanCu(t, k, s, so); });
+
+  /* ---- màn chat ---- */
+  const manChat = document.querySelector('[data-man="chat"]');
+  const khungTin = manChat.querySelector('[data-tin]'), khungGoiY = manChat.querySelector('[data-goi-y]');
+  const tamDan = manChat.querySelector('[data-tam-dan]'), manMo = manChat.querySelector('[data-man-mo]');
+  let luot = 4;
+  const capNhatLuot = () => {
+    manChat.querySelector('[data-so-luot]').textContent = luot;
+    manChat.querySelector('[data-vong-luot]').style.setProperty('--p', luot * 20);
+  };
+  const moTam = (k, s, so) => { veCanCu(tamDan, k, s, so); tamDan.classList.add('mo-ra'); manMo.classList.add('mo-ra'); };
+  const dongTam = () => { tamDan.classList.remove('mo-ra'); manMo.classList.remove('mo-ra'); };
+  manMo.addEventListener('click', dongTam);
+  tamDan.addEventListener('click', e => { if (e.target.closest('[data-dong-tam]')) dongTam(); });
+  const cuon = () => { khungTin.scrollTop = khungTin.scrollHeight; };
+
+  const bongNguoi = t => { const b = document.createElement('div'); b.className = 'bong-ng'; b.textContent = t; khungTin.appendChild(b); cuon(); };
+  const traLoi = (key, xong) => {
+    const c = CAU[key];
+    const b = document.createElement('div'); b.className = 'bong-ai';
+    b.innerHTML = '<span class="dang-go" aria-label="Đang trả lời"><i></i><i></i><i></i></span>';
+    khungTin.appendChild(b); cuon();
+    const chu = document.createElement('div');
+    const phanTach = c.dap.split(/(\[\d+\])/).filter(Boolean);
+    const nutSo = n => { const s = document.createElement('button'); s.type = 'button'; s.className = 'so-dan'; s.textContent = n;
+      const [k, sang] = c.dan[n]; s.setAttribute('aria-label', 'Mở căn cứ ' + n + ': ' + LUAT[k].ten); s.addEventListener('click', () => moTam(k, sang, n)); return s; };
+    const ketThuc = () => {
+      const nguon = document.createElement('div'); nguon.className = 'nguon';
+      Object.keys(c.dan).forEach(n => { const [k, sang] = c.dan[n]; const t = document.createElement('button'); t.type = 'button'; t.className = 'the-nguon';
+        t.innerHTML = '<b>' + n + '</b>'; t.appendChild(document.createTextNode(nhanNgan(k))); t.addEventListener('click', () => moTam(k, sang, n)); nguon.appendChild(t); });
+      const ly = document.createElement('div'); ly.className = 'luu-y';
+      ly.innerHTML = '<svg class="ic nho" aria-hidden="true" style="width:14px;height:14px"><use href="#i-tin"/></svg><span>Thông tin tham khảo, trích từ văn bản pháp luật đã thu thập; không thay cho tư vấn pháp lý.</span>';
+      b.appendChild(nguon); b.appendChild(ly); cuon(); xong && xong();
+    };
+    const batDauGo = () => {
+      b.innerHTML = ''; b.appendChild(chu);
+      if (giam()) { phanTach.forEach(p => { const m = p.match(/^\[(\d+)\]$/); chu.appendChild(m ? nutSo(m[1]) : document.createTextNode(p)); }); ketThuc(); return; }
+      let i = 0, j = 0, nut = null;
+      const buoc = () => {
+        if (i >= phanTach.length) { ketThuc(); return; }
+        const p = phanTach[i], m = p.match(/^\[(\d+)\]$/);
+        if (m) { chu.appendChild(nutSo(m[1])); i++; nut = null; hen(manChat, buoc, 90); return; }
+        if (!nut) { nut = document.createTextNode(''); chu.appendChild(nut); }
+        nut.data += p.slice(j, j + 3); j += 3;
+        if (j >= p.length) { i++; j = 0; nut = null; }
+        if (khungTin.scrollHeight - khungTin.scrollTop - khungTin.clientHeight < 80) cuon();
+        hen(manChat, buoc, 22);
+      };
+      buoc();
+    };
+    hen(manChat, batDauGo, giam() ? 0 : 950);
+  };
+  const veGoiY = () => {
+    khungGoiY.innerHTML = '';
+    ['q011', 'q010', 'q033'].filter(k => !manChat._daHoi?.includes(k)).forEach(k => {
+      const ch = document.createElement('button'); ch.type = 'button'; ch.className = 'chip'; ch.style.animation = 'vao .45s var(--lo-xo)';
+      ch.innerHTML = '<svg class="ic" aria-hidden="true" style="color:var(--nhan)"><use href="#i-sao"/></svg>'; ch.appendChild(document.createTextNode(CAU[k].ngan));
+      ch.addEventListener('click', () => {
+        if (manChat._dangTra) return;
+        (manChat._daHoi ||= []).push(k); manChat._dangTra = true; khungGoiY.innerHTML = '';
+        luot = Math.max(0, luot - 1); capNhatLuot();
+        bongNguoi(CAU[k].hoi); traLoi(k, () => { manChat._dangTra = false; veGoiY(); });
+      });
+      khungGoiY.appendChild(ch);
+    });
+  };
+  const chayChat = () => {
+    dungHet(manChat); dongTam(); khungTin.innerHTML = ''; khungGoiY.innerHTML = ''; manChat._daHoi = []; manChat._dangTra = true; luot = 4; capNhatLuot();
+    bongNguoi(CAU.q001.hoi);
+    traLoi('q001', () => { manChat._dangTra = false; veGoiY(); });
+  };
+
+  /* ---- OTP ---- */
+  const chayOtp = m => {
+    const o = m.querySelector('.o-otp'), cac = [...o.children], ma = '482913';
+    const dem = m.querySelector('.dem-nguoc');
+    const vong = () => {
+      o.classList.remove('xong'); cac.forEach(s => { s.textContent = ''; s.classList.remove('co'); });
+      if (giam()) { cac.forEach((s, i) => { s.textContent = ma[i]; }); o.classList.add('xong'); return; }
+      cac.forEach((s, i) => hen(m, () => { s.textContent = ma[i]; s.classList.add('co'); }, 600 + i * 260));
+      hen(m, () => o.classList.add('xong'), 600 + 6 * 260 + 200);
+      hen(m, vong, 6200);
+    };
+    vong();
+    let giay = 48; const chay = () => { dem.textContent = '0:' + String(giay).padStart(2, '0'); giay = giay > 0 ? giay - 1 : 48; hen(m, chay, 1000); };
+    chay();
+  };
+
+  /* ---- trang chủ: đổi khung giờ (số thật QĐ-038) ---- */
+  const KHUNG = { bay_gio: { ket: 30.8, dong: 56.4, thong: 12.7, km: 281.6 }, sau_30: { ket: 26.5, dong: 64.0, thong: 9.6, km: 282.8 } };
+  document.querySelectorAll('[data-khung]').forEach(g => {
+    const man = g.closest('.man');
+    g.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      const s = KHUNG[b.dataset.khungChon];
+      ['ket', 'dong', 'thong'].forEach(k => { demSo(man.querySelector('[data-k="' + k + '"]'), s[k]); man.querySelector('[data-w="' + k + '"]').style.setProperty('--w', s[k] + '%'); });
+      man.querySelector('[data-chu-khung]').innerHTML = b.dataset.khungChon === 'bay_gio'
+        ? 'Trên <span class="so">281,6</span> km đường chính trong khung nhìn.'
+        : 'Dự báo khung 18:00–18:15 trên <span class="so">282,8</span> km · sai số đã chấm 6,0 điểm %.';
+    }));
+  });
+
+  /* ---- chọn tuyến ---- */
+  document.querySelectorAll('[data-ds-tuyen]').forEach(ds => {
+    const man = ds.closest('.man'), nhom = man.querySelector('[data-tuyen-ve]');
+    ds.querySelectorAll('[data-chon]').forEach(t => t.addEventListener('click', () => {
+      ds.querySelectorAll('[data-chon]').forEach(x => x.setAttribute('aria-pressed', String(x === t)));
+      nhom.querySelectorAll('[data-tuyen]').forEach(p => { const chon = p.dataset.tuyen === t.dataset.chon; p.style.stroke = chon ? 'var(--nhan)' : 'var(--tuyen-khac)'; p.style.strokeWidth = chon ? 7 : 6; });
+      nhom.appendChild(nhom.querySelector('[data-tuyen="' + t.dataset.chon + '"]'));
+    }));
+  });
+
+  /* ---- kích hoạt mã Pro (giả lập) ---- */
+  document.querySelectorAll('[data-kich-hoat]').forEach(nut => {
+    const man = nut.closest('.man'), o = man.querySelector('[data-o-ma]'), kq = man.querySelector('[data-ket-qua-ma]');
+    nut.addEventListener('click', () => {
+      if (!o.value.trim()) { o.closest('.o-nhap').classList.add('dang-go'); o.focus(); kq.textContent = 'Nhập mã kích hoạt trước (bản demo nhận mọi mã).'; return; }
+      nut.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-dung"/></svg>Đã kích hoạt';
+      nut.style.background = 'linear-gradient(110deg,var(--pro-a),var(--pro-b))';
+      kq.innerHTML = '<span class="nhan-pro" style="vertical-align:-5px;margin-right:6px">PRO</span>Đã bật Pro (bản demo) · kho 100 câu tháng này.';
+    });
+  });
+
+  /* ---- bật / tắt hiệu ứng khi màn vào / ra tầm nhìn ---- */
+  const batDau = m => {
+    m.querySelectorAll('[data-dem]').forEach(el => { el._gt = 0; demSo(el); });
+    if (m.dataset.man === 'otp') chayOtp(m);
+    if (m === manChat) chayChat();
+  };
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    const m = e.target;
+    if (e.isIntersecting) { if (!m.classList.contains('hien')) { m.classList.add('hien'); batDau(m); } }
+    else if (e.intersectionRatio === 0) { m.classList.remove('hien'); dungHet(m); }
+  }), { threshold: [0, .3] });
+  document.querySelectorAll('.man').forEach(m => io.observe(m));
+})();
+</script>
+</body>
+</html>

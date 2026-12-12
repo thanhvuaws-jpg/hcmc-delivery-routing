@@ -4,6 +4,542 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 13/12/2026 04:10 — App 0.4 (QĐ-071): dọn mục kỹ thuật khỏi tab Tài khoản; tiếng bấm, rung, hiệu ứng chạm, bản đồ
+
+- Người dùng hỏi "app có thể cập nhật real time dữ liệu liên tục cho người dùng ko" → trả lời: có, theo nhịp 5 phút (nhanh
+  nhất bộ thu TomTom chụp), điều kiện máy nhà bật API + `cap_nhat_nhanh.py --lap`; đã thấy chạy thật: 03:40 → 03:45 → 03:50
+  → 04:00 tự chảy vào app không mở lại. VPS: người dùng chốt để demo trên máy nhà (QĐ-070).
+- **Dọn** (`ManTaiKhoan.kt`, `MoHinhManHinh.kt`, `ManHinhChinh.kt`, `ManDanDuong.kt`, `ManTim.kt`): bỏ dòng "API Né Kẹt ·
+  Kiểm tra" (xóa `kiemTraApi`, `ketQuaKiemApi`, `dangKiemApi`), "Tua xe ảo", "Mưa lúc lập tuyến" (xóa `muaMacDinh`,
+  `tuaMacDinh`, khóa cũ trong ne_ket.xml; tua mặc định = hằng `TUA_MAC_DINH` 10, mưa = theo trời), "đếm trên máy chủ",
+  "· kích hoạt bằng mã", "dùng điểm mẫu", "Mã phiên…"; nhóm "Máy chủ và dữ liệu" → "Dữ liệu trên máy"; dòng nguồn rút gọn
+  (giữ OSM / OpenFreeMap / TomTom / Open-Meteo / PC08 / vbpl.vn). Chữ khác: "API" → "máy chủ Né Kẹt", bỏ "(QĐ-013)",
+  "(QĐ-031)", "GBM + hồ sơ" → "Dự báo"; thẻ lỗi kết nối nói lời thường, lệnh bật API / api.properties ghi vào Logcat
+  (thẻ `NeKet`). Giữ "bản demo, chưa gửi SMS thật · mã …" và ghi chú kích hoạt bằng mã (QĐ-068 còn giả lập).
+- **Tiếng + rung:** `cong_cu/tao_tieng.py` tự tổng hợp 6 tiếng (chạm 50 ms, bật / tắt 120 ms, tích 20 ms, xong 600 ms, lỗi
+  240 ms; tổng ~100 KB) → `res/raw/tieng_*.wav`; `giao_dien/PhanHoi.kt` (SoundPool, USAGE_ASSISTANCE_SONIFICATION,
+  performHapticFeedback, chặn dồn 45 ms, 2 công tắc lưu `am_thanh` / `rung`). Gắn vào `bamDuoc` (thêm mờ 62 % khi nhấn) và
+  `nhanDuoc` (lún 5 %, buông ra nảy spring) → mọi nút có tiếng; tab dưới / ô thời gian / ô chọn kêu "tích" (bấm lại ô đang
+  chọn thì im); chip lớp ngập / triều kêu bật / tắt; nút Xóa lần 2 kêu "tắt"; dòng lỗi biểu mẫu kêu "lỗi"; tìm được tuyến
+  kêu "xong", không tìm được kêu "lỗi"; thông báo nổi kêu "xong".
+- **Hiệu ứng:** `CongTac` cục tròn trượt spring + bè ra khi nhấn + nền đổi màu dần; `ChonNho` nền trắng trượt theo lựa chọn
+  (đo vị trí từng chữ bằng onPlaced). Bản đồ: chạm → vòng sóng lan 0,52 s; giữ lâu → vòng to 0,76 s + rung LONG_PRESS;
+  người dùng zoom bằng tay → mỗi nấc zoom nguyên kêu "tích" + rung, thước tỉ lệ (10 m … 50 km, ≤ 96 dp) hiện ở mép trái rồi
+  mờ sau 1,3 s; camera tự chạy (REASON_API_ANIMATION / DEVELOPER) thì im. Máy bật "giảm chuyển động" thì không vẽ vòng sóng.
+- versionCode 4 / versionName 0.4. Build không lỗi.
+- **Kiểm trên máy ảo (NeKet_ThucTap):** không văng; tab Tài khoản đúng như trên (ảnh s52, s53); tiếng phát thật —
+  `dumpsys audio` thấy SoundPool của app (USAGE_ASSISTANCE_SONIFICATION) `state:started` đúng 3 lần cho 4 lần bấm (lần tắt
+  âm thanh thì im, đúng thiết kế); quay màn hình + cắt khung bằng ffmpeg: công tắc đổi màu dần, nền ô chọn trượt Sáng → Tối
+  (bắt được khung giữa chừng), vòng sóng tại đúng chỗ chạm trên bản đồ. **CHƯA kiểm được** tiếng / thước khi chụm 2 ngón:
+  máy ảo không root (`sendevent` bị chặn), `adb emu event send` không tới màn hình, chạm đúp bằng 2 lệnh `input tap` quá
+  chậm → cần thử tay (Ctrl + kéo chuột trên cửa sổ máy ảo, hoặc điện thoại thật).
+- Theme đang `SANG` do người dùng chọn — giữ nguyên sau khi thử ô chọn.
+
+## 13/12/2026 03:50 — Kiểm RAM VPS (chỉ đọc, SSH) cho đường ống liên tục trên VPS
+
+- Người dùng: "ok kiểm RAM VPS đi". Chỉ chạy lệnh đọc (`free`, `nproc`, `df`, `docker stats --no-stream`, `ls`), không in địa chỉ.
+- **VPS:** RAM 5.925 MB (~6 GB), đang dùng 2.566 MB, **còn dùng được ~3.358 MB**, **không có swap**; 4 CPU, tải ~0,01; ổ / 50 GB
+  còn 37 GB. Container: `thuctap_api` 1,19 / 2 GiB (giới hạn 2 GB tự đặt để chừa đồ án), `resto_db` 453 MB, còn lại < 70 MB mỗi cái.
+- **Dữ liệu trên VPS vẫn dừng ở 09/12:** `bac/tomtom_canh` mới nhất `2026-12-09.parquet`, dự báo `du_bao_gbm_ls_2026-12-09`,
+  tầng nóng còn sót thư mục 27/11. API VPS đặt mật khẩu (401) — không đọc mật khẩu, chỉ xem ngày tệp.
+- Đo ở máy: tiến trình `cap_nhat_nhanh.py --lap` đỉnh 0,21 GB (chưa tính `aws` CLI và `bac_thoi_tiet.py` mỗi giờ chạy tiến trình
+  riêng); API ở máy đỉnh 1,15 GB. → đường nhanh 5 phút vừa VPS. Quy trình đầy đủ (`vang.py` ước 4–5 GB, CHƯA đo đỉnh) vượt
+  3,3 GB còn trống, không swap → không nên chạy trên VPS (dễ bị hệ thống giết tiến trình, đụng `resto_db` của đồ án).
+- Người dùng hỏi lại: bộ thu vẫn là AWS (Lambda + Scheduler 5 phút → S3 Singapore), VPS không thu cũng không kéo gì.
+- Người dùng: đồ án đã xong (`resto_*` dọn / tắt được) và "nếu nhắm ko ổn sài mẹ máy t thôi … demo thôi mà" → ghi QĐ-070:
+  demo chạy trên máy nhà, không dựng đường ống trên VPS, chưa đụng `resto_*`. Đo đỉnh `vang.py`: hết RAM ở 4,33 GB khi chạy
+  cùng máy ảo + API + đường nhanh (tệp vàng 03:28 còn nguyên). Đường nhanh vẫn đều: +03:45, +03:50 (6–20 s / lượt).
+
+## 13/12/2026 03:45 — Kéo dữ liệu tới hôm nay; sửa vang.py hết RAM; bật lại đường cập nhật nhanh 5 phút; app tự nạp lại kẹt xe
+
+- Người dùng: "ok làm cả 2 đi" (kéo dữ liệu + app tự cập nhật) và "nếu user dùng app thì phải có pipeline cập nhật liên tục".
+- **`cap_nhat_du_lieu.sh` 02:58 → 03:19:** kéo S3 48 s; bạc TomTom 09/12 → 12/12 mỗi ngày đủ 288 / 288 khung (288 AWS),
+  13/12 có 36 khung tới 02:55, khoảng trống L6 = 0; bạc sự cố 12.174 khung; thời tiết tới 13/12 02:00.
+  **Bước vàng HẾT RAM** (`_ArrayMemoryError: 695 MiB`, máy 16 GB, còn trống ~7 GB): `vang.py` gom 8 cột × 46 ngày
+  (91 triệu dòng) rồi `pd.concat` → cần >12 GB.
+- **Sửa `xu_ly/vang.py`:** tính `r`, `kmh`, `ty_le_dong` ngay trong từng ngày (cùng phép tính, cùng thứ tự dòng), mỗi ngày
+  chỉ giữ 5 cột numpy, gộp từng cột một; `vi_tri` / `ni` bằng `np.searchsorted` trên mảng đoạn đã sắp. Kiểm GIỐNG HỆT bản cũ:
+  chạy bản git HEAD và bản mới trên cùng 8 ngày bạc (02/12 → 09/12), so 8 tệp vàng × 45 cột từng ô → giống hệt.
+- **Chạy tiếp từ bước vàng 03:24 → 03:42 (exit 0):** vàng 46 ngày, 7.533 đoạn, 205 s; `kiem_du_lieu` 891 / 892 ĐẠT;
+  pytest **151 passed**; `du_bao_moi.py` tự kiểm MAE 5,273 / 5,795 / 5,897 (đúng số đã báo) và 4.425.392 / 4.425.392 ô
+  trùng `du_bao_gbm_ls_2026-12-09.parquet`, lệch 0 → tầng vàng mới cho cùng kết quả; dự báo mới tới 13/12 02:45
+  (`du_bao_gbm_ls_2026-12-13.parquet`); hồ sơ tốc độ API tính lại.
+- **1 mục KHÔNG ĐẠT, chưa xử lý:** 10/12 07:00–09:00 có 25 lượt ≥ 85% ô "đường trống" (giờ cao điểm, gần như chắc lỗi nguồn
+  TomTom). `kiem_du_lieu` gợi ý thêm vào `loi_nguon.LOI_NGUON` — CHƯA thêm, cần kiểm (so cùng giờ các thứ Năm khác, số sự cố)
+  rồi mới thêm và dựng lại vàng / dự báo.
+- **Bật lại đường nhanh QĐ-046** (`python he_thong/cap_nhat_nhanh.py --lap`, ở máy, chạy nền trong phiên Claude): lượt đầu
+  03:42 +9 lần chụp nóng (39 s), API `moi_nhat` 13/12 03:40; khởi động lại API để nạp hồ sơ / dự báo mới.
+- **App tự nạp lại kẹt xe** (`MoHinhManHinh.lamMoiNeuCan`, `ManHinhChinh`): đang hiện thì 5 phút hỏi `/api/thong-tin` một lần,
+  ON_RESUME cũng hỏi (cách nhau ≥ 1 phút); có lần chụp mới hơn mới tải `/api/tinh-trang` và bỏ lớp dự báo cũ. Khay ghi
+  "TomTom lúc HH:MM · tự cập nhật 5 phút/lần"; cũ quá 30 phút thì chữ đỏ "Dữ liệu cũ: … · cũ N phút / giờ / ngày".
+  Kiểm trên máy ảo: lúc API còn 09/12 → "Dữ liệu cũ: TomTom lúc 09:55 · 09/12 · cũ 3 ngày"; tầng bạc dựng xong thì app TỰ
+  chuyển sang 02:55 (không mở lại app; 3 giờ sáng kẹt 0,1% / đông 4,2% / thông 95,7%); sau đường nhanh → "TomTom lúc 03:40".
+- Hiện trạng đường ống (trả lời người dùng): bộ thu AWS 5 phút ✅; S3 → tầng nóng → API 5 phút có mã từ 27/11 nhưng chỉ chạy ở
+  máy khi bật tay; dự báo cho lần chụp nóng ❌; quy trình đầy đủ chạy tay ❌. Muốn người dùng thật dùng: đưa cả ba lên VPS
+  (cần quyết đặt khóa AWS chỉ đọc S3 lên VPS + QĐ mới). Chờ người dùng.
+- Ước phí (số đo 10–12/12): S3 mỗi ngày ~70 MB / 600 tệp (tomtom_o 61 MB / 288, sự cố 7–10 MB / 198–288, thời tiết 24 tệp).
+
+## 13/12/2026 02:55 — Thử đăng xuất / đăng nhập / quên mật khẩu trên máy ảo; sửa 2 lỗi ô nhập; vì sao kẹt xe dừng ở 09/12
+
+- Thử (API ở máy, `OTP_DEMO=1`, tài khoản thử như mục 12/12 23:18, mật khẩu mới sinh ngẫu nhiên, không ghi lại):
+  đăng xuất bấm hai lần trong 4 giây → "Đã đăng xuất", tệp phiên `ne_ket_phien.xml` rỗng; đăng nhập sai mật khẩu →
+  "Số điện thoại hoặc mật khẩu chưa đúng"; Quên mật khẩu → mã demo → tự đăng nhập, vẫn Pro, 5/5; đăng xuất rồi đăng nhập
+  bằng mật khẩu mới → "Đã đăng nhập". Phím "Tiếp" ở ô số điện thoại sang đúng ô mật khẩu.
+- **Lỗi 1 (đã sửa, `HieuUng.kt` ONhap):** ở màn đăng nhập gõ "9" là con trỏ nhảy sang ô mật khẩu (ô mật khẩu có
+  `tuFocus = sdt.isNotEmpty()`, viết `if (tuFocus) LaunchedEffect(Unit)` nên điều kiện đổi giữa chừng là hiệu ứng mới chạy).
+  Sửa: chỉ xét giá trị lúc ô vừa hiện (`remember { tuFocus }`).
+- **Lỗi 2 (đã sửa, `ManTaiKhoan.kt` KhungBieuMau):** dòng lỗi nằm cuối vùng cuộn, bàn phím mở là bị che → bấm Đăng nhập sai
+  trông như app không phản hồi. Chuyển dòng lỗi lên phần dính đáy, ngay trên nút (4 màn: đăng ký, OTP, đăng nhập, quên mật khẩu).
+- Không phải lỗi: nền sáng lúc 02:45 vì máy đang lưu `che_do_nen = SANG` (đã đặt lại Tự động → tối đúng); lần bấm thứ hai
+  "Đăng xuất" không ăn vì Claude chụp màn hình giữa hai lần bấm, quá 4 giây nút tự trả về.
+- App giờ là 0.3 (build 02:53, chân trang tab Tài khoản trước đó còn ghi 0.2 vì APK build trước khi nâng số).
+- **Người dùng hỏi sao app ghi "5 phút/lần" mà kẹt xe vẫn 09:55 09/12.** Kiểm: `/api/tinh-trang` ở máy trả
+  `lan_chup 2026-12-09 09:55`, `du_lieu/vang/` mới nhất `2026-12-09.parquet`. Lý do: (1) "5 phút" là nhịp bộ thu AWS → S3
+  (vẫn đều, kiểm 12/12 06:17); bước S3 → bạc / vàng → API chạy TAY bằng `cap_nhat_du_lieu.sh`, chưa chạy từ 09/12 (máy và VPS
+  cùng dừng); README app vẫn ghi "Chưa có: đường cập nhật 5 phút trên máy chủ". (2) App chỉ nạp kẹt xe MỘT lần lúc mở
+  (`MoHinhManHinh.napLai()` trong `init`), không tự nạp lại 5 phút. Chữ "5 phút/lần" ở khay dễ hiểu nhầm. Chờ người dùng chọn hướng.
+
+## 12/12/2026 23:18 — Giao diện 0.3 bằng Compose + API tài khoản (QĐ-068/069), đã thử trên máy ảo
+
+- **API tài khoản** (`he_thong/api/tai_khoan.py` mới, `may_chu.py` sửa): SQLite, số điện thoại chuẩn +84 UNIQUE, OTP 6 số
+  (5 phút, sai 5 lần hủy, gửi lại ≥ 60 s; `OTP_DEMO=1` trả `ma_demo`), mật khẩu scrypt, mã phiên `token_urlsafe(32)` chỉ lưu
+  SHA-256, hạn 30 ngày; lượt hỏi AI giữ chỗ trước khi gọi Claude, trả lại khi lỗi / từ chối / không đủ căn cứ. Phiên gửi
+  bằng header **`X-Phien`** (không dùng `Authorization` vì đã dành cho mật khẩu API, QĐ-036). Mã kích hoạt `NEKET-XXXX-XXXX`
+  chỉ in ra màn hình (CLI `--sinh-ma N --so-ngay D`), CSDL giữ băm.
+- `kiem_thu/test_tai_khoan.py` mới (CSDL trong bộ nhớ, đồng hồ giả): toàn bộ `python -m pytest kiem_thu -q` = **151 passed**
+  (~46 s). Sửa lỗi làm tròn thời gian chờ gửi lại: báo "Đợi 61 giây" → `math.ceil` (≤ 60).
+- **App 0.3** (versionName 0.3, versionCode 3; không thêm thư viện): `BoGiaoDien.kt` viết lại (màu sáng/tối là getter đọc
+  `ChuDe.toi`, cả app vẽ lại khi đổi), `HieuUng.kt` mới (hiện dần trượt lên, nút lún khi bấm, số đếm chạy, vòng lượt, chấm
+  đang gõ, khung xương, ô nhập / ô OTP tự vẽ, tấm kéo lò xo, thanh điều hướng 4 mục), 21 icon mới (`ic_*.xml`),
+  `ManTaiKhoan.kt` mới (chào, đăng ký, OTP, đăng nhập, quên mật khẩu, nâng cấp Pro, tab Tài khoản gộp cài đặt cũ),
+  `ManTroLy.kt` mới (chat AI có số dẫn nguồn bấm được, chữ hiện dần; chế độ tra cứu; tấm căn cứ; báo hết lượt / AI lỗi),
+  `ManLichSu.kt` thành tab Chuyến đi (thẻ có tuyến thu nhỏ vẽ dần; `ChuyenDaDi.hinh` ≤ 48 điểm), `MoHinhTaiKhoan.kt` mới,
+  `du_lieu/TaiKhoan.kt` mới (mã phiên mã hóa AES-GCM bằng khóa trong AndroidKeyStore), `ApiNeKet.kt` thêm các lệnh tài khoản,
+  `LopBanDo.datNenToi()` (đổi màu lớp nền bản đồ tại chỗ), `ManDanDuong.kt` / `ManTim.kt` bỏ màu viết cứng.
+- **Thử trên máy ảo** (API ở máy 8770, `OTP_DEMO=1`, số thử dạng 09•• ••• 123, mật khẩu thử sinh ngẫu nhiên, không ghi lại):
+  màn chào → đăng ký → OTP (bấm ô mã demo) → "Đã tạo tài khoản"; tắt / mở lại app vẫn giữ phiên; hỏi AI → khóa Bedrock đang
+  tắt nên API báo `PermissionDeniedError` → app hiện "AI đang tạm không trả lời được… Không trừ lượt", vòng vẫn 5/5 (câu đầu
+  ~15 s vì API nạp chỉ mục); tấm căn cứ; mã kích hoạt → "Đã kích hoạt Pro đến 10/01/2027", kho 100/100, vòng PRO;
+  nền sáng / tối; chọn tuyến + dẫn đường xe ảo (chuyến thử 17:45 25/11) → kết thúc → thẻ chuyến 3,0 phút 0,6 km có tuyến nhỏ.
+- **Lỗi gặp khi thử, đã sửa:** (1) lớp có bóng đổ ở tầng gốc vẽ đè lên lớp phủ (xem CAN_NHO) → bọc nội dung tab và từng lớp
+  phủ bằng `graphicsLayer()`; (2) màn chào lộ ô tìm trang chủ, đường trang trí đè chữ "Né Kẹt"; (3) tấm căn cứ bị thanh điều
+  hướng cắt → ẩn thanh khi mở tấm; (4) kính tối quá trong (C7 → EB); (5) phím "Tiếp" ở ô số điện thoại không sang ô mật khẩu;
+  (6) khung trích hiện tên Điều thay vì dòng mức phạt, không tô dòng nào cho "vượt đèn đỏ" → bỏ dòng tên Điều, tô dòng khớp
+  ≥ 1 từ trong các điểm a, b, c (ra đúng "c) Không chấp hành hiệu lệnh của đèn tín hiệu giao thông", kèm trừ 04 điểm).
+- Còn dở: chưa đưa API tài khoản lên VPS (cần thư mục ghi được cho CSDL tài khoản; `du_lieu` trên VPS đang gắn chỉ đọc);
+  giá gói Pro chưa chốt; chưa commit (chờ người dùng bảo).
+
+## 12/12/2026 22:26 — QĐ-068/069 đã ghi; bản xem trước giao diện 0.3 (HTML bấm thử được), CHỜ người dùng duyệt
+
+- Ghi QĐ-068 (tài khoản Basic/Pro, OTP giả lập, mã kích hoạt, đếm lượt ở máy chủ) và QĐ-069 (giao diện 0.3) trước khi làm.
+- Tệp mới `thiet_ke_app/ban_0_3/xem_truoc.html` (~113 KB, một tệp, mở thẳng bằng trình duyệt): 16 màn trong khung điện thoại
+  360×760 — khởi động, đăng ký, OTP, đăng nhập, trang chủ, tìm, chọn tuyến, dẫn đường, đổi tuyến ban đêm, đã đến, hỏi AI,
+  căn cứ, hết lượt AI, tài khoản Pro, nâng cấp, chuyến đi — kèm khối "nguyên tắc chung" (màu, chữ, chuyển động, còn chờ chốt).
+- Số liệu thật: chuyến Chợ Bến Thành → ĐH Bách khoa 17:45 thứ Tư 25/11 (`ra/so.json`: 23,9 / 23,1 / 26,3 phút; kẹt 30,8% →
+  26,5% sau 30 phút; đổi tuyến đỡ 42 giây); câu trả lời thật của hd3 (Q001, Q011, Q010, Q033) và nguyên văn khoản 6, 7, 8, 13
+  Điều 7 NĐ 168/2024; màn "hết lượt" dùng kết quả tra cứu thật cho câu "Chở 3 người…" (khoản 3 Điều 7, kèm trừ 02 điểm).
+  Nền bản đồ là hình vẽ minh họa, KHÔNG có dữ liệu TomTom → tệp đưa lên git được. Số điện thoại chỉ là chuỗi che "09•• ••• 123".
+- Bấm thử được: đổi "Bây giờ / Sau 30 phút" (số đếm chạy), chọn thẻ tuyến (tuyến sáng trên bản đồ), gợi ý câu hỏi (vòng lượt
+  4 → 3…), số dẫn nguồn [n] mở tấm căn cứ có dòng được tô, gõ mã kích hoạt. Có nút Sáng/Tối/Theo máy và Bật/Giảm hiệu ứng.
+- Kiểm trong khung trình duyệt của app: không lỗi JS (chỉ lỗi tải phông Google vì khung không có mạng); soát từng màn, đã sửa
+  tấm chọn tuyến tràn (thẻ không chọn thu gọn còn một dòng, bản đồ thu 0,9), tiêu đề chat xuống 3 dòng, vòng lượt màn tài
+  khoản chật, màn nâng cấp tràn 10 px, màn đổi tuyến không thấy xe, tấm căn cứ không cuộn tới dòng được tô.
+- Còn dở: người dùng duyệt hướng giao diện → (nếu còn lượt) đẩy lên Figma → code Compose + API tài khoản theo QĐ-068. Giá gói
+  Pro chưa chốt ([GIÁ / THÁNG]).
+
+## 12/12/2026 21:58 — Tắt khóa truy cập của `thuctap-bedrock` (người dùng nhờ Claude tắt)
+
+- Người dùng: "nay tới hơi nhiều tiền nhỉ m tự tắt giúp t cái". Claude bấm Deactivate trên trang IAM (Chrome, tab người dùng
+  đang đăng nhập) → thông báo "Access Key deactivated". Kiểm lại bằng `aws sts get-caller-identity --profile
+  thuctap-bedrock` lúc 21:58:05 → `InvalidClientTokenId` (khóa không còn dùng được). Không xóa khóa — bật lại được khi cần.
+- Tiền Bedrock hôm nay ≈ 3,28 USD: chấm hd1 170 câu 1,21 + hd2 phần chỉnh 0,75 + hd3 170 câu 1,32. Đắt chủ yếu vì Haiku 4.5
+  giá gấp 10 lần Haiku 5.5 và mỗi câu gửi ~6.800 token ngữ cảnh; chi phí nằm ở việc CHẤM (3 vòng), không phải dùng thường.
+
+## 12/12/2026 21:48 — QĐ-067: gắn chế tài kèm theo bằng CODE ("hd3") → ĐẠT tiêu chí, phần kiểm đúng số 74,4% → 78,0%; hd3 thành mặc định
+
+- **Code (`he_thong/tro_ly_luat/tra_loi.py`):**
+  - `TroLy._bang_che_tai()`: đọc mọi khoản bổ sung / trừ điểm / tịch thu / khắc phục đã nhận diện (`self.bo_sung`, 56 khoản,
+    20 Điều của NĐ 168) → bảng (văn bản, Điều) → {(khoản, điểm hoặc cả khoản): [ghi chú]}. Hàm `tach_tham_chieu` tách
+    "điểm b khoản 3; khoản 5; điểm b, điểm c khoản 6" thành từng cặp; `tach_muc_che_tai` lấy NGUYÊN VĂN phần chế tài sau
+    "Điều này" (câu có điều kiện đứng trước như "Ngoài việc bị phạt tiền, cá nhân …", "Tái phạm …" thì chép cả câu; mục có
+    hai câu như điểm đ khoản 18 Điều 32 thì tách từng câu; khoản Tịch thu ghép câu dẫn với mục; chịu được lỗi chính tả có
+    thật "quy định lại" ở khoản 5 Điều 14).
+  - Văn bản sửa đổi (NĐ 238): tách tiêu đề "Sửa đổi, bổ sung điểm c, điểm d khoản 13" / "Bãi bỏ điểm d … khoản 17" rồi thay /
+    bỏ đúng mục; không tách được thì không gắn số cũ, ghi `che_tai_canh_bao`. Kết quả: 4 văn bản sửa áp dụng được, 0 cảnh
+    báo; 299 khóa (khoản, điểm) có ghi chú; chỉ bỏ 2 khoản Tịch thu không nhắc điểm/khoản nào (đúng).
+  - `gan_che_tai(i)` gắn ghi chú vào đoạn: dòng mở đầu khoản nhận ghi chú của cả khoản, dòng "x) …" nhận ghi chú của điểm x.
+    `dinh_dang(doan, gan_che_tai=True)` chèn "⟦kèm theo (điểm d khoản 13 Điều này): bị trừ điểm giấy phép lái xe 10 điểm⟧"
+    vào cuối dòng — CHỈ bản hd3; chế độ trích, hd1, hd2 không đổi.
+  - `HUONG_DAN_HD3` = hd1 + quy tắc 7 (lấy chế tài từ ghi chú ở đúng dòng, không lấy ghi chú dòng khác, dòng không có ghi
+    chú thì không tự khẳng định "không bị trừ điểm"); lược đồ như hd1. `BAN_HUONG_DAN` thêm cờ gắn ghi chú.
+  - `cham_tra_loi.py`: `chu_ngu_canh(doan, gan_che_tai)` tính cả ghi chú khi kiểm số bịa của hd3.
+  - Kiểm thử mới (`kiem_thu/test_tro_ly_luat.py`, +4): tách tham chiếu; bảng Điều 7 (điểm a khoản 8 → 04 điểm, điểm b khoản 8
+    → 10, khoản 10 → 10, khoản 11 → tước 22–24 tháng, điểm b khoản 6 → 02); Điều 20 dùng nội dung đã sửa (06 điểm); ghi
+    chú gắn đúng dòng b) của khoản 8 và hd1 không có ghi chú. Toàn bộ: **136 passed**. Trần ngữ cảnh không đổi (90,2% /
+    90,2%); chế độ trích không đổi. Ngữ cảnh hd3 dài thêm trung bình ~830 ký tự (lớn nhất 2.442).
+- **Kiểm miễn phí trước khi gọi:** đọc ngữ cảnh đã gắn của Q011 (dòng nồng độ cồn 50–80 → "10 điểm"), Q033 (biển cấm đi vào
+  → "02 điểm"), Q017 (khoản 11 → "tước 22–24 tháng") — đúng văn bản.
+- **Chạy có phí (Haiku 4.5):** chỉnh 21:25:05 (1 câu) + 21:25:28 → 21:35:17; kiểm 21:35:46 → 21:45:42. 170/170 end_turn.
+  Phí hd3 cả hai phần **1,3177 USD** (1.150.402 token vào, 33.463 ra). Tổng Bedrock hôm nay ≈ **3,28 USD**.
+
+  | Chỉ số (đã sửa lỗi chấm [n]) | hd1 chỉnh | hd3 chỉnh | hd1 kiểm | **hd3 kiểm** |
+  |---|---|---|---|---|
+  | Đúng số | 67,1% | 70,7% | 74,4% | **78,0%** |
+  | Dẫn đúng | 82,9% | 84,1% | 81,7% | 80,5% |
+  | Từ chối nhầm | 13,4% | 13,4% | 8,5% | 8,5% |
+  | Số bịa | 1/85 | 0/85 | 0/85 | 0/85 |
+  | Từ chối đúng ngoài phạm vi | 3/3 | 3/3 | 3/3 | 3/3 |
+
+  - Từng câu: chỉnh sai→đúng Q011, Q033, Q055; đúng→sai 0. Kiểm sai→đúng Q010, Q046, Q112, Q114; đúng→sai Q080 (câu tuổi
+    thi bằng A1, hd3 trả lời sai "16 tuổi" — không liên quan ghi chú, là dao động của mô hình).
+  - Gắn trực tiếp được với ghi chú: Q011 (04 → 10 điểm), Q033 (thêm 02 điểm), Q010 (hd1 nói SAI "không bị trừ điểm" → hd3
+    "trừ 04 điểm"). Q055 "đúng số" nhưng nội dung chưa nêu "phạt cảnh cáo" (chỉ có số 14, 16) — lợi này mỏng.
+  - Khẳng định "không (bị) trừ điểm / tước" ở phần kiểm: hd1 4 câu (Q010, Q022, Q028, Q078) → hd3 1 (Q078).
+  - Nói SAI là CÓ trừ điểm (phép kiểm tự động: đáp án thuộc Điều có bảng mà không dòng nào có ghi chú trừ điểm, 21 câu):
+    tự động đếm hd1 3 (kiểm Q018, Q054, Q166), hd3 5 (chỉnh Q017, Q025, Q055; kiểm Q036, Q050). Đọc tay: Q055 bắt nhầm (chỉ
+    nhắc chữ "trừ điểm"), Q017 / Q025 là câu điều kiện về hành vi KHÁC (lạc đề, không hẳn sai) → chắc sai hd3 2, hd1 3: ngang
+    nhau, chưa phải lỗi mới.
+- **Theo tiêu chí QĐ-067** (kiểm đúng số > 74,4% ✓, số bịa không tăng ✓, ngoài phạm vi 3/3 ✓, từ chối nhầm không tăng ✓):
+  **nhận hd3 làm mặc định** (`HUONG_DAN_MAC_DINH = 'hd3'`). API vẫn chỉ chế độ trích, nên chưa ảnh hưởng người dùng.
+- **Kiểm tay 5 câu sai mức phạt đã biết:** Q011 ✅ sửa; Q010 ✅ sửa; Q004 ❌ vẫn chọn khoản "chở từ 03 người" (600–800 nghìn)
+  thay vì "chở theo 02 người"; Q026 ❌ vẫn lấy khoản "còi liên tục" (8–10 triệu + tước) thay vì dùng còi 22h–5h (200–400
+  nghìn); Q036 ❌ vẫn 600–800 nghìn thay vì 200–400 nghìn (khoản 1 điểm d), thêm "trừ 2 điểm" sai. → Lỗi CÒN LẠI là chọn
+  sai KHOẢN phạt tiền (hành vi gần giống nhau), ghi chú không giải quyết được. Q017 vẫn sai: ghi chú khoản 11 đúng (22–24
+  tháng) nhưng mô hình chép "10 tháng" từ nguyên văn khoản 12 và tự gán mức phạt khoản 10.
+- **Việc tiếp đề xuất (chưa làm):** (1) lỗi chọn khoản: xem lại bước tìm / xếp hạng cho các cặp hành vi gần nhau (chở 2 vs 3
+  người, còi ban đêm vs còi liên tục, người ngồi sau che ô vs người lái che ô) — kiểm miễn phí bằng ngữ cảnh trước; (2)
+  chỉ số "đúng mức phạt" cần QĐ riêng; (3) Haiku 5.5 khi AWS duyệt hạn mức: chấm hd3 trên cả hai phần để so.
+
+## 12/12/2026 21:14 — QĐ-066: hướng dẫn "hd2" KHÔNG tốt hơn trên phần chỉnh → DỪNG, không chạy phần kiểm; phát hiện + sửa LỖI CHẤM "đúng số" (đếm cả [n])
+
+- **Code (theo QĐ-066):** `tra_loi.py` giữ bản cũ thành `HUONG_DAN_HD1` / `LUOC_DO_HD1`, thêm `HUONG_DAN_HD2` (8 quy tắc: chọn
+  đúng khoản theo hành vi + loại xe, đối chiếu chữ điểm + số khoản ở dòng trừ điểm, nêu đủ chế tài, trường `doi_chieu` viết
+  trước câu trả lời, nêu tên văn bản / số hiệu biển, đọc hết đoạn + hiểu từ đời thường, câu nhiều phần trả lời phần có căn
+  cứ, chép số nguyên dạng) và `LUOC_DO_HD2` (thêm `doi_chieu` đứng đầu). `BAN_HUONG_DAN`, `HUONG_DAN_MAC_DINH = 'hd1'`;
+  `tra_loi(…, huong_dan=…)`, dòng lệnh `--huong-dan`. Ví dụ trong quy tắc 3 viết dạng "điểm a khoản X … N1 điểm" để không
+  chép đúng đáp án một câu phần chỉnh (Q011). `cham_tra_loi.py`: `--huong-dan`, tệp `tra_loi_claude_<mô hình>_<bản>.jsonl`,
+  lưu thêm `huong_dan`, `doi_chieu`. Tệp cũ đổi tên `tra_loi_claude_haiku-4.5_hd1.jsonl` (170 dòng, không xóa).
+  - Kiểm miễn phí trước khi gọi: chấm lại hd1 từ tệp (--toi-da 0) ra đúng số cũ; giả lập: hd2 gửi lược đồ thứ tự
+    doi_chieu → du_can_cu → tra_loi → dan; mặc định vẫn hd1.
+- **Chạy hd2 phần chỉnh:** 1 câu thử 21:01:28 (Q001: doi_chieu ra trước, đúng) + 84 câu 21:01:53 → 21:11:44; 85/85 end_turn.
+  Phí 0,7482 USD (613.016 token vào + 27.044 ra; hd2 dài 3.288 ký tự so với 1.615 của hd1, câu trả lời dài hơn ~8%).
+- **LỖI CHẤM phát hiện khi so từng câu:** "đúng số" so số của đáp án với `cac_so(tra_loi)` mà KHÔNG bỏ ký hiệu dẫn `[n]` →
+  "[2]" được tính như số "2" (phép kiểm "số bịa" thì có bỏ). Ví dụ Q033 hd2: câu trả lời nói SAI "không bị trừ điểm" nhưng
+  vẫn được tính đúng vì có "[2]". Đã sửa `cham_tra_loi.py` (bỏ `\[\d+\]` trước khi so). Số sau khi sửa:
+
+  | | hd1 chỉnh | hd1 kiểm | hd2 chỉnh |
+  |---|---|---|---|
+  | Đúng số — số CŨ (lỗi chấm) | 69,5% | 75,6% | 70,7% |
+  | **Đúng số — ĐÃ SỬA** | **67,1% (55/82)** | **74,4% (61/82)** | **65,9% (54/82)** |
+  | Câu chỉ "đúng" nhờ [n] | Q081, Q155 | Q046 | Q033, Q081, Q155, Q167 |
+
+  → Các số 69,5% / 75,6% ghi ở mục 20:4x và trong QĐ-066 là số LỖI; số đúng là 67,1% / 74,4%.
+- **So hd2 với hd1, phần chỉnh (đã sửa chấm):**
+
+  | Chỉ số | hd1 | hd2 |
+  |---|---|---|
+  | Đúng số | 67,1% | 65,9% (−1 câu: Q167 hỏng, không câu nào được sửa) |
+  | Dẫn đúng | 82,9% | 85,4% |
+  | Từ chối nhầm | 13,4% (11) | **7,3% (6)** |
+  | Số bịa | 1/85 | 0/85 |
+  | Từ chối đúng ngoài phạm vi | 3/3 | 3/3 |
+  | Câu trả lời có nêu tên văn bản | 9/82 | 21/82 |
+  | Câu khẳng định "không (bị) trừ điểm" | 2 (0 sai) | 5 (1 SAI chắc chắn: Q033) |
+
+- **Lỗi nặng chưa sửa được:** Q011 vẫn trả lời trừ 04 điểm (đúng: 10). Phần doi_chieu cho thấy nguyên nhân: mô hình lẫn "điểm
+  b khoản 13" (tức MỤC b của danh sách trừ điểm) với "điểm b khoản 8" (hành vi) — tức lẫn chữ cái của danh sách trừ điểm với
+  chữ cái của hành vi. Quy tắc bằng lời không gỡ được. Q017 vẫn thiếu tước bằng.
+- **Theo QĐ-066:** chỉ số chính (đúng số) phần chỉnh KHÔNG tốt hơn → dừng, KHÔNG chạy phần kiểm, mặc định giữ hd1. Tổng tiền
+  bước này 0,7482 USD (tổng Bedrock hôm nay ≈ 1,96 USD).
+- **Đề xuất tiếp (chưa làm, cần người dùng chọn):** sửa bằng CODE thay vì lời: lúc dựng ngữ cảnh, tách danh sách trừ điểm /
+  hình thức bổ sung của NĐ 168 thành bảng (điểm, khoản) → số điểm / chế tài, rồi gắn thẳng ghi chú "[trừ N điểm, theo …]"
+  vào từng điểm của khoản phạt tiền. Kiểm được MIỄN PHÍ (đọc ngữ cảnh Q011, Q033, Q010…) trước khi tốn tiền gọi mô hình.
+
+## 12/12/2026 20:45 — Chấm ĐỦ 170 câu trợ lý luật bằng Claude Haiku 4.5 (Bedrock): phần kiểm đúng số 75,6% (trần ngữ cảnh 92,7%), 0 số bịa, 1,21 USD
+
+- Người dùng đồng ý: "ok chấm hết đi". Chạy nền 20:25:02 → 20:43:53 (phần chỉnh xong 20:33:51), 160 câu mới + 10 câu đã có
+  (mục 20:13). 170/170 câu `end_turn`, không lỗi gọi, không bị chặn hạn mức (giãn cách 7 giây).
+- Lệnh: `python danh_gia/rag/cham_tra_loi.py --claude --mo-hinh haiku-4.5 --phan chinh|kiem --toi-da 200`.
+  Kết quả: `du_lieu/luat/tra_loi_claude_haiku-4.5.jsonl` (170 dòng, không trùng id, không lên git).
+- **Bảng chính (in nguyên từ script):**
+
+  | Chỉ số | Phần chỉnh (82 trong + 3 ngoài phạm vi) | **Phần kiểm (số chính)** | Mốc so |
+  |---|---|---|---|
+  | Đúng số (mọi con số của đáp án có trong câu trả lời) | 69,5% (57/82) | **75,6% (62/82)** | trần ngữ cảnh "đủ số": chỉnh 95,1%, kiểm 92,7% |
+  | Dẫn đúng đoạn | 82,9% | 81,7% | trần "có đoạn đúng": chỉnh 86,6%, kiểm 89,0% |
+  | Từ chối nhầm (câu trong phạm vi mà nói không đủ căn cứ) | 13,4% (11) | 8,5% (7) | — |
+  | Từ chối đúng câu ngoài phạm vi | 3/3 | 3/3 | — |
+  | Câu có số bịa | 1/85 (Q143) | 0/85 | — |
+  | Phí ước | 0,609 USD | 0,603 USD | tổng **1,2114 USD**; 1.043.190 token vào + 33.634 ra |
+
+- **Phân loại câu sai theo nguyên nhân (tự động: so số đáp án với câu trả lời và ngữ cảnh):**
+
+  | Nguyên nhân | Chỉnh | Kiểm |
+  |---|---|---|
+  | Đúng | 57 (69,5%) | 62 (75,6%) |
+  | Mô hình sai / thiếu, dù ngữ cảnh có đủ số | 15 (18,3%) | 13 (15,9%) |
+  | Mô hình từ chối nhầm, dù ngữ cảnh có đủ số | 6 (7,3%) | 1 (1,2%) |
+  | Ngữ cảnh thiếu số (lỗi của bước tìm BM25, không phải mô hình) | 4 (4,9%) | 6 (7,3%) |
+
+- **Claude đọc tay 14 câu phần kiểm mà mô hình sai dù ngữ cảnh đủ** (nhận định của Claude, không phải chỉ số tự động):
+  - **Sai mức phạt / sai khẳng định — nặng, 4 câu:** Q004 (chở 2 người: nói 600–800 nghìn, đúng là 400–600 nghìn); Q010
+    (cồn dưới 50 mg: nói "không bị trừ điểm", đúng là trừ 04 điểm); Q026 (bấm còi 23 giờ trong khu dân cư: nói 8–10 triệu +
+    tước bằng, đúng là 200–400 nghìn); Q036 (người ngồi sau che dù: nói 600–800 nghìn, đúng là 200–400 nghìn).
+  - **Sai nội dung, không phải con số — 1 câu:** Q126 (mất đăng ký xe: tả thủ tục THU HỒI thay vì CẤP LẠI).
+  - **Từ chối nhầm — 1 câu:** Q138 (ngữ cảnh có Thông tư 73/2024).
+  - **Nội dung đúng, chỉ thiếu số hiệu văn bản / biển / vạch / đơn vị mà đáp án có — 8 câu:** Q056 (thiếu "Điều 18 NĐ
+    168/2024"), Q062 ("khoản 5 Điều 33"), Q082 ("11 kW", "cm3"), Q112 ("vạch 1.1"), Q114 ("R.122"), Q124 ("79/2024"),
+    Q144 ("QĐ 55/2026", "Điều 33"), Q158 ("W.227"). Chỉ số "đúng số" tính mọi con số nên phạt cả các câu này.
+  - Nếu coi 8 câu cuối là đúng thì phần kiểm đúng nội dung ≈ 70/82 ≈ 85% (ước theo đọc tay, KHÔNG thay số chính 75,6%).
+  - Q143 (phần chỉnh) bị đánh "số bịa" vì viết "50 triệu" trong khi văn bản ghi "50.000.000 đồng" (ngữ cảnh có
+    "50.000.000"): không bịa, nhưng trái quy tắc 1 "chép nguyên cách viết".
+- **Rủi ro chính:** ~5% câu phần kiểm (4/82) đưa SAI mức phạt / trừ điểm một cách tự tin, và kiểm "số bịa" không bắt được
+  (số sai vẫn có trong ngữ cảnh, chỉ là của khoản khác). Chế độ "trích" không có rủi ro này (nguyên văn) nhưng người dùng
+  phải tự đọc.
+- **Hướng tiếp (chưa làm, cần người dùng chọn):** (1) chấm Haiku 5.5 khi hạn mức mở, cùng bộ câu, so bảng; (2) sửa hướng
+  dẫn (đối chiếu điểm/khoản trước khi chép số), chỉ chỉnh trên phần chỉnh rồi đo lại phần kiểm; (3) cân nhắc thêm chỉ số
+  "đúng mức phạt" (chỉ số tiền / điểm / tháng) bên cạnh "đúng số" — phải chốt TRƯỚC khi đo lại, ghi QĐ.
+- Khóa `thuctap-bedrock` hiện vẫn Active (để chấm) → người dùng cần đặt về Inactive.
+
+## 12/12/2026 20:14 — LẦN ĐẦU gọi Claude thật cho trợ lý luật: Haiku 4.5 qua Bedrock, 10 câu phần chỉnh — đúng số 8/10, dẫn đúng 10/10, 0 số bịa, 0,075 USD
+
+- Người dùng tự tạo khóa truy cập cho `thuctap-bedrock` (mục đích "Local code"), tự dán vào `~/.aws/credentials`
+  (Claude chỉ thêm khung trống `[thuctap-bedrock]` + hồ sơ vùng ap-southeast-1 trong `~/.aws/config`, mở Notepad; không
+  đọc khóa). Kiểm `aws sts get-caller-identity --profile thuctap-bedrock` → đúng `user/thuctap-bedrock`.
+- Lệnh: `python danh_gia/rag/cham_tra_loi.py --claude --mo-hinh haiku-4.5 --phan chinh --toi-da 1` (20:11:55, thử 1 câu
+  trước) rồi `--toi-da 9` (xong 20:13:22). Kết quả lưu `du_lieu/luat/tra_loi_claude_haiku-4.5.jsonl` (không lên git).
+- **Kết quả (10 câu phần chỉnh Q001–Q019, đều trong phạm vi):**
+
+  | Chỉ số | Haiku 4.5 | Mốc so |
+  |---|---|---|
+  | Đúng số (mọi con số của đáp án có trong câu trả lời) | **8/10 = 80%** | trần ngữ cảnh của chính 10 câu này: 10/10 (ngữ cảnh đều có đủ số) |
+  | Dẫn đúng (≥ 1 đoạn dẫn thuộc đáp án) | 10/10 | — |
+  | Từ chối nhầm | 0/10 | — |
+  | Câu có số bịa (số không có trong ngữ cảnh / câu hỏi) | 0/10 | — |
+  | Token | 67.433 vào + 1.429 ra; trung bình ~6.743 vào / 143 ra mỗi câu | ước trước: ~7.000 / 300 |
+  | Phí ước | **0,075 USD** (~0,0075 USD/câu) | ước trước 0,0085 USD/câu |
+
+- **2 câu sai, cả hai lỗi do MÔ HÌNH (ngữ cảnh có đủ số):**
+  - Q011 (nồng độ cồn 50–80 mg/100 ml máu, xe máy): đáp án trừ **10** điểm; Haiku 4.5 trả lời trừ **04** điểm. Khoản 13 Điều 7
+    NĐ 168 ghi "điểm a khoản 8 … 04 điểm" và "điểm b khoản 8, khoản 10 … 10 điểm": mô hình ghép nhầm điểm a với điểm b →
+    **sai con số** (nặng: người dùng có thể tin sai mức trừ điểm). Kiểm "số bịa" không bắt được vì số 04 có trong ngữ cảnh.
+  - Q017 (bốc đầu xe máy): nói đúng tịch thu phương tiện nhưng **thiếu** tước giấy phép lái xe 22–24 tháng (thiếu ý, nhẹ hơn).
+- Nhận xét: dạng lỗi khó nhất là tham chiếu chéo "điểm a/b khoản X" trong khoản trừ điểm. Đây là điểm cần so khi chấm
+  Haiku 5.5 / sửa hướng dẫn. 10 câu là mẫu nhỏ, chưa kết luận được tỷ lệ chung.
+- Tổng tiền Bedrock hôm nay: ~0,075 USD (10 câu) + ~0,00004 USD (câu thử Playground 17:20).
+- Còn dở: người dùng đặt khóa về Inactive; chấm thêm (phần chỉnh còn 72 câu, phần kiểm 82 câu) khi được đồng ý; chờ hạn mức 5.5.
+
+## 12/12/2026 19:54 — QĐ-065 làm xong phần chuẩn bị: chính sách IAM thêm Haiku 4.5, cài `anthropic[bedrock]`, code gọi Bedrock; CHƯA gọi thật (chờ khóa)
+
+- Người dùng đồng ý: "ok làm đi". Ghi QĐ-065 TRƯỚC khi làm (19:43).
+- **Chính sách IAM `thuctap-bedrock-goi-haiku`** (sửa 19:45, giờ trên IAM): thêm 3 khối cho Haiku 4.5, giữ nguyên 3 khối Haiku 5.5:
+  `HoSoGlobalTrongVungHaiku45` (hồ sơ `global.anthropic.claude-haiku-4-5-20251001-v1:0`, vùng ap-southeast-1),
+  `MoHinhTrongVungHaiku45` (mô hình trong vùng + điều kiện InferenceProfileArn), `MoHinhToanCauHaiku45` (ARN không vùng,
+  RequestedRegion = unspecified + InferenceProfileArn). IAM báo Security 0 / Errors 0 / Warnings 0 / Suggestions 0.
+  Lưu thành phiên bản 2, đặt làm mặc định; đọc lại JSON đã lưu: đúng 6 khối. Mô tả chính sách vẫn ghi "chỉ Haiku 5.5"
+  (IAM không cho sửa mô tả sau khi tạo).
+  - Lần đầu mở trình sửa bị trắng; F5 thì hiện (giống bẫy trong CAN_NHO).
+- **Cài thư viện ở máy:** `python -m pip install "anthropic[bedrock]"` → anthropic 2.20.0, boto3 1.44.23 (+ botocore, s3transfer,
+  jmespath…). Kéo theo nâng anyio 4.7.0 → 4.16.0, idna 3.10 → 3.22, h11 0.14.0 → 0.16.0. Thư viện đã ghim (numpy, pandas,
+  pydantic, fastapi…) không đổi (kiểm bằng `pip install --dry-run` trước).
+- **`requirements.txt`:** gốc thêm `anthropic[bedrock]>=2.20`; `he_thong/vps/requirements.txt` thêm `anthropic[bedrock]==2.20.0`,
+  `boto3==1.44.23`. CHƯA build lại container trên VPS (API vẫn chỉ dùng chế độ "trich", chưa cần).
+- **`he_thong/tro_ly_luat/tra_loi.py`:**
+  - `MO_HINH_BEDROCK` = {'haiku-4.5': hồ sơ Global 4.5, 'haiku-5.5': hồ sơ Global 5.5}; `MO_HINH = 'haiku-4.5'`;
+    `GIA_USD_MTOK` = 4.5: (1,0; 5,0), 5.5: (0,10; 0,50) USD/triệu token (AWS Price List 08/12/2026).
+  - `tao_client()`: `AnthropicBedrock(aws_region='ap-southeast-1')`. Khóa: có biến AWS_ACCESS_KEY_ID (VPS, api.env) thì dùng
+    nó; không thì dùng hồ sơ AWS `thuctap-bedrock` (đổi tên bằng TRO_LY_LUAT_AWS_PROFILE). Cố ý không rơi về hồ sơ default.
+  - `_claude()`: `client.messages.create(model=…, max_tokens=8000, system=…, output_config=json_schema, messages=…)`; BỎ
+    `betas` server-side-fallback + `fallbacks`. Kết quả thêm `mo_hinh` (tên ngắn) + `ma_mo_hinh` (r.model).
+  - `tra_loi(…, mo_hinh=…)`; dòng lệnh thêm `--mo-hinh haiku-4.5|haiku-5.5`.
+- **`danh_gia/rag/cham_tra_loi.py`:** thêm `--mo-hinh`; mỗi mô hình ghi một tệp `du_lieu/luat/tra_loi_claude_<mô hình>.jsonl`
+  (để so 4.5 với 5.5; du_lieu/ bị .gitignore); giãn cách ≥ 7 giây giữa hai lần gọi (≤ ~8,5 lượt/phút < hạn mức 10 lượt/phút).
+- **Kiểm (miễn phí, không gọi AWS):**
+  - chế độ trích chạy như cũ; `--mo-hinh opus` bị chặn với thông báo rõ (sửa thêm: stderr in UTF-8);
+  - giả lập client: gửi đúng `global.anthropic.claude-haiku-4-5-20251001-v1:0`, khóa gửi đi chỉ còn max_tokens / messages /
+    model / output_config / system; phí ước 7.000 vào + 300 ra = 0,0085 USD (4.5) / 0,00085 USD (5.5); bắt được số đoạn bịa;
+  - không có khóa (hồ sơ không tồn tại) → `ProfileNotFound`, không âm thầm dùng khóa khác;
+  - chấm ngữ cảnh: phần chỉnh / kiểm "đủ cả cụm lẫn số" 90,2% / 90,2% — KHỚP số cũ (90,2%);
+  - pytest `kiem_thu`: 132 passed (sau khi nâng anyio/idna/h11).
+- **Còn dở:** người dùng tự tạo khóa truy cập cho `thuctap-bedrock` và chạy `aws configure --profile thuctap-bedrock` (vùng
+  ap-southeast-1); rồi chạy thử 10 câu phần chỉnh với Haiku 4.5 (~0,09 USD); xong đặt khóa về Inactive. API chưa bật chế độ
+  claude (khi bật: thêm giới hạn số lần gọi mỗi ngày + khóa vào api.env + build lại container). Chưa commit.
+
+## 12/12/2026 17:45 — Tra: Haiku 4.5 trên Bedrock có đủ cho trợ lý luật không (chỉ tra cứu, không đổi gì)
+
+- Người dùng hỏi: "haiku 4.5 có đáp ứng được không", "dùng có ổn không".
+- Tính năng code đang dùng (`tra_loi.py` dòng 191–193):
+  - Structured outputs `output_config.format` json_schema: tài liệu Bedrock liệt kê Haiku 4.5
+    (`anthropic.claude-haiku-4-5-20251001-v1:0`) trong danh sách hỗ trợ (GA 02/2026) → ĐƯỢC.
+  - `betas=['server-side-fallback-2026-07-01']` + `fallbacks='default'`: tính năng của Claude API, chưa xác minh trên
+    Bedrock; theo kế hoạch cũ khi đổi sang Haiku thì bỏ → không chặn.
+  - Ngữ cảnh tối đa 200K token (5.5: 1M): thừa cho 3 đoạn luật + hướng dẫn.
+  - Hạn mức 10 lượt/phút: chấm 170 câu ≈ 17 phút; demo không chạm.
+- Vòng đời: trang Anthropic ghi `claude-haiku-4-5-20251001 | Active | N/A | Not sooner than October 15, 2026` (mốc đã
+  qua mà vẫn Active, chưa có lịch khai tử); danh sách Legacy/EOL của Bedrock KHÔNG có Haiku 4.5. Trên Playground, Haiku
+  4.5 không gắn nhãn "Legacy" (Sonnet 4.5, Opus 4.5 có). Rủi ro bị khai tử trước hạn nộp ~03/2027: thấp nhưng không bằng 0.
+- Chất lượng trên bộ 170 câu: CHƯA ĐO. Muốn biết phải chạy thử (10 câu ≈ 0,05–0,15 USD).
+- Nguồn: docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html; …/model-lifecycle-legacy.html;
+  platform.claude.com/docs/en/about-claude/model-deprecations.
+
+## 12/12/2026 17:34 — ĐÃ GỬI yêu cầu tăng hạn mức Haiku 5.5 lên 10.000.000 token/phút; trạng thái Pending
+
+- Người dùng đồng ý: "ok gửi 10 triệu luôn đi" (đã giải thích: 10 triệu là token mỗi phút, không phải tiền).
+- Service Quotas → Amazon Bedrock → vùng ap-southeast-1 → quota `L-F26CA8D1` ("Global cross-region model inference tokens
+  per minute for Anthropic Claude Haiku 5.5") → "Request increase at account level" → 10000000 → Request.
+- Kết quả: "Quota increase requested… Check the 'Quota request history page' for Status and AWS Support Center Case (if
+  created)". Trang lịch sử: Status **Pending**, Request type User, AWS Support Center Case "-" (chưa có case), ngày
+  12/12/2026. Hạn mức đang áp dụng vẫn 0.
+- Việc tiếp: xem lại trạng thái (Pending → Approved / Case opened / Denied). Được duyệt thì gọi thử Haiku 5.5 trên
+  Playground một câu. Trong lúc chờ: Haiku 4.5 dùng được (mục 17:23); chế độ "trích" vẫn chạy.
+- Miễn phí; không đổi gì khác. Tab trình duyệt đã đóng.
+
+## 12/12/2026 17:23 — Haiku 4.5 qua Bedrock GỌI ĐƯỢC; form xin tăng hạn mức Haiku 5.5 bắt tối thiểu 10 triệu nên CHƯA gửi
+
+- Người dùng đồng ý: "ok thử 4.5 đi, xin tăng hạn mức 5.5 luôn".
+- Gọi thử Playground (~17:20), Claude Haiku 4.5, hồ sơ "Global Anthropic Claude Haiku 4.5", câu "Tra loi dung 1 chu: OK":
+  - THÀNH CÔNG: trả lời "OK"; 19 token vào, 5 token ra; độ trễ 614 ms.
+  - Tiền: 19 × 1/1.000.000 + 5 × 5/1.000.000 ≈ 0,00004 USD (giá Global SG 1 / 5 USD mỗi triệu token).
+  - Mã mô hình (lấy từ URL Playground): `anthropic.claude-haiku-4-5-20251001-v1:0`; hồ sơ suy luận
+    `global.anthropic.claude-haiku-4-5-20251001-v1:0`.
+  - Nghĩa là: tài khoản KHÔNG bị chặn Bedrock/Anthropic nói chung; chỉ Haiku 5.5 bị chặn vì hạn mức = 0 (mục 16:56).
+  - Chính sách IAM `thuctap-bedrock-goi-haiku` hiện CHỈ cho Haiku 5.5; muốn dùng 4.5 từ code phải sửa chính sách (chưa sửa).
+- Xin tăng hạn mức Haiku 5.5 (quota code `L-F26CA8D1`, "Global cross-region model inference tokens per minute for
+  Anthropic Claude Haiku 5.5", vùng ap-southeast-1):
+  - Form ghi: "Must be a number greater than or equal to the default quota value of 10000000" → KHÔNG xin 100.000 như
+    Claude đề xuất được; thấp nhất là 10.000.000 (= mặc định AWS).
+  - Claude bấm Cancel, CHƯA gửi; lịch sử yêu cầu vẫn "No requests found". Hỏi lại người dùng vì con số khác hẳn
+    đã báo (gấp 100 lần).
+  - Lưu ý: hạn mức là trần tốc độ, không phải tiền; tiền chỉ tính theo token thật dùng. Trần cao chỉ đáng lo nếu khóa
+    bị lộ → đã có: khóa mặc định Inactive, chính sách chỉ gọi đúng mô hình, sẽ thêm giới hạn số lần gọi/ngày trong API.
+- Tab trình duyệt đã đóng.
+
+## 12/12/2026 16:56 — Gọi thử Haiku 5.5 lần 4 vẫn bị từ chối; TÌM RA NGUYÊN NHÂN: hạn mức tài khoản = 0
+
+- Giờ lấy bằng `Get-Date` (16:54) trước khi thử; tức là ~8 giờ sau lần thử đầu (08:37), ~8 giờ sau khi gửi form Anthropic.
+- Gọi thử Playground lần 4 (~16:55), Haiku 5.5 hồ sơ Global, câu "Tra loi dung 1 chu: OK": vẫn `AccessDeniedException`
+  "anthropic.claude-haiku-5-5 is not available for this account… contact AWS Sales". Không tốn tiền.
+- Vào Service Quotas (Bedrock, ap-southeast-1) chỉ để XEM, không đổi gì. Bằng chứng:
+
+  | Hạn mức | Tài khoản đang có | Mặc định của AWS |
+  |---|---|---|
+  | Global cross-region tokens/phút — Claude Haiku 5.5 | **0** | 10.000.000 |
+  | Global cross-region requests/phút — Claude Haiku 4.5 | 10 | 10.000 |
+  | Global cross-region tokens/phút — Claude Haiku 4.5 | 5.000.000 | 5.000.000 |
+  | Cross-region requests/phút — Claude 3 Haiku | 4 | 400 |
+
+- Kết luận: tài khoản mới bị AWS hạ hạn mức; riêng Haiku 5.5 bị đặt về 0 nên mọi lệnh gọi bị chặn, không phải do form,
+  thẻ hay chính sách IAM. Haiku 4.5 có hạn mức khác 0 (10 yêu cầu/phút), nhiều khả năng gọi được nhưng CHƯA thử (cần
+  người dùng đồng ý vì là mô hình khác, đăng ký Marketplace khác, giá gấp 10).
+- Hạn mức Haiku 5.5 ghi "Account level" = được xin tăng (Service Quotas → "Request increase at account level", miễn phí).
+  Chưa gửi, chờ người dùng đồng ý. Đề xuất xin 100.000 tokens/phút (đủ ~10 câu/phút, xa dưới mặc định nên dễ duyệt).
+  Chưa biết AWS duyệt mất bao lâu.
+- Tab trình duyệt đã đóng. Không tạo, không sửa tài nguyên nào.
+
+## 12/12/2026 08:49 — Đã gửi form "use case details" của Anthropic; gọi thử lần 3 vẫn "not available for this account"
+
+- Người dùng chọn tên công ty "học viện hàng không việt nam vaa". Claude ghi trung thực là đồ án sinh viên của trường.
+- Nội dung đã gửi (form trên console Bedrock, thông tin chuyển cho Anthropic):
+  - Company name: "Vietnam Aviation Academy (VAA) - student project";
+  - Website: link repo công khai trên GitHub của đề tài;
+  - Industry: Education; Intended users: Internal users;
+  - Mô tả (tiếng Anh, không thông tin cá nhân): dự án thực tập phi thương mại; trợ lý trả lời luật giao thông cho shipper
+    xe máy; BM25 tự viết tìm đoạn trong văn bản luật công khai; Claude chỉ được trả lời từ các đoạn đó và phải dẫn nguồn;
+    dùng để chấm offline (~170 câu) và demo trên lớp; lượng gọi thấp.
+  - Kết quả: "Use case details for Anthropic submitted successfully" (~08:47); thông báo đòi form trên console biến mất.
+- Gọi thử Playground lần 3 (~08:48): vẫn `AccessDeniedException` "anthropic.claude-haiku-5-5 is not available for this
+  account…". Tài liệu AWS: sau khi đủ điều kiện có thể mất tới ~15 phút; xác minh tài khoản (bắt đầu ~08:37) tối đa ~2 giờ.
+- Việc tiếp: gọi thử lại sau ~10:40. Vẫn lỗi thì kiểm phương thức thanh toán rồi mở Support case loại "Account and
+  billing" (miễn phí) — soạn nội dung cho người dùng duyệt trước.
+- Người dùng xác nhận AWS vừa tự trừ tiền thẻ thành công kỳ trước → phương thức thanh toán hợp lệ, không phải nguyên
+  nhân bị chặn.
+- Người dùng hỏi nếu Bedrock không dùng được thì sao. Claude liệt kê phương án dự phòng (CHƯA chốt, chờ kết quả thử lại):
+  (1) mở Support case "Account and billing" (miễn phí, có thể chờ nhiều ngày); (2) thử Claude Haiku 4.5 trên Bedrock để biết
+  bị chặn cả tài khoản hay chỉ Haiku 5.5 — giá Global Singapore 1 / 5 USD mỗi triệu token (bảng giá 08/12), gấp 10 lần
+  Haiku 5.5, ước 170 câu ~0,9–2,5 USD; (3) mua thẳng Claude API (Console, nạp trước 5 USD, Haiku 5.5 cùng giá, không qua
+  cổng của AWS); (4) mô hình không phải Anthropic trên Bedrock (vd Amazon Nova) — giá chưa tra, phải chấm lại 170 câu, code
+  phải viết lại phần gọi; (5) chỉ giữ chế độ `trich` (miễn phí, đang chạy). Claude đề xuất: thử lại → song song (1)+(2) →
+  vẫn bị chặn thì (3); (5) luôn là dự phòng cuối.
+
+## 12/12/2026 08:44 — Cài Bedrock (QĐ-064): đã tạo chính sách + người dùng IAM; gọi thử Haiku 5.5 BỊ TỪ CHỐI 2 lần
+
+- Người dùng đồng ý ("ok làm đi"): gọi thử Playground, tạo chính sách IAM, tạo người dùng IAM. Làm bằng trình duyệt của
+  người dùng (Claude in Chrome, tài khoản root đã đăng nhập sẵn).
+- Gọi thử Playground (Haiku 5.5, hồ sơ Global, câu "Trả lời ngắn trong 1 câu: đi xe máy ở Việt Nam có bắt buộc đội mũ bảo
+  hiểm không?"):
+  - lần 1 (~08:37): `AccessDeniedException` "Your account is currently being verified. Verification normally takes less
+    than 2 hours…" (nếu quá 2 giờ thì AWS bảo viết thư cho bộ phận xác minh);
+  - lần 2 (~08:41): `AccessDeniedException` "anthropic.claude-haiku-5-5 is not available for this account… contact AWS
+    Sales". Bị từ chối nên không có token, không tính tiền.
+  - Tra (tài liệu AWS model-access + troubleshooting, các câu hỏi trên re:Post): lỗi "not available for this account" là
+    giới hạn ở mức tài khoản. Điều kiện trước: quyền Marketplace (root có), FORM "use case details" của Anthropic (CHƯA
+    gửi), phương thức thanh toán hợp lệ. Đủ điều kiện mà vẫn lỗi thì AWS bảo liên hệ Sales / mở Support case. Trên re:Post
+    nhiều tài khoản cũng gặp đúng lỗi này với Haiku 5.5 / Sonnet 5.5, có người chờ nhiều ngày.
+  - Tài liệu AWS ghi form chỉ bắt buộc với mô hình cũ hơn Opus 4.7, nhưng console vẫn hiện yêu cầu → đoán sai ở QĐ-064;
+    có thể phải gửi form.
+- Form "Submit use case details for Anthropic" (đã mở xem rồi đóng, KHÔNG điền): tên công ty, website, ngành (có
+  Education), người dùng là nội bộ / bên ngoài, mô tả ≤ 500 ký tự (không ghi thông tin cá nhân). Thông tin chuyển cho
+  Anthropic → phải hỏi người dùng nội dung trước khi gửi.
+- Đã tạo (IAM, toàn cục):
+  - chính sách `thuctap-bedrock-goi-haiku` (Customer managed): đúng 3 câu lệnh như QĐ-064, IAM kiểm: Security 0 / Errors 0 /
+    Warnings 0, tóm tắt "Bedrock — Limited: Read";
+  - người dùng `thuctap-bedrock`: không mật khẩu console, không nhóm, chỉ gắn chính sách trên; CHƯA có khóa truy cập.
+- Bẫy gặp khi làm (ghi CAN_NHO): trình soạn JSON chính sách IAM là Ace; gọi `ace.edit(phần_tử)` từ JS sẽ tạo trình soạn
+  MỚI đè lên, form không nhận nội dung ("No actions specified"). Cách được: tải lại trang, chọn hết + xóa bằng phím, rồi dán.
+- Thấy thêm khi làm (chưa đụng): tài khoản còn người dùng `thuctap-doc-s3` (khóa đang Active) và nhóm `admin_thanhvu`
+  (AdministratorAccess, 0 người).
+- Còn dở: (1) gửi form use case — chờ người dùng duyệt nội dung; (2) chờ xác minh tài khoản rồi gọi thử lại; (3) người dùng
+  tự tạo khóa cho `thuctap-bedrock`; (4) code chuyển sang Bedrock — cần xin cài `anthropic[bedrock]`.
+
+## 12/12/2026 08:35 — Chốt Bedrock cho trợ lý luật (QĐ-064), tra mã mô hình trên console
+
+- Người dùng chốt Bedrock, hỏi bật luôn hay bật thử rồi tắt, nhờ Claude cài đặt trên trình duyệt (đã đăng nhập AWS sẵn).
+  Dặn: làm gì cũng ghi note để sau viết báo cáo.
+- Ghi QĐ-064 TRƯỚC khi đụng tài khoản.
+- Đọc tài liệu AWS (global-cross-region-inference, inference-profiles-prereq, model-access): mẫu chính sách 3 phần cho hồ sơ
+  Global; trang Model access đã bỏ ở vùng thương mại; muốn chặn thì dùng chính sách Deny, xóa agreement không đủ.
+- Console Bedrock Singapore (chỉ đọc; lần đầu trang báo "Unable to load content", tải lại thì được): Model ID
+  `anthropic.claude-haiku-5-5`; hồ sơ duy nhất `global.anthropic.claude-haiku-5-5`; có thông báo "Submit use case details".
+- Phát hiện: người dùng đang đăng nhập console bằng tài khoản ROOT.
+- Chưa tạo / sửa gì trong tài khoản. Chờ người dùng đồng ý: gọi thử Playground (đồng ý EULA), tạo chính sách + người
+  dùng IAM `thuctap-bedrock`.
+
+## 12/12/2026 06:50 — Hiện trạng chatbot / RAG, dự báo 60 phút, tra giá Bedrock cho trợ lý luật
+
+- Người dùng hỏi giao diện chat trên app, bot RAG ổn chưa, 60 phút có cần không. Kiểm lại:
+  - app (`he_thong/app`) CHƯA có màn chat, `thiet_ke_app/` chưa có bản vẽ; API đã có `/api/hoi-luat`;
+  - RAG: phần tìm xong (QĐ-050: Trúng@5 89,0%, đủ cụm + số 90,2% ở phần kiểm); phần sinh câu trả lời (chế độ `claude`)
+    CHƯA chạy lần nào → hiện chỉ trả 3 đoạn nguyên văn; chưa lọc được câu ngoài phạm vi; chưa nhớ hội thoại;
+  - 60 phút: theo QĐ-027 / QĐ-028, chuyến TB 21 phút, dự báo không làm tuyến đi ngay nhanh hơn đo được (+0,15%, CI chứa 0),
+    lập trước 30 phút thì ngang hồ sơ. Claude đề xuất: ngừng tối ưu riêng 60 phút, KHÔNG đổi tiêu chí (QĐ-040 áp cả 3 tầm),
+    báo cáo ghi thật; dồn công sang sửa giờ đến hứa sớm, giữ chắc 30 phút, chatbot. CHỜ người dùng đồng ý mới ghi QĐ.
+- Tra giá Bedrock (AWS Price List công khai, `AmazonBedrockFoundationModels`, bản 08/12/2026; tệp ở scratchpad, không lưu):
+  - Singapore (ap-southeast-1), Claude Haiku 5.5: CHỈ có hồ sơ Global (xử lý có thể ở vùng khác):
+    vào 0,10 / ra 0,50 USD mỗi triệu token; đọc bộ nhớ đệm 0,01; ghi đệm 5 phút 0,125, 1 giờ 0,20.
+    Prompt dài (> 100 nghìn token) 0,50 / 2,50.
+  - us-east-1 có thêm giá theo vùng = Global + 10% (0,11 / 0,55).
+  - Sonnet 5.5 Global 2 / 10; Opus 5.5 Global 4 / 20 (Singapore).
+  - Giá mua thẳng Claude API (platform.claude.com/docs/en/about-claude/pricing, đọc 12/12): Haiku 5.5 0,10 / 0,50,
+    Sonnet 5.5 2 / 10, Opus 5.5 4 / 20 → Bedrock Global = đúng giá mua thẳng. Batch giảm 50%.
+  - Ước phí trợ lý luật với Haiku 5.5 (ngữ cảnh 3–7 nghìn token vào, 0,5–1,5 nghìn ra; CHƯA đo): ~0,0006–0,0015 USD/câu →
+    chấm 170 câu ~0,09–0,25 USD.
+  - Người dùng hỏi "nó sẽ tính những tiền gì". Kiểm bảng giá: Haiku 5.5 gọi theo nhu cầu (On-demand) CHỈ có 10 dòng giá, tất cả
+    là token (vào / ra / ghi đệm / đọc đệm, thường và prompt dài) → không phí tháng, không phí theo giờ. Prompt của trợ lý
+    tối đa 16.000 ký tự nên thực tế chỉ dính 2 dòng: token vào 0,10 và token ra 0,50. Tiền hiện ở mục AWS Marketplace của
+    hóa đơn (mô tả "AWS Marketplace software usage"), không nằm dưới dòng Bedrock.
+    Bẫy KHÔNG được bấm: Provisioned Throughput (thuê theo giờ / tháng; vd Claude Instant 54 USD/giờ ở Singapore),
+    Knowledge Bases (kho vector tính theo giờ), bật lưu log gọi mô hình (tính phí lưu), Guardrails (tính theo lượng chữ).
+
+## 12/12/2026 06:20 — Vai trò của VPS: để sau phục vụ app + web; AWS vẫn thu đều
+
+- Người dùng hỏi sao không đưa API lên AWS, vì AWS vẫn thu dữ liệu hằng ngày. Trả lời: QĐ-017 (31/10) người dùng chọn
+  VPS thay EC2 (EC2 ~10–15 USD/tháng, tín dụng đã hết). AWS chỉ THU bản gốc vào S3; bước xử lý (bạc / vàng / dự báo /
+  hồ sơ) chạy ở máy bằng `cap_nhat_du_lieu.sh`, rồi `day_len_vps.py --chi-du-lieu` mới đưa lên VPS.
+- Kiểm S3 lúc 06:17 (chỉ đọc): `tomtom_o` 10/12 đủ 288 / 288 lượt, 11/12 đủ 288 / 288, 12/12 có 76 lượt tới 06:16.
+  Máy và VPS còn dừng ở 09/12 09:55 → chậm ~3 ngày vì chưa chạy `cap_nhat_du_lieu.sh` từ 09/12.
+- Người dùng chốt: "thế để trên đó sau để app với web thôi ha" → API cứ nằm trên VPS, dùng cho app + web về sau.
+  Không đổi gì trên VPS.
+
 ## 12/12/2026 04:10 → 04:40 — Commit + push; thêm `--ham` (dùng API trên VPS qua đường hầm SSH); hook chặn bí mật đọc thêm tệp VPS
 
 - Người dùng: "commit rồi push đi chưa vội đưa ra internet nha nhưng mà nếu ko đưa ra thì đưa lên đó có sài đc ko m".

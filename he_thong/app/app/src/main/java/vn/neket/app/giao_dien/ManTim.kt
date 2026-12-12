@@ -82,8 +82,8 @@ private fun OVuong(@DrawableRes icon: Int, mau: Color = Mau.muc, nen: Color = Ma
 @Composable
 private fun ChamDi(viTri: Boolean) {
     if (viTri) Box(Modifier.size(14.dp).clip(CircleShape).background(Mau.nhan.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(Mau.nhan).border(2.dp, Color.White, CircleShape))
-    } else Box(Modifier.size(12.dp).clip(CircleShape).background(Color.White).border(2.5.dp, Mau.muc, CircleShape))
+        Box(Modifier.size(10.dp).clip(CircleShape).background(Mau.nhan).border(2.dp, Mau.mat, CircleShape))
+    } else Box(Modifier.size(12.dp).clip(CircleShape).background(Mau.mat).border(2.5.dp, Mau.muc, CircleShape))
 }
 
 @Composable
@@ -202,7 +202,7 @@ fun ManTim(vm: MoHinhManHinh, onViTriCuaToi: () -> Unit) {
                     Text("Không dấu, viết tắt ĐH, BV, THPT đều được.", style = Chu.chuThich, modifier = Modifier.padding(start = 4.dp))
                 }
                 item {
-                    Text("Địa điểm và đường trong vùng bản đồ, từ OpenStreetMap. Câu gõ chỉ gửi tới API Né Kẹt.",
+                    Text("Địa điểm và đường trong vùng bản đồ, từ OpenStreetMap. Câu gõ chỉ gửi tới máy chủ Né Kẹt.",
                         style = Chu.chuThich, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().navigationBarsPadding())
                 }
             } else {
@@ -300,7 +300,7 @@ fun KhayViTri(vm: MoHinhManHinh, onChoPhep: () -> Unit, onThuLai: () -> Unit, on
                             }
                         }
                     }
-                    Text("Vị trí chỉ gửi tới API Né Kẹt khi tìm tuyến hoặc gọi tên chỗ. Bấm cho phép thì Android hỏi thêm " +
+                    Text("Vị trí chỉ gửi tới máy chủ Né Kẹt khi tìm tuyến hoặc gọi tên chỗ. Bấm cho phép thì Android hỏi thêm " +
                         "một lần bằng hộp thoại của hệ thống.", style = Chu.chuThich, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
                     NutChinh("Cho phép dùng vị trí", icon = R.drawable.ic_dinh_vi) { onChoPhep() }
                     Spacer(Modifier.height(10.dp))

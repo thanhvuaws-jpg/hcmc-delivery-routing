@@ -31,6 +31,11 @@ import org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment
 import org.maplibre.android.style.layers.PropertyFactory.iconSize
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
+import org.maplibre.android.style.layers.PropertyFactory.backgroundColor
+import org.maplibre.android.style.layers.PropertyFactory.fillColor
+import org.maplibre.android.style.layers.PropertyFactory.fillOutlineColor
+import org.maplibre.android.style.layers.PropertyFactory.textColor
+import org.maplibre.android.style.layers.PropertyFactory.textHaloColor
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
@@ -227,6 +232,29 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style, ctx: Cont
         val o = map.projection.toScreenLocation(p)
         val f = map.queryRenderedFeatures(android.graphics.RectF(o.x - 14, o.y - 14, o.x + 14, o.y + 14), "ngap-mua", "ngap-trieu")
         return f.firstOrNull()?.getNumberProperty("stt")?.toInt()
+    }
+
+    /**
+     * Nền bản đồ sáng / tối (giao diện 0.3): đổi màu các lớp nền của ban_do_nen.json tại chỗ, không nạp lại kiểu (nạp lại
+     * thì mất hết lớp vẽ chồng). Màu tối lấy theo bản xem trước (--bd-nen, --bd-duong, --bd-nuoc…).
+     */
+    fun datNenToi(toi: Boolean) {
+        fun m(sang: String, t: String) = if (toi) t else sang
+        style.getLayer("nen")?.setProperties(backgroundColor(m("#ECE8DF", "#0F1A2E")))
+        style.getLayer("cong-vien")?.setProperties(fillColor(m("#E4E6D8", "#11302A")))
+        style.getLayer("phu-xanh")?.setProperties(fillColor(m("#E4E6D8", "#11302A")))
+        style.getLayer("nuoc")?.setProperties(fillColor(m("#CFDCE6", "#0F2E47")))
+        style.getLayer("song-rach")?.setProperties(lineColor(m("#CFDCE6", "#0F2E47")))
+        style.getLayer("nha")?.setProperties(fillColor(m("#E2DDD2", "#15223A")), fillOutlineColor(m("#D8D1C3", "#0A1222")))
+        style.getLayer("duong-nho-vien")?.setProperties(lineColor(m("#D8D1C3", "#0A1222")))
+        style.getLayer("duong-nho")?.setProperties(lineColor(m("#FCFBF8", "#1A263E")))
+        style.getLayer("duong-lon-vien")?.setProperties(lineColor(m("#D3CBBB", "#0A1222")))
+        style.getLayer("duong-lon")?.setProperties(lineColor(m("#FFFFFF", "#22304C")))
+        style.getLayer("ten-duong")?.setProperties(textColor(m("#5E584D", "#8E98AE")), textHaloColor(m("#FFFFFF", "#0F1A2E")))
+        style.getLayer("ten-khu")?.setProperties(textColor(m("#8A8274", "#6F7A92")), textHaloColor(m("#ECE8DF", "#0F1A2E")))
+        // Viền trắng quanh tuyến dẫn đường / đoạn ngập: trên nền tối đổi sang màu nền cho khỏi chói.
+        style.getLayer("dd-con-vien")?.setProperties(lineColor(m("#FFFFFF", "#0F1A2E")))
+        style.getLayer("ngap-vien")?.setProperties(lineColor(m("#FFFFFF", "#0F1A2E")))
     }
 
     fun datViTri(p: Pair<Double, Double>?) {

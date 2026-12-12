@@ -17,8 +17,10 @@ import kotlin.math.cos
 import kotlin.math.sqrt
 
 /** Lỗi gọi API, kèm câu tiếng Việt để hiện trên thẻ báo lỗi tự vẽ (không dùng Toast / hộp thoại mặc định). */
-class LoiApi(val loai: Loai, message: String) : Exception(message) {
-    enum class Loai { KHONG_KET_NOI, CAN_MAT_KHAU, YEU_CAU_SAI, MAY_CHU }
+class LoiApi(val loai: Loai, message: String, val choGiay: Int? = null) : Exception(message) {
+    /** TAI_KHOAN: lỗi tài khoản có câu tiếng Việt của máy chủ (trùng số, sai mật khẩu, gửi mã quá sớm…);
+     *  HET_PHIEN: mã phiên không còn hiệu lực, phải đăng nhập lại. */
+    enum class Loai { KHONG_KET_NOI, CAN_MAT_KHAU, YEU_CAU_SAI, MAY_CHU, TAI_KHOAN, HET_PHIEN }
 }
 
 /** vung: nam, tây, bắc, đông của vùng bản đồ có dữ liệu (30 ô TomTom). */
@@ -166,9 +168,11 @@ class ApiNeKet(private val goc: String, private val matKhau: String, thuMucTam: 
         .apply { if (thuMucTam != null) cache(Cache(java.io.File(thuMucTam, "http"), 8L * 1024 * 1024)) }
         .build()
 
-    private suspend fun goi(duong: String, than: JSONObject? = null): String = withContext(Dispatchers.IO) {
+    /** phien: mã phiên tài khoản (QĐ-068) gửi qua X-Phien — Authorization đã dành cho mật khẩu API (QĐ-036). */
+    private suspend fun goi(duong: String, than: JSONObject? = null, phien: String? = null): String = withContext(Dispatchers.IO) {
         val b = Request.Builder().url(goc.trimEnd('/') + duong)
         if (matKhau.isNotEmpty()) b.header("Authorization", "Bearer $matKhau")
+        if (phien != null) b.header("X-Phien", phien)
         if (than != null) b.post(than.toString().toRequestBody("application/json".toMediaType()))
         val tl = try {
             http.newCall(b.build()).execute()
@@ -177,15 +181,54 @@ class ApiNeKet(private val goc: String, private val matKhau: String, thuMucTam: 
         }
         tl.use {
             val chu = it.body?.string().orEmpty()
-            when {
-                it.code == 401 -> throw LoiApi(LoiApi.Loai.CAN_MAT_KHAU, "API cần mật khẩu")
-                it.code == 400 -> throw LoiApi(LoiApi.Loai.YEU_CAU_SAI,
-                    runCatching { JSONObject(chu).optString("loi") }.getOrNull().orEmpty().ifEmpty { "Yêu cầu không hợp lệ" })
-                !it.isSuccessful -> throw LoiApi(LoiApi.Loai.MAY_CHU, "API trả mã ${it.code}")
+            if (!it.isSuccessful) {
+                val j = runCatching { JSONObject(chu) }.getOrNull()
+                val loi = j?.optString("loi").orEmpty()
+                when {
+                    it.code == 401 && j?.optBoolean("het_phien") == true ->
+                        throw LoiApi(LoiApi.Loai.HET_PHIEN, loi.ifEmpty { "Phiên đăng nhập đã hết, đăng nhập lại" })
+                    it.code == 401 && loi.isNotEmpty() && j?.optBoolean("can_mat_khau") != true -> throw LoiApi(LoiApi.Loai.TAI_KHOAN, loi)
+                    it.code == 401 -> throw LoiApi(LoiApi.Loai.CAN_MAT_KHAU, "API cần mật khẩu")
+                    it.code == 400 -> throw LoiApi(LoiApi.Loai.YEU_CAU_SAI, loi.ifEmpty { "Yêu cầu không hợp lệ" })
+                    it.code in 402..499 && loi.isNotEmpty() ->
+                        throw LoiApi(LoiApi.Loai.TAI_KHOAN, loi, j?.optInt("cho_giay")?.takeIf { g -> g > 0 })
+                    else -> throw LoiApi(LoiApi.Loai.MAY_CHU, "API trả mã ${it.code}")
+                }
             }
             chu
         }
     }
+
+    // ── Tài khoản Basic / Pro (QĐ-068). Số điện thoại và mật khẩu chỉ đi trong thân POST, không nằm trên URL. ──
+
+    suspend fun guiMa(sdt: String, mucDich: String): KetQuaGuiMa {
+        val j = JSONObject(goi("/api/tai-khoan/gui-ma", JSONObject().put("sdt", sdt).put("muc_dich", mucDich)))
+        return KetQuaGuiMa(j.optString("sdt_che"), j.optInt("han_giay", 300), j.optInt("gui_lai_sau", 60),
+            j.optString("ma_demo").takeIf { it.isNotEmpty() && it != "null" })
+    }
+
+    private fun docPhien(chu: String): Pair<String, TaiKhoan> =
+        JSONObject(chu).let { it.getString("token") to TaiKhoan.tuJson(it.getJSONObject("tai_khoan")) }
+
+    suspend fun dangKy(sdt: String, ma: String, matKhau: String) =
+        docPhien(goi("/api/tai-khoan/dang-ky", JSONObject().put("sdt", sdt).put("ma", ma).put("mat_khau", matKhau)))
+
+    suspend fun datLaiMatKhau(sdt: String, ma: String, matKhau: String) =
+        docPhien(goi("/api/tai-khoan/dat-lai-mk", JSONObject().put("sdt", sdt).put("ma", ma).put("mat_khau", matKhau)))
+
+    suspend fun dangNhap(sdt: String, matKhau: String) =
+        docPhien(goi("/api/tai-khoan/dang-nhap", JSONObject().put("sdt", sdt).put("mat_khau", matKhau)))
+
+    suspend fun toi(phien: String): TaiKhoan = TaiKhoan.tuJson(JSONObject(goi("/api/tai-khoan/toi", phien = phien)))
+
+    suspend fun dangXuat(phien: String) { goi("/api/tai-khoan/dang-xuat", JSONObject(), phien) }
+
+    suspend fun kichHoat(phien: String, ma: String): TaiKhoan =
+        TaiKhoan.tuJson(JSONObject(goi("/api/tai-khoan/kich-hoat", JSONObject().put("ma", ma), phien)))
+
+    /** cheDo "trich" (ai cũng dùng, không gọi mô hình) hoặc "ai" (cần phien, trừ lượt khi AI trả lời được). */
+    suspend fun hoiLuat(cau: String, cheDo: String, phien: String?): TraLoiLuat =
+        TraLoiLuat.tuJson(JSONObject(goi("/api/hoi-luat", JSONObject().put("cau", cau).put("che_do", cheDo), phien)))
 
     suspend fun thongTin(): ThongTin {
         val j = JSONObject(goi("/api/thong-tin"))

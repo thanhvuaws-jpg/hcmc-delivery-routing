@@ -1,5 +1,19 @@
 package vn.neket.app
 
+import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import org.maplibre.android.maps.MapLibreMap
+import kotlin.math.abs
+import kotlin.math.floor
+import vn.neket.app.giao_dien.giamChuyenDong
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -10,7 +24,23 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.Image
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -61,12 +91,27 @@ import vn.neket.app.du_lieu.LoiApi
 import vn.neket.app.du_lieu.PhuongAn
 import vn.neket.app.du_lieu.ViTriThat
 import vn.neket.app.giao_dien.Chip
+import vn.neket.app.giao_dien.PhanHoi
+import vn.neket.app.giao_dien.Tieng
 import vn.neket.app.giao_dien.Chu
 import vn.neket.app.giao_dien.DongDiemDi
 import vn.neket.app.giao_dien.Icon24
 import vn.neket.app.giao_dien.KhayDuoi
 import vn.neket.app.giao_dien.KhayViTri
-import vn.neket.app.giao_dien.ManCaiDat
+import vn.neket.app.giao_dien.ChuDe
+import vn.neket.app.giao_dien.DaiDien
+import vn.neket.app.giao_dien.EM
+import vn.neket.app.giao_dien.KhungXuong
+import vn.neket.app.giao_dien.ManTaiKhoanPhu
+import vn.neket.app.giao_dien.ManTroLy
+import vn.neket.app.giao_dien.MucKet
+import vn.neket.app.giao_dien.SoChay
+import vn.neket.app.giao_dien.Tab
+import vn.neket.app.giao_dien.TabTaiKhoan
+import vn.neket.app.giao_dien.ThanhDieuHuong
+import vn.neket.app.giao_dien.hienLen
+import vn.neket.app.giao_dien.kinh
+import vn.neket.app.giao_dien.nhanDuoc
 import vn.neket.app.giao_dien.ManLichSu
 import vn.neket.app.giao_dien.ManTim
 import vn.neket.app.giao_dien.chuCach
@@ -89,6 +134,7 @@ class ManHinhChinh : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         MapLibre.getInstance(this)
+        PhanHoi.khoiTao(this)
         enableEdgeToEdge()
         // Bản debug: nhận chuyến thử qua intent (adb), xem README. Bản phát hành bỏ qua.
         val thu = if (BuildConfig.DEBUG && intent.hasExtra("den_vi") && intent.hasExtra("den_kinh"))
@@ -100,11 +146,26 @@ class ManHinhChinh : ComponentActivity() {
 
 private val TEN_PA = mapOf("toi_uu" to "Tối ưu", "nhanh_nhat" to "Nhanh nhất", "ngan_nhat" to "Ngắn nhất")
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun UngDung(vm: MoHinhManHinh = viewModel(), chuyenThu: Triple<Double, Double, String?>? = null) {
+fun UngDung(vm: MoHinhManHinh = viewModel(), tk: MoHinhTaiKhoan = viewModel(), chuyenThu: Triple<Double, Double, String?>? = null) {
+    val vongDoi = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(vongDoi) {
+        val qs = LifecycleEventObserver { _, e ->
+            when (e) {
+                Lifecycle.Event.ON_RESUME -> { vm.dangMo = true; vm.lamMoiNeuCan() }
+                Lifecycle.Event.ON_PAUSE -> vm.dangMo = false
+                else -> {}
+            }
+        }
+        vongDoi.addObserver(qs)
+        onDispose { vongDoi.removeObserver(qs) }
+    }
     LaunchedEffect(vm.trangThai, chuyenThu) {
-        if (chuyenThu != null && vm.trangThai is TrangThai.SanSang && vm.diemDen == null)
+        if (chuyenThu != null && vm.trangThai is TrangThai.SanSang && vm.diemDen == null) {
+            tk.boQuaChao()
             vm.moChuyenThu(chuyenThu.first to chuyenThu.second, chuyenThu.third)
+        }
     }
     // Vị trí thật (màn 07): chỉ xin quyền khi người dùng bấm; đã có quyền thì lấy lặng lẽ một lần lúc mở app.
     val ctx = LocalContext.current
@@ -120,21 +181,31 @@ fun UngDung(vm: MoHinhManHinh = viewModel(), chuyenThu: Triple<Double, Double, S
 
     // Dẫn bằng GPS thật (màn 09): nghe vị trí liên tục suốt chuyến, dừng khi kết thúc.
     val danGps = vm.chuyen != null && vm.cheDoDan == CheDoDan.GPS
-    androidx.compose.runtime.DisposableEffect(danGps) {
+    DisposableEffect(danGps) {
         val dung = if (danGps) ViTriThat.theoDoi(ctx) { vm.nhanViTriDan(it) } else ({})
         onDispose { dung() }
     }
 
     // Giữ màn hình sáng suốt chuyến (cài đặt, mặc định bật).
-    val view = androidx.compose.ui.platform.LocalView.current
+    val view = LocalView.current
     val giuSang = vm.chuyen != null && vm.giuManHinh
-    androidx.compose.runtime.DisposableEffect(giuSang) {
+    DisposableEffect(giuSang) {
         view.keepScreenOn = giuSang
         onDispose { view.keepScreenOn = false }
     }
+    // Nền tối: icon thanh trạng thái / điều hướng của máy đổi màu theo.
+    val toi = ChuDe.toi
+    LaunchedEffect(toi) {
+        (ctx as? android.app.Activity)?.window?.let { w ->
+            WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = !toi; isAppearanceLightNavigationBars = !toi }
+        }
+    }
 
-    BackHandler(enabled = vm.diemDen != null || vm.dangTim != null || vm.theViTri != null || vm.manPhu != null) {
+    BackHandler(enabled = tk.man != null || vm.tab != Tab.BAN_DO || vm.diemDen != null || vm.dangTim != null ||
+        vm.theViTri != null || vm.manPhu != null) {
         when {
+            tk.man != null -> tk.dongMan()
+            vm.tab != Tab.BAN_DO -> vm.tab = Tab.BAN_DO
             vm.theViTri != null -> vm.theViTri = null
             vm.manPhu != null -> vm.manPhu = null
             vm.dangTim != null -> vm.dongTim()
@@ -142,29 +213,75 @@ fun UngDung(vm: MoHinhManHinh = viewModel(), chuyenThu: Triple<Double, Double, S
             else -> vm.boChonTuyen()
         }
     }
+    val banPhim = WindowInsets.isImeVisible
+    val hienThanh = tk.man == null && vm.chuyen == null && !banPhim && tk.nguonMo == null &&
+        (vm.tab != Tab.BAN_DO || (vm.diemDen == null && vm.dangTim == null))
     Box(Modifier.fillMaxSize().background(Mau.nen)) {
         BanDo(vm)
-        when (val tt = vm.trangThai) {
-            is TrangThai.Loi -> Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 110.dp)) { TheLoi(tt.loi) { vm.napLai() } }
-            else -> when {
-                vm.chuyen != null -> ManDanDuong(vm)
-                vm.manPhu == ManPhu.LICH_SU -> ManLichSu(vm)
-                vm.manPhu == ManPhu.CAI_DAT -> ManCaiDat(vm)
-                vm.dangTim != null -> ManTim(vm) { vm.dongTim(); bamViTri() }
-                vm.diemDen == null -> TrangChu(vm, bamViTri)
-                else -> ChonTuyen(vm)
+        // Mỗi tầng (nội dung tab, khay vị trí, màn tài khoản, thông báo) có lớp vẽ riêng (graphicsLayer): ở tầng gốc có
+        // bản đồ AndroidView, các khối có bóng đổ bị Android xếp lại theo độ cao và vẽ đè lên lớp phủ phía trên (12/12:
+        // ô tìm sáng nguyên trên lớp mờ của khay vị trí, vệt thanh kẹt xe lộ qua màn đăng ký). Bọc lại thì chỉ xếp trong tầng.
+        // Màn tài khoản (kể cả màn chào) phủ lên thì không dựng trang chủ bên dưới: màn chào chỉ cần bản đồ làm nền.
+        if (tk.man == null) Column(Modifier.fillMaxSize().graphicsLayer().background(if (vm.tab == Tab.BAN_DO) Color.Transparent else Mau.nen)) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                AnimatedContent(vm.tab, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, label = "tab") { tab ->
+                    when (tab) {
+                        Tab.BAN_DO -> Box(Modifier.fillMaxSize()) {
+                            when (val tt = vm.trangThai) {
+                                is TrangThai.Loi -> Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 110.dp)) { TheLoi(tt.loi) { vm.napLai() } }
+                                else -> when {
+                                    vm.chuyen != null -> ManDanDuong(vm)
+                                    vm.dangTim != null -> ManTim(vm) { vm.dongTim(); bamViTri() }
+                                    vm.diemDen == null -> TrangChu(vm, tk, bamViTri)
+                                    else -> ChonTuyen(vm)
+                                }
+                            }
+                            vm.ngapChon?.let { d ->
+                                if (vm.chuyen == null && vm.dangTim == null)
+                                    Box(Modifier.statusBarsPadding().padding(top = if (vm.diemDen == null) 128.dp else 200.dp)) { TheNgap(d) { vm.ngapChon = null } }
+                            }
+                        }
+                        Tab.TRO_LY -> ManTroLy(tk)
+                        Tab.CHUYEN_DI -> ManLichSu(vm)
+                        Tab.TAI_KHOAN -> TabTaiKhoan(tk, vm)
+                    }
+                }
+            }
+            AnimatedVisibility(hienThanh, enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = 400f)) { it },
+                exit = slideOutVertically(tween(200)) { it }) {
+                ThanhDieuHuong(vm.tab) { vm.tab = it }
             }
         }
-        vm.ngapChon?.let { d ->
-            if (vm.chuyen == null && vm.dangTim == null)
-                Box(Modifier.statusBarsPadding().padding(top = if (vm.diemDen == null) 120.dp else 200.dp)) { TheNgap(d) { vm.ngapChon = null } }
-        }
-        if (vm.chuyen == null) KhayViTri(vm,
+        if (tk.man == null && vm.chuyen == null && vm.tab == Tab.BAN_DO) Box(Modifier.fillMaxSize().graphicsLayer()) { KhayViTri(vm,
             onChoPhep = { vm.theViTri = null; xinQuyen.launch(ViTriThat.QUYEN) },
             onThuLai = { if (ViTriThat.coQuyen(ctx)) layViTri(false, true) else vm.theViTri = TheViTri.XinQuyen },
             onMoCaiDat = {
                 ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null)))
-            })
+            }) }
+        AnimatedContent(tk.man, Modifier.graphicsLayer(), transitionSpec = {
+            (fadeIn(tween(260)) + slideInHorizontally(tween(320, easing = EM)) { it / 6 }) togetherWith fadeOut(tween(180))
+        }, label = "manTk") { m -> if (m != null) Box(Modifier.fillMaxSize()) { ManTaiKhoanPhu(tk, m) } }
+        Box(Modifier.graphicsLayer()) { ThongBaoNoi(tk.thongBao) { tk.thongBao = null } }
+    }
+}
+
+/** Thông báo ngắn tự vẽ ở đỉnh màn hình (thay Toast), tự ẩn sau 2,6 giây. */
+@Composable
+private fun ThongBaoNoi(chu: String?, an: () -> Unit) {
+    val giu = remember { arrayOf("") }
+    if (chu != null) giu[0] = chu
+    val v = LocalView.current
+    LaunchedEffect(chu) { if (chu != null) { PhanHoi.phat(Tieng.XONG, v); kotlinx.coroutines.delay(2600); an() } }
+    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 10.dp), contentAlignment = Alignment.TopCenter) {
+        AnimatedVisibility(chu != null, enter = slideInVertically(spring(dampingRatio = 0.7f, stiffness = 400f)) { -it } + fadeIn(),
+            exit = slideOutVertically(tween(200)) { -it } + fadeOut(tween(200))) {
+            Row(Modifier.padding(horizontal = 24.dp).shadow(14.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp))
+                .background(Mau.theRe).bamDuoc(an).padding(horizontal = 16.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon24(R.drawable.ic_dung, Mau.thong, 18.dp)
+                Text(giu[0], style = Chu.thanVua.copy(fontSize = 14.sp), color = Color.White)
+            }
+        }
     }
 }
 
@@ -178,6 +295,11 @@ private fun BanDo(vm: MoHinhManHinh) {
     val mapView = remember { MapView(ctx, MapLibreMapOptions.createFromAttributes(ctx).textureMode(true)).apply { onCreate(null) } }
     var lop by remember { mutableStateOf<LopBanDo?>(null) }
     val mat = LocalDensity.current
+    // Hiệu ứng chạm (QĐ-071): vòng sóng tại chỗ chạm / giữ lâu; thước tỉ lệ khi người dùng phóng to, thu nhỏ bằng tay.
+    val gon = remember { mutableStateListOf<GonCham>() }
+    var thuoc by remember { mutableStateOf<ThuocTiLe?>(null) }
+    val thuocToiDa = with(mat) { 96.dp.toPx() }
+    val giamHieuUng = giamChuyenDong()
 
     DisposableEffect(vong) {
         val qs = LifecycleEventObserver { _, e ->
@@ -202,13 +324,37 @@ private fun BanDo(vm: MoHinhManHinh) {
             map.cameraPosition = CameraPosition.Builder().target(LatLng(10.7745, 106.6890)).zoom(13.2).build()
             val kieu = ctx.assets.open("ban_do_nen.json").bufferedReader().readText()
             map.setStyle(Style.Builder().fromJson(kieu)) { style -> lop = LopBanDo(map, style, ctx) }
-            map.addOnMapLongClickListener { p -> vm.giuLau(p.latitude to p.longitude); true }
+            fun themGon(p: LatLng, lon: Boolean) {
+                if (giamHieuUng) return
+                val d = map.projection.toScreenLocation(p)
+                gon.add(GonCham(d.x, d.y, lon, SystemClock.uptimeMillis()))
+                if (gon.size > 6) gon.removeAt(0)
+            }
+            map.addOnMapLongClickListener { p -> themGon(p, true); PhanHoi.giuLau(mapView); vm.giuLau(p.latitude to p.longitude); true }
             map.addOnMapClickListener { p ->
+                themGon(p, false)
                 val stt = lop?.ngapTai(p)
+                PhanHoi.phat(if (stt != null) Tieng.CHAM else Tieng.TICH, mapView)
                 if (stt != null) vm.chonNgap(stt) else vm.ngapChon = null
                 stt != null
             }
-            map.addOnCameraIdleListener { vm.khungNhin = map.projection.visibleRegion.latLngBounds }
+            // Chỉ khi người dùng tự kéo / chụm ngón (không phải camera tự bám xe, bay tới): mỗi nấc zoom nguyên kêu "tích" + rung nhẹ.
+            var bangTay = false
+            var nac = 0
+            var zoomDau = 0.0
+            map.addOnCameraMoveStartedListener { lyDo ->
+                bangTay = lyDo == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE
+                zoomDau = map.cameraPosition.zoom
+                nac = floor(zoomDau).toInt()
+            }
+            map.addOnCameraMoveListener {
+                if (!bangTay) return@addOnCameraMoveListener
+                val z = map.cameraPosition.zoom
+                if (abs(z - zoomDau) > 0.03) thuoc = ThuocTiLe.tinh(map, thuocToiDa)
+                val n = floor(z).toInt()
+                if (n != nac) { nac = n; PhanHoi.phat(Tieng.TICH, mapView) }
+            }
+            map.addOnCameraIdleListener { vm.khungNhin = map.projection.visibleRegion.latLngBounds; bangTay = false }
         }
     }
     val l = lop
@@ -263,120 +409,203 @@ private fun BanDo(vm: MoHinhManHinh) {
         if (!vm.theoXe) with(mat) { l?.nhinDanDuong(c, 200.dp.roundToPx(), 380.dp.roundToPx(), 40.dp.roundToPx()) }
         else daZoom = false
     }
-    AndroidView({ mapView }, Modifier.fillMaxSize())
+    // Nền tối (giao diện 0.3): đổi màu lớp nền tại chỗ khi ChuDe.toi đổi.
+    val toi = ChuDe.toi
+    LaunchedEffect(l, toi) { l?.datNenToi(toi) }
+    Box(Modifier.fillMaxSize()) {
+        AndroidView({ mapView }, Modifier.fillMaxSize())
+        // Lớp vẽ không bắt chạm (không có pointerInput) nên mọi cử chỉ vẫn tới bản đồ bên dưới.
+        gon.forEach { g -> key(g.id) { VongCham(g) { gon.remove(g) } } }
+        ThuocZoom(thuoc)
+    }
 }
 
-// ───────────────────────── Màn 01 / 05: kẹt xe bây giờ & dự báo ─────────────────────────
+/** Một vòng sóng tại chỗ chạm (px trong bản đồ). lon = giữ lâu. */
+private data class GonCham(val x: Float, val y: Float, val lon: Boolean, val id: Long)
 
 @Composable
-private fun TrangChu(vm: MoHinhManHinh, bamViTri: () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            TheTrang(Modifier.fillMaxWidth().bamDuoc { vm.moTim(OTim.DEN) }) {
-                Row(Modifier.height(54.dp).padding(start = 10.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Image(painterResource(R.drawable.ic_logo), null, Modifier.size(34.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Giao tới đâu?", style = Chu.than, color = Mau.mucMo)
-                        Text("Tên chỗ, tên đường, số hẻm…", style = Chu.chuThich, maxLines = 1)
-                    }
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Mau.nen), contentAlignment = Alignment.Center) {
-                        Icon24(R.drawable.ic_tim, Mau.muc, 20.dp)
-                    }
-                }
+private fun VongCham(g: GonCham, xong: () -> Unit) {
+    val t = remember { Animatable(0f) }
+    LaunchedEffect(g.id) { t.animateTo(1f, tween(if (g.lon) 760 else 520, easing = EM)); xong() }
+    val mau = Mau.nhan
+    Canvas(Modifier.fillMaxSize()) {
+        val tam = Offset(g.x, g.y)
+        val r0 = 6.dp.toPx()
+        val r = r0 + ((if (g.lon) 70.dp else 42.dp).toPx() - r0) * t.value
+        val a = 1f - t.value
+        drawCircle(mau.copy(alpha = 0.16f * a), r, tam)
+        drawCircle(mau.copy(alpha = 0.8f * a), r, tam, style = Stroke(2.dp.toPx()))
+        if (g.lon) {
+            drawCircle(mau.copy(alpha = 0.55f * a), r * 0.55f, tam, style = Stroke(1.5.dp.toPx()))
+            drawCircle(mau.copy(alpha = a), 5.dp.toPx() * (1f - 0.5f * t.value), tam)
+        }
+    }
+}
+
+/** Thước tỉ lệ: dài [px] điểm ảnh ứng với [chu] (vd "500 m"); [luc] để biết vừa đổi. */
+private class ThuocTiLe(val px: Float, val chu: String, val luc: Long) {
+    companion object {
+        private val BUOC = intArrayOf(10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000, 20_000, 50_000)
+        fun tinh(map: MapLibreMap, toiDaPx: Float): ThuocTiLe {
+            val mpp = map.projection.getMetersPerPixelAtLatitude(map.cameraPosition.target?.latitude ?: 10.77)
+            val m = BUOC.lastOrNull { it / mpp <= toiDaPx } ?: BUOC.first()
+            return ThuocTiLe((m / mpp).toFloat(), if (m >= 1000) "${m / 1000} km" else "$m m", SystemClock.uptimeMillis())
+        }
+    }
+}
+
+/** Hiện thước tỉ lệ ở mép trái trong lúc phóng to / thu nhỏ, đứng yên 1,3 s thì mờ đi. */
+@Composable
+private fun ThuocZoom(th: ThuocTiLe?) {
+    var hien by remember { mutableStateOf(false) }
+    LaunchedEffect(th?.luc) { if (th != null) { hien = true; kotlinx.coroutines.delay(1300); hien = false } }
+    val a by animateFloatAsState(if (hien) 1f else 0f, tween(if (hien) 140 else 450, easing = EM), label = "thuoc")
+    if (th == null || a == 0f) return
+    val w by animateDpAsState(with(LocalDensity.current) { th.px.toDp() }, tween(120), label = "w")
+    val mau = Mau.muc
+    Box(Modifier.fillMaxSize().padding(start = 14.dp), contentAlignment = Alignment.CenterStart) {
+        Column(Modifier.graphicsLayer { alpha = a; translationX = (1f - a) * -24.dp.toPx() }.kinh(14.dp, 6.dp)
+            .padding(horizontal = 11.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(th.chu, style = Chu.phu.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold), color = mau)
+            Canvas(Modifier.width(w).height(7.dp)) {
+                val n = 2.dp.toPx()
+                drawLine(mau, Offset(n / 2, size.height - n / 2), Offset(size.width - n / 2, size.height - n / 2), n, StrokeCap.Round)
+                drawLine(mau, Offset(n / 2, 0f), Offset(n / 2, size.height), n, StrokeCap.Round)
+                drawLine(mau, Offset(size.width - n / 2, 0f), Offset(size.width - n / 2, size.height), n, StrokeCap.Round)
             }
-            val lop = vm.lopDangXem
-            if (vm.tam == 0) {
-                vm.lopBayGio?.let { ChipMoi("TomTom lúc ${MoHinhManHinh.gioNgay(it.lanChup)} · 5 phút/lần", Mau.thong) }
-            } else {
-                Row(Modifier.clip(RoundedCornerShape(15.dp)).background(Mau.nhan).padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon24(R.drawable.ic_dong_ho, Color.White, 16.dp)
-                    Text("Đang xem dự báo · ${vm.tam} phút nữa", style = Chu.phu, color = Color.White)
+        }
+    }
+}
+
+// ───────────────────────── Màn 05 (0.3): kẹt xe bây giờ & dự báo ─────────────────────────
+
+@Composable
+private fun TrangChu(vm: MoHinhManHinh, tk: MoHinhTaiKhoan, bamViTri: () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Thanh tìm kiểu kính, bên phải là ảnh đại diện (vòng PRO nếu là tài khoản Pro).
+            Row(Modifier.fillMaxWidth().height(58.dp).hienLen(0).nhanDuoc { vm.moTim(OTim.DEN) }.kinh(20.dp)
+                .padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon24(R.drawable.ic_tim, Mau.mucPhu)
+                Column(Modifier.weight(1f)) {
+                    Text("Giao tới đâu?", style = Chu.thanVua.copy(fontSize = 16.sp), color = Mau.mucPhu)
+                    Text("Tên chỗ, tên đường, số hẻm…", style = Chu.chuThich, maxLines = 1)
                 }
+                DaiDien(tk.taiKhoan?.laPro == true, 34.dp) { vm.tab = Tab.TAI_KHOAN }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).hienLen(100),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Điểm dễ ngập", R.drawable.ic_giot, bat = vm.hienNgapMua, tieng = if (vm.hienNgapMua) Tieng.TAT else Tieng.BAT) { vm.batLopNgap(true) }
+                Chip("Triều cường", R.drawable.ic_trieu, bat = vm.hienNgapTrieu, tieng = if (vm.hienNgapTrieu) Tieng.TAT else Tieng.BAT) { vm.batLopNgap(false) }
             }
             vm.goiYGiuLau?.let { ChipMoi(it, Mau.nhan) }
             if (vm.dangLayViTri) ChipMoi("Đang lấy vị trí…", Mau.nhan)
-            if (vm.trangThai is TrangThai.DangNap) ChipMoi("Đang nạp kẹt xe từ API…", Mau.dong)
-            if (lop == null && vm.tam != 0 && vm.loiDuBao == null) ChipMoi("Đang nạp dự báo…", Mau.dong)
-        }
-        // Màn 10 / 11: hai nút tròn dưới ô tìm, bên phải (chỗ Figma màn 01 để nút lớp).
-        Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 74.dp, end = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            NutTron(R.drawable.ic_lich_su) { vm.manPhu = ManPhu.LICH_SU }
-            NutTron(R.drawable.ic_dieu_chinh) { vm.manPhu = ManPhu.CAI_DAT }
         }
         Column(Modifier.align(Alignment.BottomCenter)) {
-            Box(Modifier.fillMaxWidth().padding(end = 12.dp, bottom = 12.dp), contentAlignment = Alignment.CenterEnd) {
+            Box(Modifier.fillMaxWidth().padding(end = 14.dp, bottom = 12.dp).hienLen(160), contentAlignment = Alignment.CenterEnd) {
                 NutTron(R.drawable.ic_dinh_vi, Mau.nhan) { bamViTri() }
             }
-            KhayDuoi { NoiDungKhayKet(vm) }
+            KhayDuoi(coThanh = false) { NoiDungKhayKet(vm) }
         }
     }
 }
 
 @Composable
 private fun ChipMoi(chu: String, mauCham: Color) {
-    Row(Modifier.clip(RoundedCornerShape(15.dp)).background(Color.White.copy(alpha = 0.94f))
-        .border(1.dp, Mau.muc.copy(alpha = 0.08f), RoundedCornerShape(15.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+    Row(Modifier.kinh(15.dp, 4.dp).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(mauCham))
         Text(chu, style = Chu.phu.copy(fontSize = 12.sp))
     }
 }
 
+private fun chuCu(phut: Long): String = when {
+    phut < 120 -> "cũ $phut phút"
+    phut < 48 * 60 -> "cũ ${phut / 60} giờ"
+    else -> "cũ ${phut / (24 * 60)} ngày"
+}
+
 @Composable
 private fun NoiDungKhayKet(vm: MoHinhManHinh) {
     val lop = vm.lopDangXem
     val tl = vm.tyLe(lop)
-    if (vm.tam == 0) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Kẹt xe quanh bạn", style = Chu.tieuDe, color = Mau.muc)
-            if (tl != null) Text("${soVn(tl.km, 0)} km đường chính", style = Chu.phu)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(if (vm.tam == 0) "Kẹt xe quanh bạn"
+                 else lop?.khungDich?.let { "Dự báo ${MoHinhManHinh.gio(it)}–${MoHinhManHinh.gioCong(it, 15.0)}" } ?: "Dự báo ${vm.tam} phút",
+                style = Chu.tieuDe.copy(fontSize = 17.sp), color = Mau.muc)
+            Text(when {
+                vm.trangThai is TrangThai.DangNap -> "Đang tải tình hình kẹt xe…"
+                // Bộ thu chụp 5 phút/lần, app tự hỏi lại 5 phút/lần. Lớp đang vẽ cũ quá 30 phút thì nói thẳng là dữ liệu cũ
+                // (13/12: máy chủ dừng ở 09/12 mà khay vẫn ghi "5 phút/lần", người dùng tưởng đang cập nhật).
+                vm.tam == 0 -> vm.lopBayGio?.let { l ->
+                    vm.hoiLuc                                                          // đọc để chữ vẽ lại mỗi lần hỏi
+                    val cu = vm.cuPhut()
+                    if (cu != null && cu > 30) "Dữ liệu cũ: TomTom lúc ${MoHinhManHinh.gioNgay(l.lanChup)} · ${chuCu(cu)}"
+                    else "TomTom lúc ${MoHinhManHinh.gio(l.lanChup)} · tự cập nhật 5 phút/lần"
+                } ?: ""
+                else -> "Đang xem dự báo · ${vm.tam} phút nữa"
+            }, style = Chu.chuThich, maxLines = 1,
+                color = if (vm.tam == 0 && (vm.cuPhut() ?: 0) > 30) Mau.chuKet else Chu.chuThich.color)
         }
-    } else {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            val tieu = lop?.khungDich?.let { "Dự báo ${MoHinhManHinh.gio(it)}–${MoHinhManHinh.gioCong(it, 15.0)}" } ?: "Dự báo ${vm.tam} phút"
-            Text(tieu, style = Chu.tieuDe, color = Mau.muc)
-            TheNho("GBM + hồ sơ", nen = Mau.nhanNhat, mauChu = Mau.nhanDam)
-        }
+        if (vm.tam != 0) TheNho("Dự báo", nen = Mau.nhanNhat, mauChu = Mau.nhanDam)
     }
     Spacer(Modifier.height(12.dp))
     PhanDoanThoiGian(vm.tam) { vm.chonTam(it) }
     Spacer(Modifier.height(14.dp))
+    val bg = if (vm.tam != 0) vm.tyLe(vm.lopBayGio) else null
     when {
         vm.loiDuBao != null && vm.tam != 0 -> Text("Chưa có dự báo: ${vm.loiDuBao}", style = Chu.phu, color = Mau.chuKet)
-        tl != null -> ThanhMuc(tl)
-        else -> Text("Đang nạp…", style = Chu.phu)
-    }
-    if (vm.tam != 0 && tl != null) {
-        val bg = vm.tyLe(vm.lopBayGio)
-        if (bg != null) {
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Kẹt" to (bg.ket to tl.ket), "Đông" to (bg.dong to tl.dong), "Thông" to (bg.thong to tl.thong)).forEach { (ten, ab) ->
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Mau.nen).padding(horizontal = 12.dp, vertical = 9.dp)) {
-                        Text(ten, style = Chu.chuThich)
-                        Text("${Math.round(ab.first)}% → ${Math.round(ab.second)}%", style = Chu.thanVua.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), color = Mau.muc, maxLines = 1)
+        tl != null -> {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(Triple(MucKet.KET, tl.ket, bg?.ket), Triple(MucKet.DONG, tl.dong, bg?.dong), Triple(MucKet.THONG, tl.thong, bg?.thong))
+                    .forEach { (m, v, truoc) ->
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box(Modifier.size(8.dp).clip(CircleShape).background(m.mau))
+                                Text(m.ten, style = Chu.phu.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium))
+                            }
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                SoChay(v, Chu.soLon, Mau.muc)
+                                Text("%", style = Chu.thanVua.copy(fontSize = 14.sp), color = Mau.mucPhu, modifier = Modifier.padding(start = 1.dp, bottom = 3.dp))
+                            }
+                            if (truoc != null) Text("bây giờ ${soVn(truoc)}%", style = Chu.chuThich, maxLines = 1)
+                        }
                     }
-                }
+            }
+            Spacer(Modifier.height(12.dp))
+            ThanhTyLe(tl)
+            Spacer(Modifier.height(10.dp))
+            Text("Trên ${soVn(tl.km)} km đường chính trong khung nhìn.", style = Chu.chuThich)
+        }
+        else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { repeat(3) { KhungXuong(Modifier.weight(1f).height(48.dp)) } }
+            KhungXuong(Modifier.fillMaxWidth().height(10.dp), 5.dp)
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    Text(if (vm.tam == 0) "Mức = tốc độ lúc này so với lúc đường trống: kẹt dưới 40%, đông 40–75%, thông từ 75%."
+         else "Sai số trung bình khi chấm trên dữ liệu mới (13–26/11): 6,4 điểm % ở tầm 30 phút.", style = Chu.chuThich)
+    Spacer(Modifier.height(6.dp))
+    Text("Bản đồ © OpenStreetMap, OpenFreeMap · Kẹt xe: TomTom" + if (vm.hienNgapMua || vm.hienNgapTrieu) " · Ngập: PC08" else "",
+        style = Chu.chuThich.copy(fontSize = 10.sp))
+}
+
+/** Dải kẹt / đông / thông (khe 2 dp): độ dài từng khúc trôi mượt khi đổi Bây giờ ↔ dự báo. */
+@Composable
+private fun ThanhTyLe(t: TyLe) {
+    val k by androidx.compose.animation.core.animateFloatAsState(t.ket.toFloat(), tween(1000, easing = EM), label = "k")
+    val d by androidx.compose.animation.core.animateFloatAsState(t.dong.toFloat(), tween(1000, easing = EM), label = "d")
+    val th by androidx.compose.animation.core.animateFloatAsState(t.thong.toFloat(), tween(1000, easing = EM), label = "t")
+    val lon = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { lon.animateTo(1f, tween(1000, easing = EM)) }
+    Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(6.dp)).background(Mau.nen)) {
+        Row(Modifier.fillMaxWidth(lon.value.coerceAtLeast(0.001f)).height(10.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            listOf(MucKet.KET to k, MucKet.DONG to d, MucKet.THONG to th).filter { it.second > 0.05f }.forEach { (m, v) ->
+                Box(Modifier.weight(v).height(10.dp).background(m.mau))
             }
         }
     }
-    Spacer(Modifier.height(12.dp))
-    Text(if (vm.tam == 0) "Mức = tốc độ lúc này so với lúc đường trống: kẹt dưới 40%, đông 40–75%, thông từ 75%."
-         else "Sai số trung bình khi chấm trên dữ liệu mới (13–26/11): 6,4 điểm % ở tầm 30 phút.", style = Chu.chuThich)
-    if (vm.tam == 0) {
-        // Hai nút lớp như Figma màn 01: vẽ điểm dễ ngập (PC08) lên bản đồ, bấm vào đoạn tô để đọc mô tả.
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("Điểm dễ ngập", R.drawable.ic_mua, bat = vm.hienNgapMua) { vm.batLopNgap(true) }
-            Chip("Triều cường", R.drawable.ic_trieu, bat = vm.hienNgapTrieu) { vm.batLopNgap(false) }
-        }
-    }
-    Spacer(Modifier.height(8.dp))
-    Text("Bản đồ © OpenStreetMap, OpenFreeMap · Kẹt xe: TomTom" + if (vm.hienNgapMua || vm.hienNgapTrieu) " · Ngập: PC08" else "",
-        style = Chu.chuThich.copy(fontSize = 10.sp))
 }
 
 // ───────────────────────── Màn 02: chọn tuyến ─────────────────────────
@@ -388,7 +617,7 @@ private fun ChonTuyen(vm: MoHinhManHinh) {
         TheTrang(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth()) {
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Mau.nen).bamDuoc { vm.boChonTuyen() },
+                    Box(Modifier.size(40.dp).nhanDuoc { vm.boChonTuyen() }.clip(RoundedCornerShape(13.dp)).background(Mau.nen),
                         contentAlignment = Alignment.Center) { Icon24(R.drawable.ic_quay_lai, Mau.muc, 20.dp) }
                     Column(Modifier.weight(1f)) {
                         DongDiemDi(vm, Modifier.fillMaxWidth().bamDuoc { vm.moTim(OTim.DI) })
@@ -411,18 +640,22 @@ private fun ChonTuyen(vm: MoHinhManHinh) {
                         R.drawable.ic_dong_ho, bat = true) { vm.doiGioDi() }
                     // Mưa: mặc định theo trời lúc đi (Open-Meteo); bấm để giả sử không mưa / mưa vừa / mưa to.
                     Chip(chuMua(vm), R.drawable.ic_mua, bat = vm.cheDoMua != CheDoMua.THEO_TROI || vm.muaTuyen >= 1) { vm.doiMua() }
-                    Chip(if (vm.trieuCuong) "Triều cường" else "Triều tắt", R.drawable.ic_trieu, bat = vm.trieuCuong) { vm.doiTrieu() }
+                    Chip(if (vm.trieuCuong) "Triều cường" else "Triều tắt", R.drawable.ic_trieu, bat = vm.trieuCuong,
+                        tieng = if (vm.trieuCuong) Tieng.TAT else Tieng.BAT) { vm.doiTrieu() }
                 }
                 ghiChuMua(vm)?.let { Spacer(Modifier.height(8.dp)); Text(it, style = Chu.chuThich) }
             }
         }
+        val vTuyen = LocalView.current
+        LaunchedEffect(vm.tuyen) { if (vm.tuyen != null) PhanHoi.phat(Tieng.XONG, vTuyen) }
+        LaunchedEffect(vm.loiTuyen) { if (vm.loiTuyen != null) PhanHoi.phat(Tieng.LOI, vTuyen) }
         KhayDuoi(Modifier.align(Alignment.BottomCenter)) {
             val t = vm.tuyen
             when {
                 vm.dangTimTuyen -> {
                     Text("Đang tìm 3 cách đi…", style = Chu.tieuDe, color = Mau.muc)
                     Spacer(Modifier.height(6.dp))
-                    Text("API tính tuyến theo kẹt xe lần chụp mới nhất (lần đầu có thể mất vài giây).", style = Chu.phu)
+                    Text("Tính theo kẹt xe mới nhất, lần đầu có thể mất vài giây.", style = Chu.phu)
                 }
                 vm.loiTuyen != null -> {
                     Text("Chưa tìm được tuyến", style = Chu.tieuDe, color = Mau.muc)
@@ -476,7 +709,7 @@ private fun chuCanhBaoTuyen(ds: List<vn.neket.app.du_lieu.CanhBao>): String {
 private fun ghiChu(pa: PhuongAn, tat: Map<String, PhuongAn>): String? {
     val nhanh = tat["nhanh_nhat"] ?: return null
     if (pa.ma == "nhanh_nhat") return null
-    if (pa.canh == nhanh.canh) return "Lúc này đường tối ưu trùng đường nhanh nhất (QĐ-031)."
+    if (pa.canh == nhanh.canh) return "Lúc này đường tối ưu trùng đường nhanh nhất."
     val cham = pa.phut - nhanh.phut
     val bot = nhanh.soReTraiLon - pa.soReTraiLon
     val ne = nhanh.mNgap - pa.mNgap                     // chỉ > 0 khi đang tính mưa ≥ 1 mm/h / triều cường
@@ -496,15 +729,17 @@ private fun ghiChu(pa: PhuongAn, tat: Map<String, PhuongAn>): String? {
 private fun ThePhuongAn(pa: PhuongAn, chon: Boolean, lanChup: String, ghiChu: String?, onClick: () -> Unit) {
     val vien = if (chon) Mau.nhan else Mau.vien
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (chon) Color(0xFFFBFCFF) else Mau.mat)
-            .border(if (chon) 2.dp else 1.5.dp, vien, RoundedCornerShape(16.dp)).bamDuoc(onClick)
+        Modifier.fillMaxWidth().nhanDuoc(onClick = onClick)
+            .then(if (chon) Modifier.border(4.dp, Mau.nhan.copy(alpha = 0.13f), RoundedCornerShape(20.dp)).padding(3.dp) else Modifier.padding(3.dp))
+            .clip(RoundedCornerShape(17.dp)).background(Mau.mat)
+            .border(if (chon) 2.dp else 1.dp, vien, RoundedCornerShape(17.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(TEN_PA[pa.ma] ?: pa.ma, style = Chu.thanVua.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp), color = Mau.muc)
-                    if (pa.ma == "toi_uu") Text("ĐỀ XUẤT", style = Chu.nhan, color = Color.White,
+                    if (pa.ma == "toi_uu") Text("ĐỀ XUẤT", style = Chu.nhan, color = Mau.trenNhan,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Mau.nhan).padding(horizontal = 8.dp, vertical = 3.dp))
                 }
                 Text("${soVn(pa.daiM / 1000)} km · đến khoảng ${MoHinhManHinh.gioCong(lanChup, pa.phut)}", style = Chu.phu)
@@ -586,12 +821,15 @@ private fun TheNgap(d: vn.neket.app.du_lieu.DiemNgap, dong: () -> Unit) {
 
 @Composable
 private fun TheLoi(loi: LoiApi, thuLai: () -> Unit) {
+    // Người dùng chỉ thấy lời thường; chi tiết cho người chạy máy chủ ghi vào Logcat (QĐ-071).
+    LaunchedEffect(loi) {
+        android.util.Log.w("NeKet", "Lỗi API ${loi.loai} tại ${BuildConfig.API_GOC}: ${loi.message} " +
+            "(máy chủ demo: python he_thong/api/may_chu.py --cong=8770; cần mật khẩu: he_thong/app/api.properties)")
+    }
     val (tieu, noi) = when (loi.loai) {
-        LoiApi.Loai.KHONG_KET_NOI -> "Chưa kết nối được API" to
-            "App đang gọi ${BuildConfig.API_GOC} (máy tính, nhìn từ máy ảo). Bật API trên máy tính: " +
-            "python he_thong/api/may_chu.py --cong=8770, rồi bấm thử lại."
-        LoiApi.Loai.CAN_MAT_KHAU -> "API cần mật khẩu" to "Ghi api.mat_khau vào he_thong/app/api.properties rồi build lại (QĐ-036)."
-        else -> "API báo lỗi" to (loi.message ?: "")
+        LoiApi.Loai.KHONG_KET_NOI -> "Chưa kết nối được máy chủ" to "Kiểm tra mạng của máy rồi bấm thử lại. Máy chủ Né Kẹt có thể đang tạm nghỉ."
+        LoiApi.Loai.CAN_MAT_KHAU -> "Máy chủ từ chối kết nối" to "Bản app này chưa được cấp quyền dùng máy chủ. Hãy cập nhật app rồi thử lại."
+        else -> "Máy chủ đang gặp lỗi" to "Bấm thử lại sau ít phút."
     }
     Column { TheThongBao(tieu, noi, chuNut = "Thử lại", onNut = thuLai) }
 }

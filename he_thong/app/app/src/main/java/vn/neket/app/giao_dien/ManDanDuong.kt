@@ -69,7 +69,7 @@ fun ManDanDuong(vm: MoHinhManHinh) {
             if (gps && !c.xong) ChipGps(vm)
             c.ketPhiaTruoc()?.let { (sau, dai) ->
                 Row(Modifier.clip(RoundedCornerShape(17.dp)).background(Mau.ketNhat)
-                    .border(1.dp, Color(0xFFF0C3BD), RoundedCornerShape(17.dp)).padding(horizontal = 12.dp, vertical = 7.dp),
+                    .border(1.dp, Mau.ket.copy(alpha = 0.3f), RoundedCornerShape(17.dp)).padding(horizontal = 12.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon24(R.drawable.ic_canh_bao, Mau.ket, 16.dp)
                     Text("Kẹt phía trước: sau ${khoangCach(sau)}, dài ${khoangCach(dai)}", style = Chu.phu.copy(fontWeight = FontWeight.Medium), color = Mau.chuKet)
@@ -102,9 +102,9 @@ fun ManDanDuong(vm: MoHinhManHinh) {
 /** Màn 09b: GPS lệch tuyến quá LECH_M — đang tự tìm đường mới từ chỗ đứng. */
 @Composable
 private fun TheLech(vm: MoHinhManHinh) {
-    Row(Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(22.dp), spotColor = Mau.muc).clip(RoundedCornerShape(22.dp))
-        .background(Mau.muc).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF2A3A5E)), contentAlignment = Alignment.Center) {
+    Row(Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(22.dp), spotColor = Color(0xFF14213D)).clip(RoundedCornerShape(22.dp))
+        .background(Mau.theRe).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
             Icon24(R.drawable.ic_thu_lai, Color.White, 34.dp)
         }
         Column {
@@ -119,7 +119,7 @@ private fun TheLech(vm: MoHinhManHinh) {
 @Composable
 private fun ChipGps(vm: MoHinhManHinh) {
     val mat = vm.matGps
-    Row(Modifier.clip(RoundedCornerShape(16.dp)).background(if (mat) Mau.muc else Color.White.copy(alpha = 0.96f))
+    Row(Modifier.clip(RoundedCornerShape(16.dp)).background(if (mat) Mau.theRe else Mau.kinh)
         .border(1.dp, Mau.muc.copy(alpha = 0.08f), RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (mat) Icon24(R.drawable.ic_dinh_vi, Color.White, 16.dp)
@@ -138,8 +138,8 @@ private fun TheLenh(c: ViTriTrenTuyen, nhip: Int, mo: Boolean = false) {
     val (b1, m1) = ds.firstOrNull() ?: return
     // Mất GPS: thẻ vẫn ĐẶC (làm trong suốt thì đường trên bản đồ lộ qua chữ, khó đọc — thử 27/11), chỉ dịu màu.
     val chu = if (mo) Color.White.copy(alpha = 0.7f) else Color.White
-    Column(Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(22.dp), spotColor = Mau.muc)
-        .clip(RoundedCornerShape(22.dp)).background(if (mo) Color(0xFF4A5368) else Mau.muc)) {
+    Column(Modifier.fillMaxWidth().hienLen(0, 24.dp).shadow(12.dp, RoundedCornerShape(22.dp), spotColor = Color(0xFF14213D))
+        .clip(RoundedCornerShape(22.dp)).background(if (mo) Color(0xFF4A5368) else Mau.theRe)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(if (mo) Color(0xFF6B7488) else Mau.nhan),
                 contentAlignment = Alignment.Center) {
@@ -151,7 +151,7 @@ private fun TheLenh(c: ViTriTrenTuyen, nhip: Int, mo: Boolean = false) {
             }
         }
         ds.getOrNull(1)?.let { (b2, m2) ->
-            Row(Modifier.fillMaxWidth().background(Color(0xFF0B1730)).padding(horizontal = 16.dp, vertical = 10.dp),
+            Row(Modifier.fillMaxWidth().background(Mau.theRePhu).padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon24(iconLenh(b2.kieu), Color(0xFFC9D1E3), 18.dp)
                 Text("Rồi ${sachTen(b2.chu).replaceFirstChar { it.lowercase() }}", style = Chu.phu, color = Color(0xFFC9D1E3),
@@ -240,7 +240,7 @@ private fun KhayDoiTuyen(vm: MoHinhManHinh) {
     val dongDuong = kq.lyDo == "duong_dong"
     KhayDuoi {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (dongDuong) Color(0xFFECEAE6) else Mau.nhanNhat),
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (dongDuong) Mau.nen else Mau.nhanNhat),
                 contentAlignment = Alignment.Center) {
                 Icon24(if (dongDuong) R.drawable.ic_dong_duong else R.drawable.ic_thu_lai, if (dongDuong) Mau.dongDuong else Mau.nhan, 24.dp)
             }
@@ -252,7 +252,7 @@ private fun KhayDoiTuyen(vm: MoHinhManHinh) {
         Spacer(Modifier.height(14.dp))
         val phutMoi = kq.phutMoi
         val phutCu = kq.phutCu
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFFFBFCFF))
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Mau.nhanNhat.copy(alpha = 0.5f))
             .border(2.dp, Mau.nhan, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
@@ -284,7 +284,7 @@ private fun KhayDoiTuyen(vm: MoHinhManHinh) {
             NutChinh("Đổi đường", Modifier.weight(1.4f)) { vm.dongYDoi() }
         }
         Spacer(Modifier.height(10.dp))
-        Text("Bạn chọn thì mới đổi. Chỉ báo khi đỡ được từ 1 phút chi phí (QĐ-013).", style = Chu.chuThich,
+        Text("Bạn chọn thì mới đổi. Chỉ báo khi đỡ được từ 1 phút trở lên.", style = Chu.chuThich,
             modifier = Modifier.fillMaxWidth())
     }
 }
@@ -314,8 +314,8 @@ private fun KhayDenNoi(vm: MoHinhManHinh) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text(if (vm.cheDoDan == CheDoDan.GPS) "Dẫn theo GPS thật; giờ đến dự kiến theo kẹt xe lần chụp mới nhất API có."
-             else "Xe ảo đi theo tốc độ TomTom đã đo ở từng đoạn (chạy lại dữ liệu đã thu), chưa phải GPS thật.", style = Chu.chuThich)
+        Text(if (vm.cheDoDan == CheDoDan.GPS) "Dẫn theo GPS thật; giờ đến dự kiến theo kẹt xe mới nhất."
+             else "Chế độ mô phỏng: xe ảo chạy theo tốc độ TomTom đo được ở từng đoạn, chưa phải GPS thật.", style = Chu.chuThich)
         Spacer(Modifier.height(12.dp))
         NutChinh("Xong") { vm.boChonTuyen() }
     }

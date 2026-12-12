@@ -2906,3 +2906,257 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
   `day_len_vps.py --ham` (đường hầm SSH tới IP container, chỉ nghe 127.0.0.1:8771, không mở cổng VPS). Đã thử: "/" 200,
   `/api/thong-tin` không mật khẩu 401 / có 200, `/api/du-bao` và `/api/tuyen` 200 trong ~1 s. Giới hạn: chỉ máy có khóa
   SSH dùng được; app trên điện thoại vẫn cần `--mo-link`.
+
+## QĐ-064 — Trợ lý luật gọi Claude Haiku 5.5 qua Amazon Bedrock (Singapore, hồ sơ Global); khóa riêng chỉ gọi đúng mô hình, mặc định TẮT (ghi 12/12/2026 08:35, TRƯỚC khi làm)
+
+- Người dùng 12/12: "ok chọn bedrock đi và h t bật nó lun đc chưa hay bật test r tắt đi nào cần bật lại cũng đc để tránh
+  bất trắc". Chốt **Bedrock** thay Console (phương án AWS đã ghi ở QĐ-030). Người dùng dặn ghi note mọi bước để viết báo cáo.
+- **Vì sao:**
+  - Giá như nhau: bảng giá AWS bản 08/12/2026, Haiku 5.5 Global ở Singapore vào 0,10 / ra 0,50 USD mỗi triệu token, bằng
+    giá mua thẳng Claude API (NHAT_KY 12/12 06:50).
+  - Trả sau trên hóa đơn AWS đang có, không phải nạp trước; củng cố phần AWS của đề tài.
+- **Tra trên console (12/12 08:30, chỉ đọc, vùng ap-southeast-1):**
+  - Model ID `anthropic.claude-haiku-5-5`, phát hành 07/10/2026, kiểu Serverless + Cross-region inference.
+  - Hồ sơ suy luận hệ thống duy nhất cho Haiku 5.5: `global.anthropic.claude-haiku-5-5` (định tuyến tới các vùng thương
+    mại). Không có hồ sơ APAC.
+  - Trang "Model access" đã bỏ ở vùng thương mại: mô hình tự bật ở lần gọi đầu, Bedrock tự đăng ký AWS Marketplace
+    (tài liệu AWS model-access.html).
+  - Console hiện thông báo Anthropic yêu cầu khách lần đầu gửi "use case details" (một lần mỗi tài khoản, thông tin
+    chuyển cho Anthropic). Tài liệu AWS ghi chỉ bắt buộc với mô hình cũ hơn Claude Opus 4.7 → gọi thử trước, bị đòi
+    thì mới hỏi người dùng nội dung form.
+- **Cách làm:**
+  1. Lần gọi đầu: 1 câu ngắn trong Playground bằng tài khoản người dùng. Việc này là đồng ý EULA của Anthropic và tốn
+     < 0,001 USD. Mục đích: tài khoản đăng ký mô hình, để khóa của app khỏi cần quyền Marketplace.
+  2. Chính sách IAM `thuctap-bedrock-goi-haiku`: CHỈ `bedrock:InvokeModel` + `bedrock:InvokeModelWithResponseStream`,
+     3 tài nguyên theo mẫu "global cross-region inference" của AWS:
+     - hồ sơ `arn:aws:bedrock:ap-southeast-1:<TÀI KHOẢN>:inference-profile/global.anthropic.claude-haiku-5-5`, điều kiện
+       `aws:RequestedRegion` = ap-southeast-1;
+     - mô hình trong vùng `arn:aws:bedrock:ap-southeast-1::foundation-model/anthropic.claude-haiku-5-5`, điều kiện vùng +
+       `bedrock:InferenceProfileArn` = hồ sơ trên;
+     - mô hình toàn cầu `arn:aws:bedrock:::foundation-model/anthropic.claude-haiku-5-5` (không vùng, không tài khoản — AWS
+       ghi là bắt buộc), điều kiện `aws:RequestedRegion` = unspecified + `bedrock:InferenceProfileArn` = hồ sơ trên.
+  3. Người dùng IAM `thuctap-bedrock`: không có mật khẩu đăng nhập console, chỉ gắn chính sách trên.
+  4. Khóa truy cập: người dùng TỰ tạo, tự dán vào `he_thong/vps/api.env` (tệp bị hook chặn khỏi git). Claude không xem,
+     không nhập khóa.
+  5. Bật / tắt: Bedrock không có công tắc tính tiền (không gọi = 0 đồng). Xóa "agreement" cũng không tắt được, vì gọi lại
+     là tạo lại. "Tắt" = đặt khóa của `thuctap-bedrock` về Inactive trong IAM; "bật" = Active. Mặc định để Inactive, chỉ
+     bật khi thử / chấm 170 câu / demo.
+  6. Code: đổi `MO_HINH` của `he_thong/tro_ly_luat/tra_loi.py` sang Haiku 5.5 qua Bedrock; thêm giới hạn số câu gọi mô
+     hình mỗi ngày trong API. Cài thư viện phải xin phép.
+  7. Tuyệt đối không bật: Provisioned Throughput, Knowledge Bases, Model invocation logging, Guardrails.
+- **Phương án đã bỏ:**
+  - Claude Console: phải nạp trước 5 USD, tách khỏi AWS.
+  - Dùng khóa root hoặc hồ sơ `thuctap-doc`: root quá nhiều quyền; `thuctap-doc` phải giữ chỉ đọc.
+  - Cho khóa của app quyền `aws-marketplace:Subscribe`: rộng hơn mức cần.
+  - Bedrock Knowledge Bases: kho vector tính phí theo giờ, phần tìm kiếm đã có BM25 tự chạy (QĐ-050).
+
+## QĐ-065 — Tạm dùng Claude Haiku 4.5 qua Bedrock trong lúc chờ hạn mức Haiku 5.5; khi 5.5 mở thì chấm cả hai rồi chọn (ghi 12/12/2026 19:43, TRƯỚC khi làm)
+
+- **Bối cảnh:** QĐ-064 chọn Haiku 5.5. Nhưng tài khoản bị đặt hạn mức Haiku 5.5 = 0 token/phút (quota `L-F26CA8D1`), đã
+  xin tăng lên 10.000.000 lúc 17:34, đang Pending, chưa biết bao lâu. Haiku 4.5 gọi thử được (17:23).
+- **Người dùng đồng ý:** "ok làm đi" (sau đề xuất: thêm Haiku 4.5 vào chính sách IAM + cài `anthropic[bedrock]` để sửa code).
+- **Quyết định:**
+  1. Thêm Haiku 4.5 vào chính sách `thuctap-bedrock-goi-haiku` theo đúng khuôn 3 ARN của QĐ-064 (hồ sơ Global
+     `global.anthropic.claude-haiku-4-5-20251001-v1:0` ở ap-southeast-1). Giữ nguyên quyền Haiku 5.5. Không thêm mô hình khác.
+  2. Code `tra_loi.py` gọi qua `anthropic.AnthropicBedrock` (vùng ap-southeast-1), mô hình chọn được bằng tham số; mặc
+     định Haiku 4.5 cho tới khi 5.5 mở. Bỏ `betas` server-side-fallback + `fallbacks` (tính năng Claude API, theo kế hoạch
+     cũ khi đổi sang Haiku thì bỏ). Giữ structured outputs (`output_config`), Bedrock hỗ trợ cho Haiku 4.5.
+  3. Khóa: vẫn như QĐ-064 (người dùng tự tạo; mặc định Inactive). Mã không đọc, không ghi khóa.
+  4. Khi hạn mức 5.5 được duyệt: chấm CẢ HAI mô hình trên cùng bộ câu, ghi bảng so sánh (đúng / sai / phí), chọn mô
+     hình chính bằng số đo, ghi QĐ mới.
+- **Lý do:** không phải chờ AWS; đổi mô hình chỉ là đổi mã mô hình + chính sách. Giá 4.5 gấp 10 lần 5.5 nhưng vẫn nhỏ:
+  ~0,0085 USD/câu (≈7.000 token vào × 1 USD + 300 token ra × 5 USD, mỗi triệu token), 170 câu ≈ 0,9–2,5 USD.
+- **Rủi ro đã biết:** chất lượng 4.5 trên bộ 170 câu chưa đo; Anthropic ghi 4.5 "Active", mốc "Not sooner than October 15,
+  2026" đã qua, chưa có lịch khai tử; Bedrock chưa đưa vào danh sách Legacy.
+- **Phương án đã bỏ:**
+  - Chờ 5.5 mới làm code: không biết AWS duyệt mất bao lâu.
+  - Mua thẳng Claude API (Console): vẫn dự phòng nếu Bedrock trục trặc, nhưng giờ Bedrock đã gọi được.
+  - Cho chính sách quyền mọi mô hình Anthropic (`anthropic.*`): rộng hơn mức cần.
+
+## QĐ-066 — Sửa hướng dẫn trợ lý luật (bản "hd2"): đối chiếu điểm/khoản trước khi chép số, nêu đủ chế tài, trả lời từng phần, nêu văn bản căn cứ; đo trên phần chỉnh rồi mới đo phần kiểm MỘT lần (ghi 12/12/2026 20:59, TRƯỚC khi làm)
+
+- **Người dùng chọn:** "ok sửa hướng dẫn trước đi" (trong 3 hướng: sửa hướng dẫn / chờ Haiku 5.5 / thêm chỉ số đúng mức phạt).
+- **Mốc so (bản "hd1", Haiku 4.5, mục NHAT_KY 12/12 20:4x):** phần chỉnh đúng số 69,5%, dẫn đúng 82,9%, từ chối nhầm 13,4%;
+  phần kiểm đúng số 75,6%, dẫn đúng 81,7%, từ chối nhầm 8,5%, từ chối đúng ngoài phạm vi 3/3, số bịa 0/85.
+- **Nhóm lỗi đọc từ PHẦN CHỈNH (21 câu sai dù ngữ cảnh đủ số):**
+  1. sai / thiếu trừ điểm, hình thức bổ sung (Q011 ghép nhầm "điểm a/điểm b khoản 8" → 04 thay vì 10 điểm; Q033 thiếu trừ 02
+     điểm; Q017 thiếu tước bằng 22–24 tháng);
+  2. từ chối nhầm khi đoạn có căn cứ hoặc câu dùng từ đời thường (Q055 15 tuổi → cảnh cáo; Q095 "biển tròn viền đỏ số 40" =
+     P.127; Q121, Q131, Q137) và câu nhiều phần (Q157: phần dự báo kẹt xe ngoài phạm vi → đặt du_can_cu = false cả câu);
+  3. thiếu tên / số hiệu văn bản, biển, vạch mà đáp án nêu (Q051, Q093, Q107, Q115, Q125, Q127, Q135, Q139, Q149, Q151);
+  4. đổi cách viết số ("50 triệu" thay "50.000.000 đồng", Q143).
+- **Minh bạch:** Claude ĐÃ đọc 14 câu sai của phần kiểm trước khi viết hd2 (mục 20:4x). Các lỗi chọn nhầm khoản ở phần kiểm
+  (Q004, Q026, Q036) cùng dạng với nhóm 1 ở phần chỉnh. hd2 chỉ thêm quy tắc chung, không nhắc câu hỏi cụ thể nào; nhưng
+  số phần kiểm sau khi sửa vẫn có thể lạc quan hơn thực tế một chút — ghi rõ khi báo cáo.
+- **Thay đổi (bản "hd2"):**
+  - Lược đồ JSON thêm trường `doi_chieu` ĐẶT TRƯỚC `tra_loi`: mô hình ghi ngắn hành vi khớp đoạn/điểm/khoản nào, khoản trừ
+    điểm / bổ sung nào nhắc đúng điểm-khoản đó, rồi mới viết câu trả lời. API vẫn chỉ trả `tra_loi`.
+  - Quy tắc mới: chọn khoản khớp đúng hành vi + loại xe; đối chiếu đúng chữ "điểm a/b… khoản X" trước khi lấy số điểm; nêu đủ
+    phạt tiền + trừ điểm + tước bằng / tịch thu nếu đoạn có; nêu khung áp dụng (ví dụ "quá tốc độ từ 10 km/h đến 20 km/h");
+    nêu tên văn bản căn cứ chính (theo trich_dan) và số hiệu biển / vạch nếu câu hỏi về biển / vạch; đọc hết các đoạn và
+    hiểu từ đời thường trước khi kết luận thiếu căn cứ; câu nhiều phần thì trả lời phần có căn cứ, chỉ đặt du_can_cu =
+    false khi KHÔNG phần luật nào trả lời được; chép số tiền nguyên dạng ("50.000.000 đồng").
+  - Giữ bản hd1 trong mã để chạy lại được (`--huong-dan hd1|hd2`); kết quả mỗi (mô hình, bản) một tệp
+    `tra_loi_claude_<mô hình>_<bản>.jsonl`; tệp cũ đổi tên thành `…_haiku-4.5_hd1.jsonl` (không xóa).
+- **Cách đo + ngân sách (~1,3 USD):** chạy hd2 trên phần chỉnh (85 câu, ~0,65 USD). Nếu phần chỉnh tốt hơn hd1 thì chạy
+  phần kiểm MỘT lần (85 câu, ~0,65 USD), không sửa tiếp dựa trên phần kiểm. Nếu phần chỉnh không tốt hơn: dừng, báo người
+  dùng, không chạy phần kiểm.
+- **Tiêu chí nhận hd2 (chốt trước):** phần kiểm đúng số ≥ 75,6% VÀ số bịa không tăng VÀ từ chối đúng ngoài phạm vi vẫn 3/3
+  VÀ từ chối nhầm không tăng. Ngoài ra Claude kiểm tay 5 câu sai mức phạt đã biết (Q011 chỉnh; Q004, Q010, Q026, Q036 kiểm)
+  và ghi: sửa được / vẫn sai. Lưu ý: nêu tên văn bản làm tăng "đúng số" ở các câu chỉ thiếu số hiệu văn bản — báo riêng
+  phần tăng này, không gộp vào "mô hình đọc luật giỏi hơn".
+- **Phương án đã bỏ:** bật extended thinking (chưa kiểm chắc đi cùng structured outputs trên Bedrock, khó kiểm số token
+  nghĩ); sửa trên cả phần kiểm (mất số đo độc lập); đổi chỉ số chấm cùng lúc (lẫn hai thay đổi, không biết cái nào có tác dụng).
+- **Kết quả (21:14):** hd2 phần chỉnh đúng số 65,9% so với hd1 67,1% (đã sửa lỗi chấm đếm cả [n]; số mốc đúng của hd1:
+  chỉnh 67,1%, kiểm 74,4%, không phải 69,5% / 75,6%). Không tốt hơn → không chạy phần kiểm, mặc định giữ hd1. Chi tiết
+  NHAT_KY mục 21:14.
+
+## QĐ-067 — Gắn chế tài kèm theo (trừ điểm, tước bằng, tịch thu…) vào từng điểm/khoản bằng CODE lúc dựng ngữ cảnh; bản hướng dẫn "hd3" = hd1 + 1 quy tắc giải thích ghi chú (ghi 12/12/2026 21:17, TRƯỚC khi làm)
+
+- **Người dùng chọn:** "sửa code đi" (sau kết quả QĐ-066: quy tắc bằng lời không gỡ được lỗi tham chiếu chéo điểm/khoản).
+- **Vấn đề:** các khoản cuối Điều xử phạt NĐ 168 liệt kê "Thực hiện hành vi quy định tại điểm b khoản 8, khoản 10 Điều này bị
+  trừ điểm giấy phép lái xe 10 điểm". Haiku 4.5 lẫn chữ cái mục (điểm d khoản 13) với chữ cái hành vi (điểm b khoản 8) → sai số
+  điểm (Q011), thiếu tước bằng (Q017), khẳng định sai "không trừ điểm" (Q033 hd2).
+- **Thay đổi:**
+  1. `TroLy.__init__`: tách mọi khoản bổ sung / trừ điểm đã nhận diện (`self.bo_sung`, 56 khoản / 20 Điều) thành bảng
+     (văn bản, Điều, khoản, điểm hoặc cả khoản) → [chế tài, nguồn "điểm x khoản y Điều này"]. Chỉ nhận mục có dạng "quy định
+     tại … Điều này" + phần sau có "bị" / "buộc" (bỏ các mục chỉ mô tả hành vi, ví dụ khoản 11 Điều 7 mục c). Khoản bổ sung
+     đã bị NĐ 238 sửa: dùng nội dung sửa nếu tách được, không thì ghi cảnh báo, không gắn số cũ.
+  2. `ngu_canh()`: với đoạn phạt tiền của cùng Điều, gắn ghi chú vào đúng dòng điểm (hoặc dòng đầu khoản nếu tham chiếu cả
+     khoản). `dinh_dang(…, gan_che_tai=True)` in ghi chú dạng "⟦kèm theo: … (theo điểm d khoản 13 Điều này)⟧" — chỉ khi dùng
+     bản hd3; chế độ "trich" và hd1/hd2 không đổi.
+  3. Hướng dẫn "hd3" = hd1 + quy tắc: ghi chú ⟦kèm theo⟧ do hệ thống tự tra, nêu đủ chế tài trong ghi chú với đúng con số;
+     điểm không có ghi chú thì không tự khẳng định "không bị trừ điểm".
+  4. Script chấm: ghi chú được tính vào ngữ cảnh khi kiểm "số bịa".
+- **Kiểm MIỄN PHÍ trước khi gọi mô hình:** (a) kiểm thử đơn vị cho bảng tách được của khoản 12, 13 Điều 7 (điểm a khoản 8 → 04
+  điểm; điểm b khoản 8 → 10 điểm; khoản 10 cả khoản → 10 điểm; khoản 11 cả khoản → tước 22–24 tháng); (b) đọc ngữ cảnh đã gắn
+  ghi chú của Q011, Q017, Q033 (phần chỉnh); (c) đếm trên phần chỉnh: câu có đáp án nêu trừ điểm / tước / tịch thu thì ngữ cảnh
+  có ghi chú chứa đúng con số đó không. Chỉ sửa code dựa trên phần chỉnh.
+- **Đo có phí (~1,5 USD):** hd3 phần chỉnh (~0,75 USD). Tiêu chí chạy tiếp phần kiểm: đúng số (đã sửa lỗi chấm) phần chỉnh >
+  67,1% (hd1) VÀ số bịa không tăng VÀ ngoài phạm vi 3/3. Phần kiểm chạy MỘT lần (~0,75 USD); nhận hd3 làm mặc định nếu phần
+  kiểm đúng số > 74,4% VÀ số bịa không tăng VÀ ngoài phạm vi 3/3 VÀ từ chối nhầm không tăng. Kiểm tay lại 5 câu sai mức phạt
+  đã biết (Q011; Q004, Q010, Q026, Q036).
+- **Phương án đã bỏ:** thêm quy tắc bằng lời (đã thử ở hd2, không hiệu quả); bỏ hẳn khoản trừ điểm khỏi ngữ cảnh và chỉ đưa
+  ghi chú (mất nguyên văn để người dùng kiểm); gộp hd2 vào hd3 (lẫn hai thay đổi, không biết cái nào có tác dụng).
+- **Kết quả (21:48):** ĐẠT. Phần kiểm hd3: đúng số 78,0% (hd1 74,4%), dẫn đúng 80,5%, từ chối nhầm 8,5% (bằng), số bịa 0,
+  ngoài phạm vi 3/3. Phần chỉnh 70,7% (hd1 67,1%). → `HUONG_DAN_MAC_DINH = 'hd3'`. Lỗi còn lại chủ yếu là chọn sai khoản
+  phạt tiền (Q004, Q026, Q036). Phí 1,3177 USD. Chi tiết NHAT_KY mục 21:48.
+
+## QĐ-068 — Tài khoản Basic / Pro cho trợ lý luật: đăng ký bằng số điện thoại (1 số = 1 tài khoản), đếm lượt AI ở MÁY CHỦ, hết lượt thì dùng tra cứu; OTP và thanh toán GIẢ LẬP nhưng cắm được bản thật sau (ghi 12/12/2026 22:07, TRƯỚC khi làm)
+
+- **Người dùng** (12/12 ~22:00): "tk sẽ có basic và pro basic chỉ có 5 lượt hỏi AI trong 1 ngày và phải cần tạo tk mk bằng số
+  điện thoại, 1 số đth chỉ có đc 1 tk tránh gian lận, tk nâng cấp pro sẽ có nhãn pro trên tk và đc hưởng đặc quyền hỏi AI 100
+  câu 1 tháng, còn lại dùng search cho tiết kiệm". Claude chỉ ra Pro 100 câu/tháng ÍT hơn Basic 5 câu/ngày (~150/tháng) →
+  người dùng chọn: **Pro = 5 câu/ngày như Basic + kho thêm 100 câu/tháng**. OTP: **giả lập khi demo**. Nâng cấp: **mã kích
+  hoạt giả lập**. Người dùng hỏi sau này đổi sang thanh toán thật được không → được, thiết kế để thay một bước (dưới).
+- **Gói:**
+  - Chưa đăng nhập: bản đồ, dẫn đường, tra cứu luật (chế độ trích, không gọi mô hình) dùng bình thường; hỏi AI phải đăng nhập.
+  - **Basic** (miễn phí, cần tài khoản): 5 câu AI mỗi ngày, đặt lại 00:00 giờ Việt Nam.
+  - **Pro**: nhãn PRO trên tài khoản; 5 câu/ngày + kho 100 câu/tháng (dùng kho khi hết lượt ngày; kho đặt lại ngày 1 hằng
+    tháng, giờ Việt Nam; không cộng dồn). Tối đa ~250 câu/tháng.
+  - Hết lượt: câu hỏi tự chuyển sang tra cứu (trích), ghi rõ "đang dùng tra cứu" — không chặn người dùng.
+- **Số điện thoại:** chuẩn hóa số Việt Nam về dạng +84… rồi ràng buộc UNIQUE trong CSDL (1 số = 1 tài khoản). OTP 6 số, hạn
+  5 phút, sai 5 lần thì khóa mã; gửi lại cách nhau ≥ 60 giây. **Giả lập:** khi bật cờ demo, máy chủ trả mã trong phản hồi /
+  nhật ký thay vì gửi SMS (app hiện "Mã demo"). Phần gửi tách thành một hàm riêng → sau thay bằng dịch vụ SMS thật (phải báo
+  giá và hỏi trước). Lưu ý trung thực trong báo cáo: không có SMS thật thì chưa chứng minh được người đăng ký sở hữu số đó.
+- **Mật khẩu / phiên:** mật khẩu ≥ 8 ký tự, băm scrypt + muối (hashlib có sẵn, không thêm thư viện); chặn đoán theo số điện
+  thoại và theo IP (giống QĐ-036). Đăng nhập trả token ngẫu nhiên 32 byte, máy chủ chỉ lưu băm SHA-256, hạn 30 ngày; app lưu
+  token trong bộ nhớ riêng, mã hóa bằng khóa Android Keystore. App KHÔNG bao giờ giữ khóa AWS.
+- **Đếm lượt ở máy chủ** (không tin app): bảng lượt theo (tài khoản, ngày) và (tài khoản, tháng). Chỉ trừ lượt khi gọi
+  Claude thành công; lỗi / mô hình từ chối trả lời / chế độ trích thì không trừ. Mỗi phản hồi kèm số lượt còn lại để app hiển thị.
+- **Pro:** cột `goi` + `pro_den` (ngày hết hạn). Bây giờ bật bằng **mã kích hoạt** một lần (script quản trị sinh mã, CSDL chỉ
+  lưu băm). **Đổi sang thanh toán thật sau này:** thêm một đường API nhận giao dịch, máy chủ TỰ xác minh với bên thanh toán
+  (Google Play Developer API cho Play Billing, hoặc webhook có chữ ký của MoMo / VNPay) rồi đặt cùng `pro_den`; app giữ nguyên
+  màn nâng cấp. Cần: tài khoản Google Play Console / đăng ký người bán; bán tính năng số trong app trên Google Play thường bắt
+  buộc Play Billing.
+- **Lưu trữ:** SQLite trong thư mục dữ liệu của API (trên VPS là volume của container `/opt/thuctap`). Số điện thoại là dữ liệu
+  cá nhân: KHÔNG lên git, không ghi vào note. Làm LOCAL trước (như QĐ-041); đưa lên VPS và tạo khóa AWS thứ hai cho VPS phải hỏi.
+- **Chi phí ước tính** (mỗi câu hd3 ~6.800 token vào, ~200 ra): Haiku 4.5 ~0,0078 USD/câu, Haiku 5.5 ~0,00078 USD/câu. Một
+  người Basic dùng hết lượt (150 câu/tháng): 1,17 / 0,12 USD; Pro hết lượt (~250): 1,94 / 0,19 USD. Haiku 4.5 hiện chỉ 10 lượt
+  /phút cho cả tài khoản AWS → nhiều người cùng hỏi sẽ phải xếp hàng; cần Haiku 5.5. Đề xuất thêm trần chi phí chung mỗi ngày
+  và cảnh báo AWS Budgets (chưa làm, hỏi trước).
+- **Phương án đã bỏ:** Pro chỉ 100 câu/tháng thay cho lượt ngày (ít hơn Basic); Pro 100 câu/ngày; SMS thật ngay (tốn phí, cần
+  đăng ký); thanh toán thật ngay; đếm lượt trên app (dễ gian lận); đăng nhập bằng Google (người dùng chọn số điện thoại).
+
+## QĐ-069 — Giao diện app bản 0.3: hiện đại, có hiệu ứng, ĐỒNG BỘ mọi màn (bản đồ, dẫn đường, trợ lý, tài khoản); XEM TRƯỚC bằng bản HTML tương tác rồi mới code Compose (ghi 12/12/2026 22:07, TRƯỚC khi làm)
+
+- **Người dùng** (12/12 ~22:00): "bắt đầu làm tiếp giao diện và hoàn thiện giao diện app… muốn app có hiệu ứng đẹp và hiện
+  đại giao diện bot cũng đẹp nữa… các trang phải đồng bộ giao diện map và dẫn đường cũng thế".
+- **Quy trình:** (1) dựng bản xem trước tương tác bằng HTML (khung điện thoại, bấm chuyển màn, có chuyển động) cho mọi màn;
+  (2) người dùng duyệt / góp ý; (3) đưa lên Figma nếu còn lượt MCP (tệp TZnXaoa8gaTfpywjMlRSGn); (4) code Compose + API theo
+  QĐ-068. Không code Compose trước khi người dùng duyệt hướng.
+- **Giữ nhận diện Né Kẹt (QĐ-038):** chữ Lexend; mực #14213D; nhấn xanh #1846C8; ba màu kẹt / đông / thông CHỈ cho tình trạng
+  đường, luôn kèm chữ; vẫn tự vẽ mọi thành phần (không Toast, hộp thoại, nút mặc định của Android).
+- **Mới ở 0.3:** thanh điều hướng dưới 4 mục (Bản đồ · Trợ lý · Chuyến đi · Tài khoản), ẩn khi đang dẫn đường; thẻ nổi kính mờ
+  trên bản đồ; tấm kéo từ dưới có lò xo; chế độ tối (tự bật ban đêm khi dẫn đường); nhãn PRO màu tím–xanh (khác màu "đông");
+  các màn mới: đăng ký số điện thoại + OTP, đăng nhập, trợ lý luật (chat, chip trích dẫn mở đoạn luật, đếm lượt, hết lượt →
+  tra cứu), tài khoản (lượt còn lại, nhãn PRO), nâng cấp (so sánh gói, nhập mã).
+- **Hiệu ứng:** tuyến vẽ dần, số đếm chạy, khung xương khi tải, chấm "đang gõ" + chữ hiện dần ở chat, chuyển màn trượt / mờ,
+  nút nảy khi bấm. Tôn trọng tùy chọn "giảm chuyển động" của hệ thống.
+- **Số trên màn xem trước:** số thật đã có — chuyến Chợ Bến Thành → ĐH Bách khoa 17:45 25/11 (QĐ-038), câu trả lời thật của
+  trợ lý (hd3, Haiku 4.5). Nền bản đồ trong bản xem trước là hình vẽ minh họa (không dùng dữ liệu TomTom), app thật vẫn dùng
+  MapLibre + lớp kẹt từ API.
+- **Phương án đã bỏ:** làm lại từ đầu với bộ màu mới (mất nhận diện đã duyệt ở QĐ-038); code thẳng Compose không xem trước;
+  dùng thư viện giao diện có sẵn (Material mặc định) cho nhanh.
+- **Kết quả (12/12/2026 ~22:40 → 23:18):** người dùng duyệt bản xem trước ("ok duyệt r, code compose đi") → BỎ bước Figma
+  (người dùng muốn code luôn), làm thẳng Compose + API QĐ-068. Đã thử đủ trên máy ảo `NeKet_ThucTap` (xem NHAT_KY 12/12 23:18).
+  Chỗ khác với bản xem trước: nền tối có 3 chế độ Tự động (18:00–06:00) / Sáng / Tối ở tab Tài khoản (bản xem trước chỉ nói
+  "tự bật ban đêm khi dẫn đường"); màn Cài đặt cũ gộp vào tab Tài khoản; nút Lịch sử / Cài đặt tròn trên bản đồ bỏ (đã có
+  thanh điều hướng); trợ lý có thêm khung trích (chế độ tra cứu) hiện dòng mức phạt của khoản + tô dòng khớp câu hỏi.
+
+## QĐ-070 — Demo kẹt xe "bây giờ" chạy trên MÁY NHÀ (API ở máy + `cap_nhat_nhanh.py --lap`); CHƯA dựng đường ống cập nhật trên VPS; app tự nạp lại 5 phút (ghi 13/12/2026 03:55)
+
+- **Bối cảnh:** người dùng hỏi sao app ghi "5 phút/lần" mà kẹt xe đứng ở 09/12. Bộ thu AWS vẫn đều 5 phút → S3, nhưng đường
+  S3 → API chỉ chạy khi bật tay ở máy (QĐ-046), quy trình đầy đủ cũng chạy tay; app thì chỉ nạp một lần lúc mở. Người dùng:
+  "nếu user dùng app thì phải có 1 pipeline để cập nhật liên tục chứ", rồi hỏi phí, rồi "nếu nhắm ko ổn sài mẹ máy t thôi
+  cũng đc khỏi đẩy lên vps chi cho mắc công cho r demo thôi mà". Cũng nói đồ án đã xong, `resto_*` trên VPS dọn / tắt được.
+- **Quyết định:**
+  - App tự hỏi `/api/thong-tin` 5 phút một lần khi đang hiện + khi mở lại; lần chụp mới hơn mới tải lớp mới; cũ quá 30 phút
+    thì khay ghi chữ đỏ "Dữ liệu cũ…" (đã làm 13/12, xem NHAT_KY 03:45).
+  - Demo: trên máy nhà bật API (cổng 8770) + `python he_thong/cap_nhat_nhanh.py --lap`; trước buổi demo chạy
+    `bash he_thong/cap_nhat_du_lieu.sh` để có tầng bạc / vàng / dự báo / hồ sơ mới.
+  - VPS giữ nguyên như QĐ-062 (ảnh chụp dữ liệu, đẩy tay bằng `day_len_vps.py --chi-du-lieu` khi cần). Không đặt khóa AWS lên
+    VPS, không tắt / xóa `resto_*` lúc này (xóa CSDL đồ án phải sao lưu + hỏi lại).
+- **Số làm căn cứ** (13/12): S3 mỗi ngày ~70 MB / 600 tệp → kéo về ~2,1 GB / tháng, nằm trong 100 GB truyền ra miễn phí / tháng
+  của AWS; GET + LIST ước < 0,15 USD / tháng. VPS: RAM ~6 GB, còn trống ~3,3 GB, không swap; đường nhanh đo ở máy đỉnh 0,21 GB
+  (vừa VPS); quy trình đầy đủ nặng nhất ở `vang.py` — không nên chạy trên VPS không swap.
+  - Đo đỉnh `vang.py` (bản mới, 46 ngày) lúc 03:50 khi máy ảo + API + đường nhanh cùng chạy: tới **4,33 GB thì hết RAM**
+    (`_ArrayMemoryError` 38,5 MiB, tệp vàng cũ 03:28 còn nguyên vì bước ghi ở cuối). Lần 03:24 (ít tiến trình hơn) chạy
+    xong 205 s. → cần > 4,3 GB trống; VPS còn ~3,3 GB (~4 GB nếu tắt `resto_*`) không đủ.
+- **Phương án đã bỏ (để báo cáo nêu là hướng mở rộng khi có người dùng thật):**
+  - VPS tự kéo S3 mỗi 5 phút bằng khóa IAM chỉ đọc đúng bucket (container riêng), quy trình đầy đủ chạy ở máy nhà theo lịch rồi
+    đẩy lên — phí gần 0 nhưng thêm khóa trên VPS và công dựng; demo không cần.
+  - Lambda đẩy thẳng lần chụp sang VPS — phải mở cổng VPS ra Internet (người dùng chưa muốn).
+  - Chạy cả quy trình đầy đủ trên VPS — thiếu RAM khi không swap; muốn thì thêm swap hoặc nâng gói.
+
+## QĐ-071 — App bản 0.4: dọn chữ / mục dành cho người làm khỏi app; tiếng bấm + rung + hiệu ứng chạm cho mọi nút, công tắc, bản đồ (ghi 13/12/2026 04:10, TRƯỚC khi làm)
+
+- **Bối cảnh:** người dùng: "sao lại có chỗ sửa cả API Né Kẹt … xóa những cái ko cần thiết vì là app dùng ko phải cái j đưa vào
+  cũng đc", "làm thêm hiệu ứng cho app tiếng bấm và các hiệu ứng chạm zoom map bật tắt nút cũng có hiệu ứng và tiếng".
+  Tab Tài khoản đang có dòng "API Né Kẹt · Kiểm tra" (công cụ kiểm thử), "Tua xe ảo", "Mưa lúc lập tuyến" (đã có nút ngay ở
+  màn dẫn đường / chọn tuyến), chữ "đếm trên máy chủ", "Mã phiên…"; nhiều chỗ khác còn "API", "QĐ-0xx", "GBM + hồ sơ",
+  lệnh `python …` trong thẻ lỗi.
+- **Quyết định — dọn:**
+  - Bỏ khỏi tab Tài khoản: dòng API + nút Kiểm tra (xóa luôn `kiemTraApi` trong ViewModel), "Tua xe ảo", "Mưa lúc lập tuyến"
+    (bỏ cả cài đặt lưu: tua mặc định ×10, mưa mặc định theo trời — vẫn đổi được ngay tại màn đó), chữ kỹ thuật; nhóm
+    "Máy chủ và dữ liệu" → "Dữ liệu trên máy" (tìm gần đây, lịch sử chuyến); dòng nguồn cuối trang rút gọn nhưng GIỮ ghi
+    nguồn OpenStreetMap / TomTom / Open-Meteo… (giấy phép bắt buộc).
+  - Chữ người dùng thấy: "API" → "máy chủ Né Kẹt"; bỏ "(QĐ-0xx)"; thẻ "GBM + hồ sơ" → "Dự báo"; thẻ lỗi kết nối nói bằng
+    lời thường, lệnh bật API chuyển vào Logcat. GIỮ các dòng "bản demo, chưa gửi SMS thật · mã …" / kích hoạt bằng mã vì
+    OTP và thanh toán đang giả lập (QĐ-068) — không ghi thì người thử không biết lấy mã ở đâu.
+- **Quyết định — tiếng và hiệu ứng:**
+  - Bộ tiếng TỰ TẠO bằng Python (sóng sin + đường bao tắt dần, không lấy âm thanh của ai): chạm, bật, tắt, tích, xong, lỗi;
+    WAV 44,1 kHz mono trong `res/raw`, phát bằng SoundPool (luồng hệ thống → máy để im lặng thì không kêu) + rung nhẹ
+    `performHapticFeedback` (theo cài đặt rung của máy).
+  - Gắn ở hai điểm chung `bamDuoc` / `nhanDuoc` nên mọi nút đều có; công tắc kêu bật / tắt khác nhau, thanh trượt có cục tròn
+    nảy (spring) + đổi màu dần; ô chọn nhỏ có nền trượt; tab dưới, ô thời gian kêu "tích"; báo lỗi kêu "lỗi"; tìm được tuyến
+    kêu "xong".
+  - Bản đồ: chạm → vòng sóng lan ra tại chỗ chạm; giữ lâu → vòng to hơn + rung; người dùng phóng to / thu nhỏ bằng tay → mỗi
+    nấc zoom kêu "tích" + rung nhẹ và hiện thước tỉ lệ (vd "━━ 500 m") rồi mờ đi; camera tự chạy (bám xe, bay tới) thì im.
+  - Tab Tài khoản thêm 2 công tắc "Âm thanh khi bấm" và "Rung khi bấm" (mặc định bật).
+- **Phương án đã bỏ:** tiếng click mặc định của Android (`playSoundEffect`) — đa số máy tắt sẵn "âm chạm" nên gần như không
+  kêu, và không phân biệt bật / tắt; tải bộ tiếng trên mạng — vướng giấy phép; xem trước trên Figma — tiếng và rung không
+  xem được trên Figma, thử thẳng trên máy ảo.
+- **Kết quả (13/12 04:30):** làm đủ như trên, bản 0.4. Đã kiểm trên máy ảo: tab Tài khoản gọn, tiếng phát thật (dumpsys
+  audio), công tắc / ô chọn / vòng sóng chạy (quay màn hình). Chưa kiểm được tiếng + thước khi chụm 2 ngón (máy ảo không bơm
+  được cử chỉ 2 ngón bằng lệnh) — cần thử tay.

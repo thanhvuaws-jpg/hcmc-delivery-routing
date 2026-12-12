@@ -213,6 +213,37 @@
   bằng Write rồi chạy.
 - `adb shell input text` đi qua bàn phím ảo nên bị tự sửa chữ ("bv tu du" → "b to du"). Ô tìm của app đã tắt tự sửa
   (`autoCorrectEnabled = false`): bàn phím tiếng Anh cũng sửa sai tên đường tiếng Việt.
+- **Compose + bản đồ AndroidView: khối có bóng đổ vẽ ĐÈ lên lớp phủ phía trên** (12/12, app 0.3): ô tìm / chip (có
+  `Modifier.shadow`) vẫn sáng nguyên trên lớp mờ của khay vị trí; vệt thanh kẹt xe trang chủ lộ qua màn đăng ký, chữ đầu màn
+  đăng ký mất (có trong cây uiautomator nhưng không thấy). Tắt hiệu ứng máy vẫn lỗi. Cách chữa: bọc từng tầng ở gốc (nội dung
+  tab, khay, màn phủ, thông báo) bằng `Modifier.graphicsLayer()` để việc xếp theo độ cao chỉ diễn ra trong tầng đó.
+- **`xu_ly/vang.py` từng hết RAM** (13/12, 46 ngày, 91 triệu dòng, máy 16 GB): gom DataFrame 8 cột rồi `pd.concat` cần
+  >12 GB. Đã đổi sang tính sẵn trong từng ngày + gộp từng cột numpy. Dữ liệu còn tăng mỗi ngày: thêm bước nào gom cả kỳ thì
+  giữ cột tối thiểu; muốn chắc kết quả không đổi thì chạy bản git HEAD và bản mới trên cùng tập con rồi so từng ô.
+- **Kiểm tiếng / hiệu ứng trên máy ảo không cần nghe:** tiếng → `adb shell dumpsys audio | grep "piid:<id> state:started"`
+  (SoundPool của app hiện trong danh sách players); hiệu ứng → `adb shell screenrecord --time-limit N` rồi
+  `ffmpeg -vf "fps=10,crop=…,tile=4x10"` ghép khung để xem. Mỗi lệnh `adb shell input` mất ~0,5–1 s: thao tác phải nằm gọn
+  trong thời gian quay (13/12 hai lần bấm rơi ra ngoài đoạn quay).
+- **Không bơm được chụm 2 ngón vào máy ảo bằng lệnh:** `sendevent` cần root (Permission denied), `adb emu event send` không
+  tới màn hình cảm ứng, `input` chỉ một ngón và quá chậm để thành chạm đúp. Cử chỉ zoom phải thử tay (Ctrl + kéo chuột trên
+  cửa sổ máy ảo) hoặc trên điện thoại thật.
+- Chữ người dùng thấy không ghi "API", "QĐ-0xx", tên mô hình, lệnh `python` (QĐ-071) — chi tiết cho người chạy máy chủ đưa
+  vào Logcat (thẻ `NeKet`).
+- **Chạy `cap_nhat_du_lieu.sh` TRƯỚC khi mở máy ảo** (hoặc tắt máy ảo / app nặng): `vang.py` cần > 4,3 GB trống; 13/12 03:50
+  chạy cùng lúc máy ảo + API + đường nhanh thì hết RAM ở 4,33 GB (máy 16 GB). Bước ghi tệp vàng ở cuối nên chết giữa chừng
+  không làm hỏng tệp cũ, nhưng `set -e` dừng cả quy trình → dự báo / hồ sơ không được tính lại.
+- Kẹt xe trên app đứng yên thì kiểm theo thứ tự: S3 có lần chụp mới chưa → `cap_nhat_nhanh.py --lap` có đang chạy không
+  (chỉ chạy khi bật tay) → `/api/thong-tin` `moi_nhat`. API tự thấy tệp bạc / nóng mới, KHÔNG cần khởi động lại; hồ sơ
+  và dự báo mới thì cần khởi động lại.
+- **Compose: `if (dieuKien) LaunchedEffect(Unit) { … }` chạy lại khi điều kiện đổi từ sai sang đúng giữa chừng** (13/12):
+  ô mật khẩu `tuFocus = sdt.isNotEmpty()` giật con trỏ ngay khi gõ số đầu tiên. Muốn "chỉ lúc mới hiện" thì `remember { dieuKien }`.
+- Biểu mẫu có nút dính đáy + `imePadding`: thứ gì đặt cuối vùng cuộn (dòng lỗi, link) bị bàn phím che → đặt dòng lỗi cạnh nút.
+- Thử nút "bấm lần nữa trong 4 giây" bằng adb: đừng chụp / dump giữa hai lần bấm (dump uiautomator mất 2–3 s).
+- **AnimatedContent: nội dung phải dùng tham số của lambda**, không đọc lại trạng thái (`tk.man`): lớp đang rời đi sẽ vẽ màn MỚI.
+- `KeyboardActions(onAny = …)` đè hành vi mặc định của phím "Tiếp" → phải tự `focusManager.moveFocus(FocusDirection.Down)`.
+- API tài khoản: "đợi bao nhiêu giây" tính `int(x) + 1` thành 61 s lúc vừa gửi → dùng `math.ceil`. Phiên tài khoản đi header
+  `X-Phien`; 401 phân biệt bằng `can_mat_khau` (mật khẩu API) / `het_phien` (phiên hết hạn) trong thân lỗi.
+- `adb shell cat /sdcard/...` trong Git Bash bị đổi đường dẫn thành `C:/Program Files/Git/sdcard/...` → thêm `MSYS_NO_PATHCONV=1`.
 - Vị trí máy ảo: `adb emu geo fix <KINH> <VĨ>` (kinh độ trước).
   - LocationManager chỉ nhận vị trí mới khi đang có ai nghe GPS.
   - App dùng vị trí biết trong 30 s, nên vừa đổi geo fix rồi bấm nút vị trí ngay có thể vẫn ra chỗ cũ. "Thử lại" thì luôn lấy mới.
@@ -366,3 +397,29 @@
 - Bộ nhớ khi học (10–11/12, QĐ-056/057): `BangHoc` dựng bảng đỉnh 12,9 GiB ở 5 tuần (giữ cùng lúc d, phần học, phần kiểm tra, a, X) và tăng theo số tuần → học dữ liệu lớn thì dùng `BangGon` (đỉnh dựng 2,6 GiB, ra giống hệt). Khi đó đỉnh là lúc FIT, theo số dòng mẫu: ~11,2 GiB ở ~11,4 triệu dòng. "Đỉnh" do psutil báo là đỉnh từ lúc tiến trình chạy: bước trước to sẽ che bước sau → muốn đo bước nào thì đo trong tiến trình mới, hoặc ghi đỉnh sau từng bước.
 - Ablation (bỏ nhóm đặc trưng) với HistGradientBoosting dừng sớm: mỗi biến thể dừng ở số vòng khác nhau (11/12, QĐ-059: 60 phút đủ 369 / bỏ thời tiết 1.000 vòng). Chênh MAE vài phần nghìn khi đó lẫn với nhiễu điểm dừng, mà KC95 bootstrap trên tuần kiểm tra KHÔNG tính nhiễu này. Muốn đo đóng góp nhỏ: cố định số vòng (tắt dừng sớm) hoặc lặp nhiều hạt rồi so. Đã thử (QĐ-060): cố định số vòng làm chênh co lại một nửa, nhưng chênh cỡ 0,05% vẫn đổi chiều giữa hai cách học → |Δ| < ~0,1% coi như bằng 0 dù KC95 hẹp.
 - Thử web (`thuc-tap-web`) trong khung trình duyệt của app khi khung đang ẨN: MapLibre không bắn sự kiện load → các nguồn của trang (lớp kẹt, tuyến) chưa được thêm, bản đồ trắng, bật lớp dự báo thì báo "Cannot read properties of undefined (reading 'setData')". Không phải lỗi API. Kiểm API bằng curl / tab-JS; muốn kiểm bản đồ thì nhờ người dùng mở khung trình duyệt ra trước (11/12).
+
+- **Trình soạn JSON chính sách IAM (Ace) — đừng gọi `ace.edit()` từ JS** (12/12): nó tạo trình soạn mới đè lên, chữ hiện ra
+  nhưng form không nhận (báo "No actions specified"). Muốn điền chính sách dài bằng trình duyệt: tải lại trang, bấm vào
+  ô soạn, Ctrl+A + Delete bằng phím, rồi dán (sự kiện paste vào `textarea.ace_text-input`). Kiểm: dòng "x of 6144
+  characters remaining" phải đổi.
+- **Bedrock + Anthropic trên tài khoản mới** (12/12): gọi lần đầu có thể bị "account is currently being verified" (chờ ≤ 2
+  giờ) rồi "model is not available for this account… contact AWS Sales". Điều kiện: form "use case details" của Anthropic +
+  phương thức thanh toán + quyền Marketplace. Bị từ chối thì không tính tiền.
+- **"not available for this account" trên Bedrock = xem Service Quotas trước** (12/12): tài khoản mới có thể bị đặt hạn mức
+  tokens/phút của một mô hình về 0 (Haiku 5.5: 0, mặc định 10 triệu). Form Anthropic hay chờ thêm không giải quyết được.
+  Cách xem: Service Quotas → Amazon Bedrock → đúng vùng → lọc tên mô hình. Hạn mức "Account level" thì xin tăng được.
+- **Xin tăng hạn mức Bedrock: không xin được số nhỏ hơn mặc định** (12/12): form Service Quotas bắt giá trị ≥ mặc định
+  AWS (Haiku 5.5: ≥ 10.000.000 token/phút), dù tài khoản đang ở 0. Muốn giới hạn chi tiêu thì giới hạn ở code/khóa/
+  AWS Budgets, không phải ở hạn mức.
+- **Chấm câu trả lời có trích dẫn [n]: bỏ [n] trước khi so số** (12/12): `cham_tra_loi.py` từng so số đáp án với cả "[2]" →
+  câu sai vẫn tính đúng (Q033). Mọi chỉ số đếm con số trong câu trả lời phải bỏ `\[\d+\]` trước. Khi một bản mới "tốt hơn
+  1 câu", đọc từng câu thay đổi trước khi tin.
+- **Quy tắc bằng lời không gỡ được lỗi tham chiếu chéo điểm/khoản** (12/12, hd2): Haiku 4.5 vẫn lẫn "mục b của danh sách trừ
+  điểm" với "điểm b của khoản phạt". Bảo "nêu đủ chế tài" còn làm mô hình khẳng định sai "không bị trừ điểm" khi không tìm
+  thấy. Nên xử lý tham chiếu chéo bằng code lúc dựng ngữ cảnh.
+- **Đếm "nói có trừ điểm" bằng regex sẽ bắt nhầm** (12/12): câu chỉ NHẮC chữ ("các hình thức xử lý khác (trừ điểm, tước
+  giấy phép)") hoặc câu điều kiện về hành vi khác cũng khớp. Phép kiểm tự động chỉ để khoanh vùng; kết luận phải đọc tay.
+- **Văn bản luật có lỗi chính tả thật** (khoản 5 Điều 14 NĐ 168: "quy định lại điểm a…" thay vì "quy định tại"); mục có
+  hai câu chế tài (điểm đ khoản 18 Điều 32). Bộ tách tham chiếu phải chịu được; luôn in danh sách mục KHÔNG tách được.
+- **Khoản bổ sung một câu** (không chia a, b: "15. Ngoài việc bị phạt tiền, … quy định tại khoản 14 Điều này … tước …") có 26
+  khoản — chỉ đọc dòng "a) b)" sẽ sót 5 Điều.

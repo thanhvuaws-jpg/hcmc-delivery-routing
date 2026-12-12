@@ -23,8 +23,8 @@ android {
         applicationId = "vn.neket.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 4
+        versionName = "0.4"
         buildConfigField("String", "API_GOC", "\"${apiProps.getProperty("api.goc", "http://10.0.2.2:8770")}\"")
         buildConfigField("String", "API_MAT_KHAU", "\"${apiProps.getProperty("api.mat_khau", "")}\"")
     }

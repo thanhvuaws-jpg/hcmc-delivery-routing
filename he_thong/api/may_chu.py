@@ -22,7 +22,16 @@ Mật khẩu (QĐ-017; dữ liệu TomTom gói Evaluation không được mở c
   (Hai đường này dùng POST để câu gõ và tọa độ — có thể là vị trí người dùng — không nằm trên URL / nhật ký truy cập.)
   POST /api/dan-duong           chỉ dẫn từng chặng + xe ảo chạy lại trên số đo thật của một tuyến
   POST /api/tinh-lai            xe đang chạy, có lần chụp mới: giữ tuyến hay đổi tuyến
-  POST /api/hoi-luat            trợ lý luật giao thông: đoạn luật liên quan + trích dẫn (chế độ trích, miễn phí; QĐ-049)
+  POST /api/hoi-luat            trợ lý luật giao thông (QĐ-049, QĐ-068): che_do "trich" = nguyên văn đoạn luật (miễn phí,
+                                không cần đăng nhập); "ai" = Claude, cần đăng nhập (X-Phien), trừ lượt; hết lượt / lỗi -> trích
+  POST /api/tai-khoan/gui-ma    gửi mã OTP 6 số (bản demo trả mã trong phản hồi)        (QĐ-068)
+  POST /api/tai-khoan/dang-ky   số + mã + mật khẩu -> token phiên
+  POST /api/tai-khoan/dang-nhap số + mật khẩu -> token phiên
+  POST /api/tai-khoan/dat-lai-mk quên mật khẩu: số + mã + mật khẩu mới
+  GET  /api/tai-khoan/toi       gói, lượt AI còn lại (X-Phien)
+  POST /api/tai-khoan/dang-xuat
+  POST /api/tai-khoan/kich-hoat mã kích hoạt Pro (bản demo; thanh toán thật sau)
+  Phiên đăng nhập gửi bằng tiêu đề "X-Phien: <token>" (Authorization đã dùng cho mật khẩu API, QĐ-036).
 
 Chạy:  python he_thong/api/may_chu.py [--cong=8770] [--host=127.0.0.1]
        python he_thong/api/may_chu.py --dung-ho-so    (tính lại hồ sơ tốc độ sau khi kéo dữ liệu mới)
@@ -47,9 +56,11 @@ from pydantic import BaseModel, Field
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dich_vu import DichVu, LoiYeuCau, dung_ho_so  # noqa: E402
+from tai_khoan import KhoTaiKhoan, LoiTaiKhoan  # noqa: E402
 
 WEB = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web'))
 dv = None
+kho_tk = None
 
 MAT_KHAU = os.environ.get('API_MAT_KHAU', '')
 NGUON_WEB = [n.strip() for n in os.environ.get('API_NGUON_WEB', '').split(',') if n.strip()]
@@ -95,8 +106,9 @@ def _dem_sai(may, bay_gio):
 
 @asynccontextmanager
 async def vong_doi(_app):
-    global dv
+    global dv, kho_tk
     dv = DichVu()
+    kho_tk = KhoTaiKhoan()
     print('San sang.', flush=True)
     yield
 
@@ -134,7 +146,7 @@ async def khong_luu_tam(request: Request, goi_tiep):
 # Thêm SAU middleware mật khẩu để nằm NGOÀI cùng: trả lời preflight và gắn tiêu đề CORS cả cho 401 / 429.
 if NGUON_WEB:
     app.add_middleware(CORSMiddleware, allow_origins=NGUON_WEB, allow_methods=['GET', 'POST'],
-                       allow_headers=['Authorization', 'Content-Type', 'X-Mat-Khau'], max_age=600)
+                       allow_headers=['Authorization', 'Content-Type', 'X-Mat-Khau', 'X-Phien'], max_age=600)
 
 
 class YeuCauTuyen(BaseModel):
@@ -162,6 +174,11 @@ class YeuCauTinhLai(BaseModel):
 @app.exception_handler(LoiYeuCau)
 async def loi_yeu_cau(_request, loi):
     return JSONResponse(status_code=400, content={'loi': str(loi)})
+
+
+@app.exception_handler(LoiTaiKhoan)
+async def loi_tai_khoan(_request, loi):
+    return JSONResponse(status_code=loi.ma_http, content={'loi': str(loi), **loi.them})
 
 
 @app.get('/api/thong-tin')
@@ -256,6 +273,67 @@ def ten_diem(y: YeuCauTenDiem):
 
 class YeuCauHoiLuat(BaseModel):
     cau: str = Field(..., min_length=3, max_length=300, description='Câu hỏi luật giao thông của người dùng')
+    che_do: str = Field('trich', pattern='^(trich|ai)$', description='trich: nguyên văn đoạn luật; ai: Claude (cần đăng nhập)')
+
+
+class YeuCauGuiMa(BaseModel):
+    sdt: str = Field(..., max_length=20)
+    muc_dich: str = Field('dang_ky', pattern='^(dang_ky|dat_lai)$')
+
+
+class YeuCauDangKy(BaseModel):
+    sdt: str = Field(..., max_length=20)
+    ma: str = Field(..., max_length=10)
+    mat_khau: str = Field(..., max_length=200)
+
+
+class YeuCauDangNhap(BaseModel):
+    sdt: str = Field(..., max_length=20)
+    mat_khau: str = Field(..., max_length=200)
+
+
+class YeuCauKichHoat(BaseModel):
+    ma: str = Field(..., max_length=40)
+
+
+def _phien(request):
+    return request.headers.get('x-phien', '').strip()
+
+
+@app.post('/api/tai-khoan/gui-ma')
+def gui_ma(y: YeuCauGuiMa, request: Request):
+    return kho_tk.gui_ma(y.sdt, y.muc_dich, _may_gui(request))
+
+
+@app.post('/api/tai-khoan/dang-ky')
+def dang_ky(y: YeuCauDangKy):
+    return kho_tk.dang_ky(y.sdt, y.ma, y.mat_khau)
+
+
+@app.post('/api/tai-khoan/dang-nhap')
+def dang_nhap(y: YeuCauDangNhap, request: Request):
+    return kho_tk.dang_nhap(y.sdt, y.mat_khau, _may_gui(request))
+
+
+@app.post('/api/tai-khoan/dat-lai-mk')
+def dat_lai_mk(y: YeuCauDangKy):
+    return kho_tk.dat_lai_mk(y.sdt, y.ma, y.mat_khau)
+
+
+@app.get('/api/tai-khoan/toi')
+def toi(request: Request):
+    return kho_tk.thong_tin(_phien(request))
+
+
+@app.post('/api/tai-khoan/dang-xuat')
+def dang_xuat(request: Request):
+    kho_tk.dang_xuat(_phien(request))
+    return {'ok': True}
+
+
+@app.post('/api/tai-khoan/kich-hoat')
+def kich_hoat(y: YeuCauKichHoat, request: Request):
+    return kho_tk.kich_hoat(_phien(request), y.ma)
 
 
 _tro_ly = None
@@ -277,12 +355,45 @@ def _nap_tro_ly():
     return _tro_ly
 
 
+def _goi_tra_loi(kq):
+    """Phản hồi cho app / web: mỗi nguồn kèm nguyên văn đoạn luật và chế tài "kèm theo" theo dòng (QĐ-067), để tấm căn cứ
+    trên app hiện được mà không phải hỏi lại."""
+    theo_so = {d['so']: d for d in kq.get('ngu_canh', [])}
+    dan = []
+    for n in kq['dan']:
+        d = theo_so.get(n['so'], {})
+        kem = [[dong, g.strip('⟦⟧ ')] for dong, g in d.get('che_tai', [])]
+        dan.append({**n, 'noi_dung': d.get('noi_dung', ''), 'kem_theo': kem})
+    return {'che_do': kq['che_do'], 'tra_loi': kq['tra_loi'], 'luu_y': kq['luu_y'], 'dan': dan,
+            'du_can_cu': kq.get('du_can_cu')}
+
+
 @app.post('/api/hoi-luat')
-def hoi_luat(y: YeuCauHoiLuat):
-    """Trợ lý luật (QĐ-049), chế độ TRÍCH: nguyên văn các đoạn luật liên quan nhất kèm trích dẫn — không gọi mô hình, không
-    tốn phí. Chế độ gọi Claude chưa mở trên API (chờ duyệt phí). POST để câu hỏi không nằm trên URL / nhật ký truy cập."""
-    kq = _nap_tro_ly().tra_loi(y.cau.strip(), che_do='trich')
-    return {k: kq[k] for k in ('che_do', 'tra_loi', 'luu_y', 'dan')}
+def hoi_luat(y: YeuCauHoiLuat, request: Request):
+    """Trợ lý luật (QĐ-049, QĐ-068). POST để câu hỏi không nằm trên URL / nhật ký truy cập.
+    - che_do "trich": nguyên văn các đoạn luật liên quan nhất kèm trích dẫn — không gọi mô hình, không tốn phí, ai cũng dùng.
+    - che_do "ai": cần đăng nhập. Giữ chỗ một lượt (ngày, rồi kho Pro) rồi gọi Claude; lượt chỉ bị trừ khi Claude trả lời
+      được (lỗi gọi, mô hình từ chối, không đủ căn cứ -> trả lượt). Hết lượt / lỗi -> trả lời bằng tra cứu, kèm ly_do_tra_cuu."""
+    tl = _nap_tro_ly()
+    cau = y.cau.strip()
+    if y.che_do == 'trich':
+        return {**_goi_tra_loi(tl.tra_loi(cau, che_do='trich')), 'ly_do_tra_cuu': None}
+    tk_id = kho_tk.tai_khoan_cua(_phien(request))
+    giu = kho_tk.giu_luot(tk_id)
+    ly_do = None
+    if giu is None:
+        kq, ly_do = tl.tra_loi(cau, che_do='trich'), 'het_luot'
+    else:
+        try:
+            kq = tl.tra_loi(cau, che_do='claude')
+        except Exception as e:                           # khóa AWS tắt, hết hạn mức, mạng… -> không trừ lượt
+            print(f'hoi-luat: goi Claude loi {type(e).__name__}', flush=True)
+            kq, ly_do = tl.tra_loi(cau, che_do='trich'), 'loi_ai'
+        if kq['che_do'] != 'claude' or kq.get('du_can_cu') is False:
+            kho_tk.tra_luot(tk_id, giu)
+            if kq['che_do'] != 'claude' and ly_do is None:
+                ly_do = 'loi_ai'
+    return {**_goi_tra_loi(kq), 'ly_do_tra_cuu': ly_do, 'tai_khoan': kho_tk._thong_tin(tk_id)}
 
 
 @app.get('/')

@@ -82,6 +82,27 @@ kể cả khi máy ảo đã có vị trí.)
     (Cộng Hòa sau 9,2 km; khi được hỏi đổi đường thì bấm "Giữ đường cũ").
   - Unit test `CanhBaoTest` (4 test).
 
+- **Bản 0.3 (12/12, QĐ-068 / QĐ-069): tài khoản + giao diện mới.**
+  - Thanh điều hướng 4 mục: Bản đồ · Trợ lý · Chuyến đi · Tài khoản (ẩn khi dẫn đường, khi gõ phím, khi mở tấm căn cứ).
+    Màn Cài đặt cũ gộp vào tab Tài khoản; hai nút tròn Lịch sử / Cài đặt ở trang chủ đã bỏ.
+  - Nền tối: Tự động (18:00–06:00) / Sáng / Tối, đổi cả màu lớp nền bản đồ (`LopBanDo.datNenToi`).
+  - Tài khoản bằng số điện thoại + mật khẩu, OTP (API bật `OTP_DEMO=1` thì màn OTP hiện ô mã demo, bấm là điền).
+    Basic 5 câu AI / ngày; Pro thêm 100 câu / tháng, kích hoạt bằng mã. Lượt đếm ở máy chủ, phiên gửi header `X-Phien`,
+    lưu trên máy mã hóa bằng khóa AndroidKeyStore. Chưa đăng nhập vẫn tra cứu nhanh (miễn phí) được.
+  - Trợ lý luật: chế độ "AI trả lời" (số [n] bấm mở đoạn luật) và "Tra cứu nhanh" (khung trích dòng mức phạt + tô dòng khớp).
+    AI lỗi thì tự chuyển tra cứu, không trừ lượt.
+  - Kẹt xe tự nạp lại: đang mở thì 5 phút hỏi API một lần, mở lại app cũng hỏi; dữ liệu cũ quá 30 phút thì khay ghi
+    chữ đỏ "Dữ liệu cũ…". API chỉ có lần chụp mới khi máy chủ chạy `he_thong/cap_nhat_nhanh.py --lap` (QĐ-046).
+  - Thử bằng API ở máy: `OTP_DEMO=1 python he_thong/api/may_chu.py --cong=8770`; mã kích hoạt thử:
+    `python he_thong/api/tai_khoan.py --sinh-ma 1 --so-ngay 30` (in ra màn hình, đừng chép vào tệp).
+
+## Bản 0.4 (13/12, QĐ-071)
+
+- Tab Tài khoản bỏ mục kỹ thuật (API, tua xe ảo, mưa mặc định); chữ người dùng thấy không còn "API", "QĐ", lệnh python.
+- Tiếng bấm + rung cho mọi nút (`giao_dien/PhanHoi.kt`, tiếng tự tạo bằng `cong_cu/tao_tieng.py` → `res/raw/tieng_*.wav`);
+  tắt được ở tab Tài khoản. Công tắc trượt có nảy, ô chọn có nền trượt.
+- Bản đồ: vòng sóng khi chạm / giữ lâu; zoom bằng tay thì kêu "tích" mỗi nấc + hiện thước tỉ lệ.
+
 ## Chưa có (bước sau)
 
 - Bộ tìm đường tránh sự cố đóng đường trên cạnh chưa có số đo (để sau lần chấm 03/12).
