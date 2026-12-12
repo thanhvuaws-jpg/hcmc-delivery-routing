@@ -81,29 +81,36 @@ def main():
                           'kmask': w * s['toc_do'].notna().to_numpy()})
         g = s.groupby(['khung', 'doan'], sort=False).agg(w=('w', 'sum'), w_tong=('w_tong', 'sum'),
                                                         w_dong=('w_dong', 'sum'), rw=('rw', 'sum'),
-                                                        kw=('kw', 'sum'), km=('kmask', 'sum'))
-        phan.append(g.reset_index())
-    g = pd.concat(phan, ignore_index=True)
-    g = g[g['w_tong'] > 0]
-    g['ty_le_dong'] = g['w_dong'] / g['w_tong']
-    g['r'] = np.where(g['w'] > 0, g['rw'] / g['w'].where(g['w'] > 0), np.nan)
-    g['kmh'] = np.where(g['km'] > 0, g['kw'] / g['km'].where(g['km'] > 0), np.nan)
+                                                        kw=('kw', 'sum'), km=('kmask', 'sum')).reset_index()
+        # Tính r / kmh / ty_le_dong NGAY trong từng ngày (cùng phép tính, cùng thứ tự dòng như khi gộp xong mới tính) và chỉ
+        # giữ 5 cột numpy: gộp 8 cột × ~45 ngày rồi pd.concat từng cần >12 GB, hết RAM ở máy 16 GB (13/12/2026, 91 triệu dòng).
+        g = g[g['w_tong'] > 0]
+        phan.append({'khung': g['khung'].to_numpy(), 'doan': g['doan'].to_numpy(),
+                     'ty_le_dong': (g['w_dong'] / g['w_tong']).to_numpy(),
+                     'r': np.where(g['w'] > 0, g['rw'] / g['w'].where(g['w'] > 0), np.nan),
+                     'kmh': np.where(g['km'] > 0, g['kw'] / g['km'].where(g['km'] > 0), np.nan)})
+        del s, g
+    g = {}
+    for c in ('khung', 'doan', 'ty_le_dong', 'r', 'kmh'):          # gộp từng cột, bỏ phần lẻ ngay cho nhẹ RAM
+        g[c] = np.concatenate([x.pop(c) for x in phan])
+    del phan
     bo_loi = bat_bo_loi()
     if bo_loi:
         loi = trong_khoang_da_biet(g['khung'])
-        g.loc[loi, ['r', 'kmh']] = np.nan
+        g['r'][loi] = np.nan
+        g['kmh'][loi] = np.nan
         print(f'BO_LOI_NGUON: {loi.sum():,} dong (luot 5 phut x doan) trong {len(LOI_NGUON)} khoang loi nguon -> r, kmh = NaN')
-    co_du_lieu = np.sort(g['doan'].unique())
+    co_du_lieu = np.unique(g['doan'])                               # đã sắp xếp
     N = len(co_du_lieu)
     vi_tri = pd.Series(np.arange(N), index=co_du_lieu)
 
-    ngay0 = g['khung'].min().normalize()
-    ngay1 = g['khung'].max().normalize()
+    ngay0 = pd.Timestamp(g['khung'].min()).normalize()
+    ngay1 = pd.Timestamp(g['khung'].max()).normalize()
     so_ngay = (ngay1 - ngay0).days + 1
     T = so_ngay * K
     moc = pd.date_range(ngay0, periods=T, freq='15min')
-    ti = ((g['khung'] - ngay0) // pd.Timedelta('15min')).to_numpy()
-    ni = vi_tri[g['doan']].to_numpy()
+    ti = (g.pop('khung') - ngay0.to_datetime64()) // np.timedelta64(15, 'm')
+    ni = np.searchsorted(co_du_lieu, g.pop('doan'))
 
     # ── Ma trận (khung 15 phút × đoạn): TB các lần chụp 5 phút trong khung ──
     def ma_tran(gt, khong_co=np.nan):
@@ -112,9 +119,9 @@ def main():
         np.add.at(dem, (ti, ni), ~np.isnan(gt))
         with np.errstate(invalid='ignore'):
             return np.where(dem > 0, tong / np.maximum(dem, 1), khong_co).astype(np.float32), dem
-    R, n_chup = ma_tran(g['r'].to_numpy())
-    KMH, _ = ma_tran(g['kmh'].to_numpy())
-    DONG, _ = ma_tran(g['ty_le_dong'].to_numpy())
+    R, n_chup = ma_tran(g['r'])
+    KMH, _ = ma_tran(g['kmh'])
+    DONG, _ = ma_tran(g['ty_le_dong'])
     DONG = np.nan_to_num(DONG)
 
     def lui(M, k):
