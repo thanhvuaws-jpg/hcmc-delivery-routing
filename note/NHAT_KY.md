@@ -4,6 +4,18 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 13/12/2026 04:45 — Commit 3 phần (chưa push); ghi danh sách dịch vụ AWS cần dọn khi xong
+
+- Người dùng: "ok commit đi m à nhớ các dịch vụ aws đang dùng để sau check lại học xong còn tắt và hủy để tránh mất tiền".
+- Quét bí mật trước khi commit: không có khóa AWS / Anthropic, IP thật, tên bucket, email; chỉ có số điện thoại và IP giả
+  trong `kiem_thu/test_tai_khoan.py`. Hook `chan_bi_mat.py` chặn 1 lần vì `note/DON_DEP_AWS.md` lỡ ghi tên miền (nằm trong
+  vps.json) → đã bỏ tên miền rồi commit lại.
+- Commit trên nhánh `train-chinh-12-11` (đi trước origin 3 commit, CHƯA push): `f78dfda` trợ lý luật qua Bedrock
+  (QĐ-064 → 067); `96a7ebb` sửa `vang.py` hết RAM; `e4d79cc` app 0.3 → 0.4 + API tài khoản + QĐ-068 → 071 + note.
+- Thêm `note/DON_DEP_AWS.md` (+ dòng trong note/README.md): 10 thứ đang có trên AWS (Scheduler, Lambda, role, log group,
+  S3, 2 user IAM + policy, Bedrock, Budgets, nhóm rỗng), thứ tự tắt (sao lưu S3 → Scheduler → Lambda → log → S3 → IAM →
+  kiểm hóa đơn 2 tháng → xóa Budgets) và việc ngoài AWS (khóa TomTom, VPS, tên miền). Làm sau khi bảo vệ (~3/2027).
+
 ## 13/12/2026 04:10 — App 0.4 (QĐ-071): dọn mục kỹ thuật khỏi tab Tài khoản; tiếng bấm, rung, hiệu ứng chạm, bản đồ
 
 - Người dùng hỏi "app có thể cập nhật real time dữ liệu liên tục cho người dùng ko" → trả lời: có, theo nhịp 5 phút (nhanh
