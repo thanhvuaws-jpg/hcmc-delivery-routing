@@ -11,3 +11,5 @@ scikit-learn>=1.9
 torch>=2.6
 # Dùng từ tuần 8 (API): fastapi
 fastapi>=0.141
+# Trợ lý luật gọi Claude qua Bedrock (QĐ-064, QĐ-065, từ 12/12/2026)
+anthropic[bedrock]>=2.20

@@ -73,6 +73,50 @@ def test_dinh_dang_ngu_canh_co_thuoc_tinh_sua(tro_ly):
     assert 'sua_cho="' in chu and 'bi_sua="' in chu and chu.count('<doan ') == len(doan)
 
 
+def test_tach_tham_chieu_va_muc_che_tai():
+    from tra_loi import tach_muc_che_tai, tach_tham_chieu
+    assert tach_tham_chieu('điểm b khoản 3; khoản 5; điểm b, điểm c khoản 6; điểm a khoản 8a') == [
+        ('3', 'b'), ('5', None), ('6', 'b'), ('6', 'c'), ('8a', 'a')]
+    assert tach_tham_chieu('điểm b khoản 7, điểm c khoản 9') == [('7', 'b'), ('9', 'c')]
+    ds, che = tach_muc_che_tai('Thực hiện hành vi quy định tại điểm b khoản 8, khoản 10 Điều này bị trừ điểm giấy phép '
+                               'lái xe 10 điểm.')[0]
+    assert ds == [('8', 'b'), ('10', None)] and che == 'bị trừ điểm giấy phép lái xe 10 điểm'
+    # có điều kiện đứng trước tham chiếu -> chép cả câu, không cắt mất điều kiện
+    _, che = tach_muc_che_tai('Ngoài việc bị phạt tiền, cá nhân thực hiện hành vi quy định tại khoản 14 Điều này nếu là '
+                              'người điều khiển phương tiện còn bị tước')[0]
+    assert che.startswith('Ngoài việc bị phạt tiền')
+    assert tach_muc_che_tai('Buông cả hai tay khi đang điều khiển xe;') == []          # mục chỉ mô tả hành vi
+    assert tach_muc_che_tai('Thực hiện hành vi quy định tại khoản 2 Điều 6 bị trừ 02 điểm') == []  # không phải Điều này
+
+
+@can_du_lieu
+def test_bang_che_tai_dieu_7(tro_ly):
+    b = tro_ly.che_tai[('ND168_2024', '7')]
+    assert '04 điểm' in b[('8', 'a')][0] and 'điểm b khoản 13' in b[('8', 'a')][0]
+    assert '10 điểm' in b[('8', 'b')][0] and 'điểm d khoản 13' in b[('8', 'b')][0]     # Q011: lẫn 04 với 10 trước đây
+    assert '10 điểm' in b[('10', None)][0]
+    assert '22 tháng đến 24 tháng' in b[('11', None)][0]
+    assert '02 điểm' in b[('6', 'b')][0]
+    assert tro_ly.che_tai_canh_bao == []
+
+
+@can_du_lieu
+def test_bang_che_tai_dung_noi_dung_da_sua(tro_ly):
+    # điểm c khoản 10 Điều 20 NĐ 168 bị khoản 4 Điều 7 NĐ 238 sửa: khoản 8 (và 8a mới) trừ 06 điểm
+    g = tro_ly.che_tai[('ND168_2024', '20')][('8', None)]
+    assert len(g) == 1 and '06 điểm' in g[0] and 'đã sửa bởi Khoản 4 Điều 7 Nghị định số 238/2026' in g[0]
+
+
+@can_du_lieu
+def test_dinh_dang_gan_che_tai_dung_dong(tro_ly):
+    doan = tro_ly.ngu_canh('Nồng độ cồn từ trên 50 đến 80 mg/100 ml máu khi lái xe máy bị phạt và trừ điểm thế nào?')
+    k8 = next(d for d in doan if d['trich_dan'] == 'Khoản 8 Điều 7 Nghị định số 168/2024/NĐ-CP')
+    dong = tro_ly.dinh_dang([k8], True).split('\n')
+    b = next(x for x in dong if x.startswith('b) '))
+    assert 'nồng độ cồn' in b and b.endswith('bị trừ điểm giấy phép lái xe 10 điểm⟧')
+    assert '⟦' not in tro_ly.dinh_dang([k8])                        # hd1/hd2: ngữ cảnh không đổi
+
+
 @can_du_lieu
 def test_api_hoi_luat(monkeypatch):
     from fastapi.testclient import TestClient

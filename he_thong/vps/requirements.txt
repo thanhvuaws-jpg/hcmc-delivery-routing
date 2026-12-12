@@ -10,3 +10,7 @@ pyarrow==25.0.1
 networkx==3.6.1
 scipy==1.17.1
 numexpr==2.14.2
+# Trợ lý luật gọi Claude qua Amazon Bedrock (QĐ-064, QĐ-065). Cài ở máy 12/12/2026. API hiện chỉ dùng chế độ "trich";
+# khóa AWS của `thuctap-bedrock` chỉ đặt vào api.env khi API bật chế độ claude.
+anthropic[bedrock]==2.20.0
+boto3==1.44.23
