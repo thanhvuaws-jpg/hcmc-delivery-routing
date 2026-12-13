@@ -3160,3 +3160,30 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
 - **Kết quả (13/12 04:30):** làm đủ như trên, bản 0.4. Đã kiểm trên máy ảo: tab Tài khoản gọn, tiếng phát thật (dumpsys
   audio), công tắc / ô chọn / vòng sóng chạy (quay màn hình). Chưa kiểm được tiếng + thước khi chụm 2 ngón (máy ảo không bơm
   được cử chỉ 2 ngón bằng lệnh) — cần thử tay.
+
+## QĐ-072 — Thêm 10/12/2026 04:50 → 09:05 vào danh sách lỗi nguồn (TomTom trả "đường trống" đóng băng), dựng lại vàng + dự báo (ghi 13/12/2026 05:15, TRƯỚC khi chạy)
+
+- **Bằng chứng** (NHAT_KY 13/12 05:05): 04:55 → 09:00 mọi lượt 95–100% ô ≥ mức 97, km/h trung bình đứng yên 30,7–31,2,
+  số ô đứng yên 32.884 (05:00 → 06:30); cùng giờ 26/11, 03/12, 09/12, 11/12: 13–43% ô trống, 20–26 km/h. Giống hệt kiểu lỗi
+  31/10 và 01/12 đã có trong `LOI_NGUON`. 04:50 (98,5%) và 09:05 (52,8%) là lượt chuyển tiếp → tính vào cho chắc.
+- **Làm:** thêm `('2026-12-10 04:50', '2026-12-10 09:05', …)` vào `xu_ly/loi_nguon.LOI_NGUON` (tính cả hai đầu), rồi với
+  `BO_LOI_NGUON=1`: `vang.py` → `kiem_du_lieu.py` → pytest → `du_bao_moi.py` → `may_chu.py --dung-ho-so`. Không kéo S3 mới.
+  Người dùng đồng ý 13/12: "ok làm đi m".
+- **Phải đạt:** `kiem_du_lieu` không còn mục KHÔNG ĐẠT của 10/12 và mục "khung nằm trọn trong khoảng lỗi không còn r" ĐẠT;
+  pytest đạt hết; `du_bao_moi` tự kiểm ra đúng 5,273 / 5,795 / 5,897 (tuần 03 → 08/12 nằm trước 10/12 nên không được đổi).
+- **Kiểm phạm vi thay đổi:** so tệp dự báo 13/12 trước / sau trên cột du_* (KHÔNG đọc y_*): chỉ được khác ở các ô dùng lượt
+  bị bỏ — khung 10/12 khoảng 04:45 → ~10:15 (r trễ tới 1 giờ) và 11/12 cùng giờ (đặc trưng "cùng giờ hôm qua"); ô khác phải
+  lệch 0. Khoảng này thuộc phần giữ kín (sau 08/12 23:45): KHÔNG in MAE.
+- **Phương án đã bỏ:** để nguyên tới lần train cuối — nhãn giờ cao điểm sai sẽ vào lần chấm / train sau; chỉ bỏ 07:00 → 09:00
+  như `kiem_du_lieu` gợi ý — bộ phát hiện chỉ xét 7–21 h, còn 04:55 → 06:55 cũng đóng băng (đêm thường ~96% trống nhưng
+  không đứng yên 100% / 31,2 km/h như vậy).
+- **Kết quả (chạy 13/12 04:55 → 05:20, exit 0):**
+  - `vang.py`: 10/12 còn y_15 82,2% / km/h 82,0% dòng (ngày thường 99,7 / 99,4%) — đúng phần bị bỏ.
+  - `kiem_du_lieu` **893 / 893 ĐẠT** (trước đó KHÔNG ĐẠT ở 10/12); pytest 151 qua.
+  - `du_bao_moi` tự kiểm ra đúng 5,273 / 5,795 / 5,897; ô trùng với tệp 09/12: 4.425.392 ô, lệch 0. Số đã báo không đổi.
+  - Tệp dự báo 13/12: 7.005.020 → 6.891.991 ô. Bỏ 113.029 ô, đều ở 18 khung 10/12 04:45 → 09:00 (khung nằm trọn trong
+    khoảng lỗi mất hết; khung 04:45 và 09:00 chỉ mất các đoạn chỉ có ở lượt lỗi). Đổi 148.560 ô (2,16%): 10/12 04:45 →
+    10:00 (r trễ) và 11/12 04:45 → 09:00 (đặc trưng hôm qua); **ngoài vùng đó 0 ô đổi**. Không đọc y_*, không in MAE.
+  - Hồ sơ tốc độ API tính lại xong. API / máy ảo vẫn tắt (người dùng bảo tắt hết).
+  - Ghi nhận: lượt lỗi trả 7.533 đoạn (như 01/12), ngày thường từ 08/12 ~7.265 (03 → 07/12 ~7.340). Đoạn giảm ~1% từ 08/12
+    chưa rõ nguyên nhân, chưa ảnh hưởng gì; xem lại khi train cuối.

@@ -4,13 +4,45 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
-## 13/12/2026 04:45 — Commit 3 phần (chưa push); ghi danh sách dịch vụ AWS cần dọn khi xong
+## 13/12/2026 05:20 — Bỏ lỗi nguồn sáng 10/12 (QĐ-072), dựng lại vàng + dự báo + hồ sơ API
+
+- Người dùng: "ok làm đi m". Ghi QĐ-072 trước, rồi thêm `('2026-12-10 04:50', '2026-12-10 09:05', …)` vào
+  `xu_ly/loi_nguon.LOI_NGUON`. Sao lưu tệp dự báo cũ ra nháp để so. Chạy `BO_LOI_NGUON=1`: vang → kiem_du_lieu → pytest →
+  du_bao_moi → `may_chu.py --dung-ho-so` (04:55 → 05:20). Không kéo S3 mới (vòng nhanh đã tắt).
+- Kết quả: kiem_du_lieu 893 / 893 ĐẠT, pytest 151 qua, tự kiểm 5,273 / 5,795 / 5,897 đúng, lệch với tệp 09/12 = 0.
+  Tệp dự báo 13/12 bỏ 113.029 ô (10/12 04:45 → 09:00), đổi 148.560 ô chỉ trong 10/12 và 11/12 04:45 → 10:00; ngoài đó
+  0 ô đổi. Chi tiết ở QĐ-072.
+- Người dùng hỏi mô hình xong chưa → trả lời: phần làm được đã xong (cấu hình chốt, API dùng mô hình chốt, đã so học sâu);
+  còn lần train cuối ~01/2027, tiêu chí ≥ 10% đang hụt ở 30 / 60 phút (9,86 / 8,53% trên tuần 03 → 08/12), ngày lễ
+  01/01/2027, mưa to chưa có, chốt tầm 60 phút.
+- Tệp đổi: `xu_ly/loi_nguon.py`, `note/QUYET_DINH.md` (QĐ-072), `note/CAN_NHO.md`, `note/KE_HOACH.md`, nhật ký này.
+  Chưa commit.
+
+## 13/12/2026 05:05 — Tắt API / đường nhanh / máy ảo; kiểm sức khỏe mô hình chốt; xác nhận lỗi nguồn sáng 10/12
+
+- Người dùng: "ok tắt hết đi m r check lại mô hình". Đã tắt: `cap_nhat_nhanh.py --lap` (lượt cuối 04:35, lần chụp nóng
+  04:30), API cổng 8770, máy ảo (`adb emu kill`); kiểm lại không còn tiến trình, cổng 8770 không trả lời.
+- **Kiểm sức khỏe** (script nháp, KHÔNG đọc cột nhãn y_* — phần sau 08/12 23:45 vẫn giữ kín theo QĐ-061):
+  - 3 tệp mô hình chốt (15 / 30 / 60 phút, học tới 02/12 19:45) nạp được; tới khung cuối dữ liệu là 10,3 ngày tuổi.
+  - `du_bao_gbm_ls_2026-12-13.parquet`: 7.005.020 ô, 02/12 21:00 → 13/12 02:45, không thiếu khung 15 phút nào, mọi ngày
+    trọn 96 khung, 0% NaN, dự báo nằm trong [0; 1]; trung bình dự báo theo ngày bám trung bình r (0,74–0,80).
+  - Ô trùng với tệp 09/12 của cùng mô hình: 4.425.392 ô, lệch lớn nhất 0 ở cả 3 tầm → mô hình / đường ống không đổi.
+  - Ghi nhận nhỏ, chưa rõ nguyên nhân: từ 08/12 mỗi khung có ~7.085 đoạn thay vì ~7.150 (ít hơn ~0,9%).
+- **Lỗi nguồn 10/12 (thứ Năm) — đã xác nhận bằng số:** từ 04:55 tới 09:00 mọi lượt chụp 95–100% ô "đường trống", km/h
+  trung bình đứng yên 30,7–31,2 (= tốc độ đường trống, như 31/10 và 01/12), số ô đứng yên 32.884 từ 05:00 tới 06:30
+  (phản hồi bị đóng băng). Cùng giờ 26/11, 03/12 (thứ Năm), 09/12, 11/12: trống 13–43%, 20–26 km/h. 04:50 (98,5%) và
+  09:05 (52,8%) là lượt chuyển tiếp. `kiem_du_lieu` chỉ báo 07:00–09:00 vì chỉ xét ban ngày 7–21 h.
+  → Đề xuất thêm `('2026-12-10 04:50', '2026-12-10 09:05', …)` vào `xu_ly/loi_nguon.LOI_NGUON` rồi dựng lại vàng + dự báo.
+  Không đổi số đã báo (tuần 03/12 → 08/12 nằm trước); khoảng này thuộc phần giữ kín, để nguyên thì nhãn giờ cao điểm sai
+  sẽ làm hỏng lần chấm / train sau. → Người dùng đồng ý, đã làm ở mục 05:20 (QĐ-072).
+
+## 13/12/2026 04:45 — Commit + push; ghi danh sách dịch vụ AWS cần dọn khi xong
 
 - Người dùng: "ok commit đi m à nhớ các dịch vụ aws đang dùng để sau check lại học xong còn tắt và hủy để tránh mất tiền".
 - Quét bí mật trước khi commit: không có khóa AWS / Anthropic, IP thật, tên bucket, email; chỉ có số điện thoại và IP giả
   trong `kiem_thu/test_tai_khoan.py`. Hook `chan_bi_mat.py` chặn 1 lần vì `note/DON_DEP_AWS.md` lỡ ghi tên miền (nằm trong
   vps.json) → đã bỏ tên miền rồi commit lại.
-- Commit trên nhánh `train-chinh-12-11` (đi trước origin 3 commit, CHƯA push): `f78dfda` trợ lý luật qua Bedrock
+- Commit trên nhánh `train-chinh-12-11`, người dùng bảo push → đã push 4 commit (0a1e6fa..ece0bf4) lên GitHub 13/12: `f78dfda` trợ lý luật qua Bedrock
   (QĐ-064 → 067); `96a7ebb` sửa `vang.py` hết RAM; `e4d79cc` app 0.3 → 0.4 + API tài khoản + QĐ-068 → 071 + note.
 - Thêm `note/DON_DEP_AWS.md` (+ dòng trong note/README.md): 10 thứ đang có trên AWS (Scheduler, Lambda, role, log group,
   S3, 2 user IAM + policy, Bedrock, Budgets, nhóm rỗng), thứ tự tắt (sao lưu S3 → Scheduler → Lambda → log → S3 → IAM →

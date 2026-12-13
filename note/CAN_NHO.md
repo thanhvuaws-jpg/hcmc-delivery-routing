@@ -87,6 +87,10 @@
   - Khoảng này CHƯA được bỏ khỏi bạc / vàng / hồ sơ. **Bỏ ở lần train giữa kỳ ~03/12 (QĐ-039, đổi từ QĐ-035 A)**. Trước đó, so mốc cuối tuần thì dùng `kiem_tuan_moi.py --bo-loi-31-10`.
   - Đã viết sẵn công tắc `BO_LOI_NGUON=1` (vàng + hồ sơ tìm đường / API), thử trên bản sao 26/11 đạt. Tầng vàng bật công tắc thì 31/10 chỉ còn ~1/3 số dòng: dòng không có lượt chụp nào và không có nhãn bị bỏ hẳn, KHÔNG phải lỗi. Đợt 03/12 chạy `BO_LOI_NGUON=1 bash he_thong/cap_nhat_du_lieu.sh` theo QĐ-040; khi công tắc bật thì tự kiểm của `du_bao_moi.py` (KY_VONG của mô hình cũ) sẽ báo KHÔNG KHỚP — đúng, vì hồ sơ đổi.
   - **Nó hại cả MÔ HÌNH, không chỉ mốc** (26/11): đặc trưng `chung` > +0,033 chỉ có ở 31/10 trong phần học, nên GBM học "chung cao → sắp đường trống". Ngày lễ giữa tuần (24/11) chung +0,05…+0,16 → dự báo 30 phút MAE 10,07 (kẹp chung: 6,63). Xem `mo_hinh/soi_ngay_le_chung.py`.
+- **Bộ phát hiện "đường trống" chỉ xét 7–21 h, lỗi có thể bắt đầu từ đêm** (13/12, QĐ-072): 10/12 `kiem_du_lieu` chỉ
+  báo 07:00 → 09:00, nhưng phản hồi đã đóng băng từ 04:55 (100% ô trống, km/h đứng yên 31,21, số ô đứng yên 32.884). Đêm
+  thường cũng ~96% ô trống nên nhìn tỉ lệ không thấy; phải xem km/h trung bình + số ô có ĐỨNG YÊN qua nhiều lượt không, rồi
+  so cùng giờ các ngày khác. Lượt lỗi còn trả nhiều đoạn hơn ngày thường (7.533 so với ~7.265).
 - **Ngày lễ giữa tuần trông như lỗi nguồn** (24/11/2026): ít sự cố kẹt, mức cao như Chủ nhật. Tra `nghi` trong `bac/lich.parquet` trước khi nghi nguồn, rồi mới chạy dò "đường trống" / so trùng với ngày khác.
 - **TomTom DÙNG LẠI mã sự cố kẹt xe cho chỗ hay kẹt** (20/11): 12.734 / 32.542 mã xuất hiện ở nhiều ngày, có mã 8 ngày. "lan_dau → lan_cuoi" trong `bac/su_co.parquet` và bảng tóm tắt của `bac_su_co.py` (trung vị 60 phút) KHÔNG phải thời gian một vụ kẹt. Muốn đo thời gian thì tách đợt: các lượt liên tiếp, hụt ≤ 1 lượt (`khai_pha/m6_su_co.phan_a`): trung vị 15 phút. Đặc trưng mô hình chỉ dùng "khung này có sự cố không", nên không bị ảnh hưởng.
 - Sự cố TomTom ở vùng thu chỉ có 3 loại: kẹt xe (6), đóng đường (8), công trình (9). Không có tai nạn / xe hỏng / ngập → đừng hứa phân tích "tai nạn làm kẹt".

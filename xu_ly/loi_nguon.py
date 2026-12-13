@@ -30,6 +30,7 @@ GIO_BAN_NGAY = (7, 21)              # [7h, 21h)
 LOI_NGUON = [
     ('2026-10-31 06:15', '2026-10-31 22:50', 'TomTom trả đường trống toàn thành phố (cả mức tương đối lẫn km/h)'),
     ('2026-12-01 08:15', '2026-12-01 09:45', 'TomTom trả đường trống toàn thành phố giờ cao điểm sáng (mức + km/h)'),
+    ('2026-12-10 04:50', '2026-12-10 09:05', 'TomTom trả đường trống đóng băng (100% ô, 31,2 km/h, số ô đứng yên) — QĐ-072'),
 ]
 
 
