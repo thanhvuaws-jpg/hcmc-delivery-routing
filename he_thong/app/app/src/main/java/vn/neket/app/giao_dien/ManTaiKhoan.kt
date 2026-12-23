@@ -239,12 +239,12 @@ private fun ManDangKy(tk: MoHinhTaiKhoan) {
         }
         Column(Modifier.hienLen(100)) {
             NhanO("Số điện thoại")
-            ONhap(tk.sdt, { tk.sdt = it.filter { c -> c.isDigit() || c == '+' || c == ' ' }.take(16) }, "Số điện thoại của bạn",
+            ONhap(tk.sdt, { tk.goSdt(it) }, "Số điện thoại của bạn",
                 dauSo = "+84", kieu = KeyboardType.Phone, tuFocus = true)
         }
         Column(Modifier.hienLen(180)) {
             NhanO("Mật khẩu")
-            ONhap(tk.matKhau, { tk.matKhau = it.take(128) }, "Ít nhất 8 ký tự", icon = R.drawable.ic_khoa, matKhau = true,
+            ONhap(tk.matKhau, { tk.goMatKhau(it) }, "Ít nhất 8 ký tự", icon = R.drawable.ic_khoa, matKhau = true,
                 kieu = KeyboardType.Password, xong = ImeAction.Done) { tk.xinMa("dang_ky") }
             ThanhDoManh(tk.matKhau)
         }
@@ -280,11 +280,11 @@ private fun ManOtp(tk: MoHinhTaiKhoan) {
                 LienKet("Đổi số") { tk.dongMan() }
             }
         }
-        Box(Modifier.hienLen(100)) { OOtp(tk.ma, { tk.ma = it }) { tk.xacNhanMa() } }
+        Box(Modifier.hienLen(100)) { OOtp(tk.ma, { tk.goMa(it) }) { tk.xacNhanMa() } }
         Column(Modifier.hienLen(180), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             kq?.maDemo?.let { m ->
                 // Bản demo chưa gửi SMS thật (QĐ-068): mã hiện ngay ở đây, bấm để điền.
-                Row(Modifier.nhanDuoc { tk.ma = m; tk.xacNhanMa() }.clip(RoundedCornerShape(12.dp)).background(Mau.proNhat)
+                Row(Modifier.nhanDuoc { tk.goMa(m); tk.xacNhanMa() }.clip(RoundedCornerShape(12.dp)).background(Mau.proNhat)
                     .border(1.5.dp, Mau.proA.copy(alpha = 0.55f), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon24(R.drawable.ic_sao, Mau.proA, 18.dp)
@@ -324,12 +324,12 @@ private fun ManDangNhap(tk: MoHinhTaiKhoan) {
         }
         Column(Modifier.hienLen(150)) {
             NhanO("Số điện thoại")
-            ONhap(tk.sdt, { tk.sdt = it.filter { c -> c.isDigit() || c == '+' || c == ' ' }.take(16) }, "Số điện thoại", dauSo = "+84",
+            ONhap(tk.sdt, { tk.goSdt(it) }, "Số điện thoại", dauSo = "+84",
                 kieu = KeyboardType.Phone, tuFocus = tk.sdt.isEmpty())
         }
         Column(Modifier.hienLen(220)) {
             NhanO("Mật khẩu")
-            ONhap(tk.matKhau, { tk.matKhau = it.take(128) }, "Mật khẩu", icon = R.drawable.ic_khoa, matKhau = true,
+            ONhap(tk.matKhau, { tk.goMatKhau(it) }, "Mật khẩu", icon = R.drawable.ic_khoa, matKhau = true,
                 kieu = KeyboardType.Password, xong = ImeAction.Done, tuFocus = tk.sdt.isNotEmpty()) { tk.dangNhap() }
             Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.CenterEnd) {
                 LienKet("Quên mật khẩu?") { tk.moMan(ManTk.QUEN_MK) }
@@ -353,12 +353,12 @@ private fun ManQuenMk(tk: MoHinhTaiKhoan) {
         }
         Column(Modifier.hienLen(100)) {
             NhanO("Số điện thoại")
-            ONhap(tk.sdt, { tk.sdt = it.filter { c -> c.isDigit() || c == '+' || c == ' ' }.take(16) }, "Số điện thoại", dauSo = "+84",
+            ONhap(tk.sdt, { tk.goSdt(it) }, "Số điện thoại", dauSo = "+84",
                 kieu = KeyboardType.Phone, tuFocus = tk.sdt.isEmpty())
         }
         Column(Modifier.hienLen(180)) {
             NhanO("Mật khẩu mới")
-            ONhap(tk.matKhau, { tk.matKhau = it.take(128) }, "Ít nhất 8 ký tự", icon = R.drawable.ic_khoa, matKhau = true,
+            ONhap(tk.matKhau, { tk.goMatKhau(it) }, "Ít nhất 8 ký tự", icon = R.drawable.ic_khoa, matKhau = true,
                 kieu = KeyboardType.Password, xong = ImeAction.Done) { tk.xinMa("dat_lai") }
             ThanhDoManh(tk.matKhau)
         }
@@ -401,7 +401,7 @@ private fun ManNangCap(tk: MoHinhTaiKhoan) {
             Column(Modifier.hienLen(180)) {
                 NhanO("Có mã kích hoạt?")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ONhap(tk.maKichHoat, { tk.maKichHoat = it.uppercase().take(24) }, "NEKET-XXXX-XXXX", Modifier.weight(1f),
+                    ONhap(tk.maKichHoat, { tk.goMaKichHoat(it) }, "NEKET-XXXX-XXXX", Modifier.weight(1f),
                         kieu = KeyboardType.Ascii, xong = ImeAction.Done, loi = tk.ketQuaKichHoat != null && !tk.kichHoatOk) { tk.kichHoat() }
                     Box(Modifier.height(56.dp).nhanDuoc(tk.maKichHoat.isNotBlank() && !tk.dangGui) { tk.kichHoat() }.clip(RoundedCornerShape(17.dp))
                         .background(if (tk.maKichHoat.isNotBlank()) Mau.pro else SolidColor(Mau.vien2)).padding(horizontal = 18.dp),

@@ -72,6 +72,10 @@ import java.time.LocalDate
 
 // ───────────────── Tab Chuyến đi (màn 16, giao diện 0.3) + các dòng cài đặt dùng chung cho tab Tài khoản ─────────────────
 
+/** Dải nền sau thanh trạng thái: cuộn danh sách thì chữ không chạy đè lên giờ và pin. */
+@Composable
+internal fun DaiTrangThai() = Box(Modifier.fillMaxWidth().background(Mau.nen.copy(alpha = 0.95f)).statusBarsPadding())
+
 @Composable
 internal fun NhanNhom(chu: String) = Text(chu.uppercase(), style = Chu.nhan.copy(fontSize = 11.5.sp, letterSpacing = 0.07.em),
     color = Mau.mucMo, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
@@ -173,7 +177,7 @@ private fun TheChuyen(c: ChuyenDaDi, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().nhanDuoc(onClick = onClick).shadow(6.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))
         .background(Mau.mat).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(((if (c.gps) "GPS" else "Chạy lại") + " · " + c.batDau.drop(11)).uppercase(), style = Chu.nhan, color = Mau.mucPhu)
+            Text(((if (c.gps) "GPS" else "Chạy thử") + " · " + c.batDau.drop(11)).uppercase(), style = Chu.nhan, color = Mau.mucPhu)
             when {
                 !c.xong -> TheNho("Dừng giữa đường")
                 kotlin.math.abs(lech) < 0.05 -> TheNho("Đúng dự kiến", nen = Mau.nhanNhat, mauChu = Mau.nhan)

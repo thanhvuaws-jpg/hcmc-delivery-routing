@@ -93,6 +93,7 @@ import vn.neket.app.du_lieu.LoiApi
 import vn.neket.app.du_lieu.PhuongAn
 import vn.neket.app.du_lieu.ViTriThat
 import vn.neket.app.giao_dien.Chip
+import vn.neket.app.giao_dien.DaiTrangThai
 import vn.neket.app.giao_dien.PhanHoi
 import vn.neket.app.giao_dien.Tieng
 import vn.neket.app.giao_dien.Chu
@@ -245,8 +246,8 @@ fun UngDung(vm: MoHinhManHinh = viewModel(), tk: MoHinhTaiKhoan = viewModel(), c
                             }
                         }
                         Tab.TRO_LY -> ManTroLy(tk)
-                        Tab.CHUYEN_DI -> ManLichSu(vm)
-                        Tab.TAI_KHOAN -> TabTaiKhoan(tk, vm)
+                        Tab.CHUYEN_DI -> Box { ManLichSu(vm); DaiTrangThai() }
+                        Tab.TAI_KHOAN -> Box { TabTaiKhoan(tk, vm); DaiTrangThai() }
                     }
                 }
             }
@@ -556,12 +557,12 @@ private fun NoiDungKhayKet(vm: MoHinhManHinh) {
                 vm.tam == 0 -> vm.lopBayGio?.let { l ->
                     vm.hoiLuc                                                          // đọc để chữ vẽ lại mỗi lần hỏi
                     val cu = vm.cuPhut()
-                    if (cu != null && cu > 30) "Dữ liệu cũ: TomTom lúc ${MoHinhManHinh.gioNgay(l.lanChup)} · ${chuCu(cu)}"
+                    if (cu != null && cu > MoHinhManHinh.CU_PHUT) "Dữ liệu cũ: TomTom lúc ${MoHinhManHinh.gioNgay(l.lanChup)} · ${chuCu(cu)}"
                     else "TomTom lúc ${MoHinhManHinh.gio(l.lanChup)} · tự cập nhật 5 phút/lần"
                 } ?: ""
                 else -> "Đang xem dự báo · ${vm.tam} phút nữa"
             }, style = Chu.chuThich, maxLines = 1,
-                color = if (vm.tam == 0 && (vm.cuPhut() ?: 0) > 30) Mau.chuKet else Chu.chuThich.color)
+                color = if (vm.tam == 0 && (vm.cuPhut() ?: 0) > MoHinhManHinh.CU_PHUT) Mau.chuKet else Chu.chuThich.color)
         }
         if (vm.tam != 0) TheNho("Dự báo", nen = Mau.nhanNhat, mauChu = Mau.nhanDam)
     }
@@ -652,7 +653,8 @@ private fun ChonTuyen(vm: MoHinhManHinh) {
                 Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     // Bấm để đổi giờ đi: mới nhất / chạy lại một lúc trong dữ liệu đã thu (có lần chụp sau đó để kiểm tra lại).
                     val lc = vm.tuyen?.lanChup ?: vm.gioDi ?: vm.lopBayGio?.lanChup
-                    if (lc != null) Chip(MoHinhManHinh.gioNgay(lc) + if (vm.gioDi == null) " · mới nhất" else "",
+                    val cu = lc?.takeIf { vm.gioDi == null }?.let { vm.cuPhut(it) }?.takeIf { it > MoHinhManHinh.CU_PHUT }
+                    if (lc != null) Chip(MoHinhManHinh.gioNgay(lc) + when { cu != null -> " · ${chuCu(cu)}"; vm.gioDi == null -> " · mới nhất"; else -> "" },
                         R.drawable.ic_dong_ho, bat = true) { vm.doiGioDi() }
                     // Mưa: mặc định theo trời lúc đi (Open-Meteo); bấm để giả sử không mưa / mưa vừa / mưa to.
                     Chip(chuMua(vm), R.drawable.ic_mua, bat = vm.cheDoMua != CheDoMua.THEO_TROI || vm.muaTuyen >= 1) { vm.doiMua() }
@@ -684,6 +686,12 @@ private fun ChonTuyen(vm: MoHinhManHinh) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("${t.phuongAn.size} cách đi", style = Chu.tieuDe, color = Mau.muc)
                         Text("Kẹt xe lúc ${MoHinhManHinh.gio(t.lanChup)}" + if (t.tinhDuBao) " + dự báo 1 giờ tới" else "", style = Chu.phu)
+                    }
+                    // Đi "bây giờ" mà lần chụp đã cũ (máy chủ ngừng cập nhật): số phút vẫn tính được nhưng phải nói là theo số liệu cũ.
+                    val cu = vm.cuPhut(t.lanChup)
+                    if (vm.gioDi == null && cu != null && cu > MoHinhManHinh.CU_PHUT) {
+                        Spacer(Modifier.height(4.dp))
+                        Text("Số liệu kẹt xe đã ${chuCu(cu)}, đường lúc này có thể khác.", style = Chu.phu, color = Mau.chuKet)
                     }
                     if (t.quaDuongDong) {                    // QĐ-076: hẻm bị bít, không còn lối nào khác
                         Spacer(Modifier.height(6.dp))

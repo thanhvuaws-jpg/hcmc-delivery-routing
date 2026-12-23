@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -53,6 +54,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -68,6 +71,7 @@ import vn.neket.app.ManTk
 import vn.neket.app.MoHinhTaiKhoan
 import vn.neket.app.R
 import vn.neket.app.TinNhan
+import vn.neket.app.du_lieu.DongLuat
 import vn.neket.app.du_lieu.NguonLuat
 import vn.neket.app.du_lieu.TaiKhoan
 import vn.neket.app.du_lieu.TraLoiLuat
@@ -88,7 +92,8 @@ private val DAN = Regex("""\[(\d+(?:\s*[,–-]\s*\d+)*)]""")
 fun ManTroLy(tk: MoHinhTaiKhoan) {
     val ai = tk.cheDoHoi == "ai"
     Box(Modifier.fillMaxSize().background(Mau.nen)) {
-        Column(Modifier.fillMaxSize()) {
+        // imePadding: thiếu nó thì bàn phím che mất ô nhập, gõ mà không thấy chữ (23/12).
+        Column(Modifier.fillMaxSize().imePadding()) {
             DauChat(tk, ai)
             PhanDoan(listOf("ai" to "AI trả lời", "trich" to "Tra cứu nhanh"), tk.cheDoHoi,
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -176,7 +181,21 @@ private fun ChatTrong(tk: MoHinhTaiKhoan, ai: Boolean) {
 private fun DanhSachTin(tk: MoHinhTaiKhoan) {
     val ds = remember(tk.tin.size) { tk.tin.toList().asReversed() }
     val st = rememberLazyListState()
-    LaunchedEffect(tk.tin.size, tk.dangHoi) { st.animateScrollToItem(0) }
+    val hoCauHoi = with(LocalDensity.current) { 64.dp.roundToPx() }
+    LaunchedEffect(tk.tin.size, tk.dangHoi) {
+        st.animateScrollToItem(0)
+        // Câu tra cứu hiện nguyên một lần và thường dài hơn màn hình: kéo tới ĐẦU câu trả lời (chừa chỗ thấy câu hỏi), vì mức
+        // phạt nằm ở đầu. Câu AI "gõ" dần thì vẫn bám đáy.
+        val m = tk.tin.lastOrNull()
+        if (tk.dangHoi || m == null || m.nguoi || m.tl?.cheDo == "claude") return@LaunchedEffect
+        // Bàn phím đang thu xuống thì khung còn đổi chiều cao: chờ đứng yên rồi mới tính chỗ kéo tới.
+        var truoc = -1
+        for (k in 1..8) { val h = st.layoutInfo.viewportSize.height; if (h == truoc) break; truoc = h; delay(120) }
+        val l = st.layoutInfo
+        val cao = l.viewportSize.height - l.beforeContentPadding - l.afterContentPadding
+        val o = l.visibleItemsInfo.firstOrNull { it.index == 0 } ?: return@LaunchedEffect
+        if (o.size + hoCauHoi > cao) st.animateScrollToItem(0, o.size + hoCauHoi - cao)
+    }
     // reverseLayout: tin mới ở dưới, câu trả lời dài ra khi đang "gõ" vẫn bám đáy.
     LazyColumn(Modifier.fillMaxSize(), state = st, reverseLayout = true,
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -348,10 +367,10 @@ private fun TraLoiTrich(tk: MoHinhTaiKhoan, tl: TraLoiLuat, cauHoi: String) {
     Text("[${dau.so}] ${dau.trichDan}", style = Chu.phu.copy(fontWeight = FontWeight.SemiBold, color = Mau.muc),
         modifier = Modifier.padding(top = 8.dp).bamDuoc { tk.nguonMo = dau to cauHoi })
     val dong = remember(dau) { dau.noiDung.split('\n') }
-    val sang = remember(dau, cauHoi) { dongLienQuan(dong, cauHoi) }
+    val sang = remember(dau, cauHoi) { DongLuat.lienQuan(dong, cauHoi) }
     Column(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Mau.nen)
         .bamDuoc { tk.nguonMo = dau to cauHoi }.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val dan = dongDan(dong)
+        val dan = DongLuat.dongDan(dong)
         dong.getOrNull(dan)?.let { Text(it, style = Chu.phu.copy(fontSize = 12.5.sp, color = Mau.muc, lineHeight = 19.sp), maxLines = 3, overflow = TextOverflow.Ellipsis) }
         val k = sang.firstOrNull()
         if (k != null) DongSang(dong[k], dau.kemTheo.filter { it.first == k }.map { it.second })
@@ -384,37 +403,21 @@ private fun KemTheo(chu: String) {
     }
 }
 
-private val BO_QUA = setOf("bị", "phạt", "bao", "nhiêu", "tiền", "có", "không", "thì", "là", "và", "của", "khi", "người", "xe", "máy",
-    "điều", "khiển", "đối", "với", "các", "những", "một", "được", "thế", "nào", "gì", "trên", "đường", "the", "theo", "hành", "vi")
-
-/** Dòng (chỉ số) chung nhiều chữ nhất với câu hỏi, chỉ để tô sáng cho dễ đọc — không phải kết luận pháp lý. */
-/** Dòng dẫn của khoản ("7. Phạt tiền từ … đối với …"): dòng 0 thường là tên Điều, bỏ qua để thẻ trích nói ngay mức phạt. */
-private fun dongDan(dong: List<String>): Int = if (dong.size > 1 && dong[0].trimStart().startsWith("Điều")) 1 else 0
-
-private fun dongLienQuan(dong: List<String>, cau: String): List<Int> {
-    fun tu(s: String) = s.lowercase().split(Regex("""[^\p{L}\p{N}]+""")).filter { it.length > 1 && it !in BO_QUA }.toSet()
-    val q = tu(cau)
-    if (q.isEmpty()) return emptyList()
-    // Chỉ xét các điểm (a, b, c…) bên dưới dòng dẫn của khoản; khớp ≥ 2 từ thì lấy, không có thì chấp nhận 1 từ
-    // (vd "vượt đèn đỏ" ↔ "hiệu lệnh của đèn tín hiệu": chỉ chung chữ "đèn"). Chỉ để tô cho dễ đọc, không phải kết luận.
-    val tu0 = dongDan(dong) + 1
-    val diem = dong.mapIndexed { i, d -> i to (tu(d) intersect q).size }.filter { it.first >= tu0 && it.second >= 1 }
-    val max = diem.maxOfOrNull { it.second } ?: return emptyList()
-    return diem.filter { it.second == max }.map { it.first }
-}
-
 @Composable
 private fun OHoi(tk: MoHinhTaiKhoan) {
     val duoc = tk.cauHoi.trim().length >= 3 && !tk.dangHoi
+    val quanLy = LocalFocusManager.current
+    val gui = { if (duoc) { quanLy.clearFocus(); tk.hoi() } }      // gửi xong cất bàn phím, nhường chỗ cho câu trả lời
     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp).height(58.dp).kinh(20.dp)
         .padding(start = 16.dp, end = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.weight(1f)) {
             if (tk.cauHoi.isEmpty()) Text("Hỏi về luật giao thông…", style = Chu.than, color = Mau.mucMo, maxLines = 1)
             BasicTextField(tk.cauHoi, { tk.cauHoi = it.take(300) }, Modifier.fillMaxWidth(), singleLine = true,
                 textStyle = Chu.than.copy(color = Mau.muc), cursorBrush = SolidColor(Mau.nhan),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { tk.hoi() }))
+                // Tắt tự sửa như ô tìm chỗ: bàn phím tiếng Anh sửa "xe may di vao" thành "we may do vao" (thử trên máy ảo 23/12).
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send, autoCorrectEnabled = false), keyboardActions = KeyboardActions(onSend = { gui() }))
         }
-        Box(Modifier.size(44.dp).nhanDuoc(duoc) { tk.hoi() }.clip(RoundedCornerShape(15.dp)).background(if (duoc) Mau.nhan else Mau.vien2),
+        Box(Modifier.size(44.dp).nhanDuoc(duoc) { gui() }.clip(RoundedCornerShape(15.dp)).background(if (duoc) Mau.nhan else Mau.vien2),
             contentAlignment = Alignment.Center) { Icon24(R.drawable.ic_gui, if (duoc) Mau.trenNhan else Mau.mucMo, 20.dp) }
     }
 }
@@ -443,7 +446,7 @@ private fun TamCanCu(tk: MoHinhTaiKhoan) {
             if (n.suaCho != null) TheNho("Sửa đổi đoạn [${n.suaCho}]", nen = Mau.nhanNhat, mauChu = Mau.nhanDam)
         }
         val dong = remember(n) { n.noiDung.split('\n') }
-        val sang = remember(n, cau) { dongLienQuan(dong, cau).toSet() }
+        val sang = remember(n, cau) { DongLuat.lienQuan(dong, cau).toSet() }
         val kem = remember(n) { n.kemTheo.groupBy({ it.first }, { it.second }) }
         SelectionContainer {
             Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Mau.nen).padding(14.dp),

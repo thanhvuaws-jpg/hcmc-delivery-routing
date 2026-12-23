@@ -52,9 +52,9 @@ class MoHinhTaiKhoan(app: Application) : AndroidViewModel(app) {
     // ── Màn đăng ký / OTP / đăng nhập / quên mật khẩu / nâng cấp ──
     var man by mutableStateOf<ManTk?>(if (kho.getBoolean("da_chao", false)) null else ManTk.CHAO); private set
     private var manTruoc: ManTk? = null
-    var sdt by mutableStateOf("")
-    var matKhau by mutableStateOf("")
-    var ma by mutableStateOf("")
+    var sdt by mutableStateOf(""); private set
+    var matKhau by mutableStateOf(""); private set
+    var ma by mutableStateOf(""); private set
     var mucDich by mutableStateOf("dang_ky"); private set           // dang_ky | dat_lai
     var guiMa by mutableStateOf<KetQuaGuiMa?>(null); private set
     var guiLaiCon by mutableIntStateOf(0); private set
@@ -62,7 +62,7 @@ class MoHinhTaiKhoan(app: Application) : AndroidViewModel(app) {
     var loiForm by mutableStateOf<String?>(null); private set
     private var demNguoc: Job? = null
 
-    var maKichHoat by mutableStateOf("")
+    var maKichHoat by mutableStateOf(""); private set
     var ketQuaKichHoat by mutableStateOf<String?>(null); private set
     var kichHoatOk by mutableStateOf(false); private set
 
@@ -144,6 +144,12 @@ class MoHinhTaiKhoan(app: Application) : AndroidViewModel(app) {
             else -> manTruoc.also { manTruoc = null }
         }
     }
+
+    // Gõ lại thì bỏ dòng lỗi cũ: để nguyên thì số đã sửa đúng mà dòng đỏ "số chưa đúng" vẫn nằm đó (23/12).
+    fun goSdt(s: String) { sdt = s.filter { it.isDigit() || it == '+' || it == ' ' }.take(16); loiForm = null }
+    fun goMatKhau(s: String) { matKhau = s.take(128); loiForm = null }
+    fun goMa(s: String) { ma = s; loiForm = null }
+    fun goMaKichHoat(s: String) { maKichHoat = s.uppercase().take(24); ketQuaKichHoat = null }
 
     fun boQuaChao() { kho.edit().putBoolean("da_chao", true).apply(); man = null; manTruoc = null }
 

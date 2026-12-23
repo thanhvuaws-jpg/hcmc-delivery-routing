@@ -309,7 +309,7 @@ private fun KhayDenNoi(vm: MoHinhManHinh) {
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val gps = vm.cheDoDan == CheDoDan.GPS
-            listOf((if (gps) "Thời gian đi" else "Thời gian chạy lại") to "${soVn(vm.phutThat)} phút",
+            listOf((if (gps) "Thời gian đi" else "Thời gian chạy thử") to "${soVn(vm.phutThat)} phút",
                 "Dự kiến lúc đi" to "${soVn(vm.duKienBanDau)} phút",
                 (if (gps) "Tìm lại / đổi" else "Đổi tuyến") to (if (gps) "${vm.soLanTimLai} / ${vm.soLanDoi}" else "${vm.soLanDoi} lần")).forEach { (k, v) ->
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Mau.nen).padding(horizontal = 10.dp, vertical = 9.dp)) {
@@ -319,7 +319,7 @@ private fun KhayDenNoi(vm: MoHinhManHinh) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text(if (vm.cheDoDan == CheDoDan.GPS) "Dẫn theo GPS thật; giờ đến dự kiến theo kẹt xe mới nhất."
+        Text(if (vm.cheDoDan == CheDoDan.GPS) "Dẫn theo GPS thật; giờ đến dự kiến theo kẹt xe đo gần nhất."
              else "Chế độ mô phỏng: xe ảo chạy theo tốc độ TomTom đo được ở từng đoạn, chưa phải GPS thật.", style = Chu.chuThich)
         Spacer(Modifier.height(12.dp))
         NutChinh("Xong") { vm.boChonTuyen() }

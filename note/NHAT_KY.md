@@ -4,6 +4,23 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 23/12/2026 14:38 → 14:56 — Soi các màn còn lại của app; viết lại README
+
+- Người dùng: làm việc 2 (các màn còn lại của app) và 3 (README) trước, bỏ qua trợ lý luật có gọi AI vì tốn tiền; hỏi khóa AWS lần trước đã tắt chưa.
+- **Khóa `thuctap-bedrock`: đã tắt.** Kiểm lúc 14:38 bằng `aws sts get-caller-identity` (miễn phí) → `InvalidClientTokenId`; API gọi thử cũng nhận `PermissionDeniedError`. Không phát sinh tiền.
+- **Chạy trên máy ảo:** Trợ lý (tra cứu nhanh), Chuyến đi, Tài khoản (đăng ký số giả, mã sai / đúng, nâng cấp, đăng xuất, đăng nhập sai), Tìm địa điểm. Không văng lần nào.
+- **Lỗi tìm được và đã sửa** (chi tiết ở QĐ-081, bổ sung lần 2): bàn phím che ô nhập ở Trợ lý; bàn phím tự sửa câu hỏi; câu trả lời dài hiện từ cuối; câu không dấu không tô đúng dòng;
+  màn chọn tuyến ghi "mới nhất" khi số liệu đã cũ 77 phút; dòng lỗi đỏ còn nằm lại sau khi đã sửa ô; cuộn thì chữ chạy đè lên thanh trạng thái.
+- **Đã chạy đúng từ trước:** khóa AWS tắt thì app trả lời bằng tra cứu nhanh và không trừ lượt; tìm "cho ray", "324 duong ba trac", gõ bậy đều ra đúng; nút Xóa / Đăng xuất hỏi lại trong 4 giây.
+- Kiểm thử Kotlin 26 / 26 (thêm `DongLuatTest`, 4 bài). Không đổi mã Python nên không chạy lại pytest.
+- **README** viết lại: kết quả, giới hạn, sơ đồ hệ thống, số liệu mới (bản cũ còn ghi ~4.300 đoạn, chưa có kết quả). Hình chỉ gồm màn không có số liệu TomTom.
+- Tài khoản thử tạo trong `du_lieu/tai_khoan` đã bỏ bằng cách chép lại bản sao lưu trước khi thử (mã băm khớp). Đã tắt máy ảo, API và Gradle.
+- Chưa thử: điện thoại thật; đổi mật khẩu và kích hoạt mã Pro lần này không chạy lại.
+- **15:00 → 15:40, làm lại README cho đẹp** (người dùng yêu cầu), kèm lệnh commit và đẩy lên `main`:
+  - `tai_lieu/ve_hinh_readme.py` vẽ banner (mạng đường OSM, tuyến theo tốc độ mặc định), ảnh 3 màn app, biểu đồ sai số nền sáng / tối. Số liệu đổi thì sửa `SAI_SO` rồi chạy lại.
+  - Bảng số đầy đủ, nguồn dữ liệu, cách chạy kiểm thử nằm trong phần bấm để mở. README của app thêm mục 23/12.
+- Tệp đổi: `README.md`, `he_thong/app/README.md`, `tai_lieu/` (mới), `ManHinhChinh.kt`, `MoHinhManHinh.kt`, `MoHinhTaiKhoan.kt`, `giao_dien/{ManTroLy,ManTaiKhoan,ManLichSu,ManDanDuong}.kt`, `du_lieu/DongLuat.kt` (mới), `DongLuatTest.kt` (mới), note.
+
 ## 23/12/2026 04:28 → (đang chạy) — Mô hình tới ngưỡng, đạt tuần giữ kín (QĐ-073, QĐ-080); A* biên dịch (QĐ-074); app 3D (QĐ-077, QĐ-081)
 
 - Người dùng giao toàn quyền: chạy liên tục, thử → kiểm → sửa tới khi mô hình đi ngang thì báo; sau đó tối ưu hệ thống, rồi giao diện;

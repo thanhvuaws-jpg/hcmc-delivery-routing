@@ -3427,3 +3427,14 @@ Báo hết kể cả khi xấu: MAE, từng ngày, CI 95% rút theo ngày (7 ng�
 - Đo trên máy ảo: dẫn đường 3D 1,24% khung hình trễ (trung vị 5 ms, p99 18 ms), nhìn tổng quan 0,59%, app dùng ~225 MB RAM. Máy ảo, chưa phải điện thoại thật.
 - Có lượt chụp mới thì màn hình tự đổi trong khoảng 1 phút (13:20 → 13:25, không bấm gì).
 - Ảnh: `danh_gia/ket_qua/hinh_dot_2312/app/` (không lên git vì có số liệu TomTom).
+
+**Bổ sung lần 2, soi các màn còn lại (23/12/2026 14:38 → 14:56):**
+
+- **Số liệu cũ quá 30 phút thì MỌI màn phải nói** (`MoHinhManHinh.CU_PHUT`). Trước đó chỉ trang chủ báo, màn chọn tuyến vẫn ghi "mới nhất". Nay ô giờ ghi "cũ 86 phút" và có dòng đỏ
+  "Số liệu kẹt xe đã cũ 86 phút, đường lúc này có thể khác." Vẫn cho tìm tuyến, không chặn.
+- **Trợ lý:** ô nhập nằm trên bàn phím (`imePadding`), tắt tự sửa chữ, gửi xong thì cất bàn phím, câu tra cứu dài hiện từ ĐẦU (mức phạt nằm ở đó). Câu gõ không dấu thì so không dấu
+  hai bên để tô đúng dòng (`DongLuat`). Phần tìm điều luật ở máy chủ không đổi.
+- **Biểu mẫu tài khoản:** gõ lại ô nào thì dòng lỗi cũ mất ngay.
+- Chuyến đi bằng xe ảo ghi "Chạy thử" thay cho "Chạy lại". Tab Tài khoản và Chuyến đi có dải nền sau thanh trạng thái.
+- **README công khai không có ảnh bản đồ kẹt xe** vì gói TomTom Evaluation không cho phát tán lại nội dung; chỉ dùng số tổng hợp tự đo và ảnh các màn không có số liệu TomTom.
+- Ảnh trước / sau: `danh_gia/ket_qua/hinh_dot_2312/app/` 07 → 13.

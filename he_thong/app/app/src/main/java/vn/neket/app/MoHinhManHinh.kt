@@ -595,9 +595,10 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
     }
 
     /** Lần chụp đang vẽ cũ hơn bao nhiêu phút so với đồng hồ Việt Nam (null nếu chưa có). */
-    fun cuPhut(): Long? = lopBayGio?.let {
-        runCatching { Duration.between(thoiDiem(it.lanChup), LocalDateTime.now(GIO_VN)).toMinutes() }.getOrNull()
-    }
+    fun cuPhut(): Long? = lopBayGio?.let { cuPhut(it.lanChup) }
+
+    fun cuPhut(lanChup: String): Long? =
+        runCatching { Duration.between(thoiDiem(lanChup), LocalDateTime.now(GIO_VN)).toMinutes() }.getOrNull()
 
     fun napLai() {
         trangThai = TrangThai.DangNap
@@ -686,6 +687,7 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
         (if (gioDi == null) LocalDateTime.now(GIO_VN) else thoiDiem(lanChup)).plusSeconds((phut * 60).toLong()).format(GIO)
 
     companion object {
+        const val CU_PHUT = 30L           // lần chụp cũ hơn chừng này thì mọi màn phải nói là dữ liệu cũ
         const val LECH_M = 40.0          // GPS cách tuyến quá chừng này (2 lần liền) thì tìm đường mới
         const val MAT_GPS_MS = 10_000L    // không có vị trí mới quá chừng này thì báo mất GPS
         val DIEM_MAU = 10.77210 to 106.69830

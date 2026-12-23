@@ -465,3 +465,10 @@
   cũng phải thành lỗi có câu dễ hiểu. Có `MangYeuTest`.
 - Thử app xong luôn đọc `adb logcat -b crash -d`: app tự mở lại nên nhìn ảnh chụp không thấy là đã văng.
 - `adb shell cmd uimode night yes` không đổi nền Né Kẹt: app tự quản lý nền ở Tài khoản → Nền tối.
+
+- **App: ô nhập nào cũng phải thử khi bàn phím đang mở.** 23/12: ô hỏi luật thiếu `imePadding()` nên bị bàn phím che hẳn, gõ mà không thấy chữ. Chụp ảnh lúc đang gõ, đừng chỉ chụp sau khi gửi.
+- **Ô nhập tiếng Việt phải tắt tự sửa** (`autoCorrectEnabled = false`): đã vấp hai lần (ô tìm chỗ 27/11, ô hỏi luật 23/12).
+- `adb shell input text` khi KHÔNG có ô nào đang được chọn thì phím rơi vào bản đồ: dấu cách / Enter làm MapLibre tự phóng to, chấm vị trí lệch lên. Đó là do cách thử, không phải lỗi app.
+- Máy ảo mở lại từ bản lưu cũ nên app bên trong là bản cũ: luôn `adb install -r` trước khi thử.
+- Trong `object` Kotlin, giá trị khởi tạo theo thứ tự viết: hàm dùng `DAU` mà gọi trước dòng khai báo `DAU` thì gặp null.
+- Thử đăng ký tài khoản: chép `du_lieu/tai_khoan/tai_khoan.sqlite3` ra trước, tắt API rồi chép lại.

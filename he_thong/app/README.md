@@ -103,12 +103,18 @@ kể cả khi máy ảo đã có vị trí.)
   tắt được ở tab Tài khoản. Công tắc trượt có nảy, ô chọn có nền trượt.
 - Bản đồ: vòng sóng khi chạm / giữ lâu; zoom bằng tay thì kêu "tích" mỗi nấc + hiện thước tỉ lệ.
 
+## Cập nhật 23/12/2026 (QĐ-077, QĐ-081)
+
+- Dẫn đường có khối nhà 3D; canh bản đồ vào phần không bị thẻ che; hỏi lần chụp mới mỗi phút.
+- Số liệu cũ quá 30 phút thì màn nào cũng báo, không ghi "mới nhất" nữa.
+- Trợ lý luật: ô nhập nằm trên bàn phím, câu gõ không dấu vẫn tô đúng dòng (`du_lieu/DongLuat.kt`, unit test `DongLuatTest`).
+- 26 unit test: `./gradlew testDebugUnitTest`.
+
 ## Chưa có (bước sau)
 
 - Bộ tìm đường tránh sự cố đóng đường trên cạnh chưa có số đo (để sau lần chấm 03/12).
 
 - Đường cập nhật 5 phút trên máy chủ (để lần chụp mới tới được app khi dẫn GPS).
-- Lớp điểm ngập.
 - Gói bản đồ offline.
 
 ## Ghi chú
