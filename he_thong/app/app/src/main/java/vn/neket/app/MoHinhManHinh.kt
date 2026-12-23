@@ -81,6 +81,9 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
     var tam by mutableIntStateOf(0); private set
     var loiDuBao by mutableStateOf<String?>(null); private set
     var khungNhin by mutableStateOf<LatLngBounds?>(null)
+    // Mép (px, tính từ đỉnh bản đồ) của thẻ phía trên và khay phía dưới đang che bản đồ, do giao diện đo; camera canh vào phần còn hở.
+    var mepThe by mutableIntStateOf(0)
+    var mepKhay by mutableIntStateOf(0)
 
     // Chọn tuyến. Điểm đi: vị trí thật nếu đã cho quyền và ở trong vùng, hoặc tự chọn; không thì điểm mẫu Chợ Bến Thành.
     // Điểm đến: ô tìm (màn 06) hoặc giữ lâu trên bản đồ.
@@ -309,16 +312,29 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
     /** imLang: lần lấy tự động lúc mở app — không được thì thôi, không bật thẻ nào. */
     fun nhanViTri(p: Pair<Double, Double>?, imLang: Boolean = false) {
         dangLayViTri = false
-        if (p == null) { if (!imLang) theViTri = TheViTri.KhongLayDuoc; return }
+        if (p == null) { if (!imLang) theViTri = TheViTri.KhongLayDuoc; muonViTri = false; return }
         viTri = p
         if (!trongVung(p)) {
+            muonViTri = false
             if (nguonDi == NguonDi.VI_TRI) datDiemDi(DIEM_MAU, TEN_DIEM_MAU, NguonDi.MAU)   // vị trí cũ không còn đúng
             if (!imLang) theViTri = TheViTri.NgoaiVung(khoangCachCauM(p.first, p.second, DIEM_MAU.first, DIEM_MAU.second) / 1000)
             return
         }
         theViTri = null
         nhinViTri++
-        if (nguonDi != NguonDi.CHON) datDiemDi(p, null, NguonDi.VI_TRI)
+        // Điểm đi người dùng tự chọn thì vị trí tới sau không đè, trừ khi họ vừa bấm "Vị trí của tôi". Xê dịch vài mét thì khỏi tính lại tuyến.
+        val theoViTri = nguonDi != NguonDi.CHON || muonViTri
+        muonViTri = false
+        if (theoViTri && !(nguonDi == NguonDi.VI_TRI && diemDen != null && khoangCachM(diemDi.first, diemDi.second, p.first, p.second) < 30))
+            datDiemDi(p, null, NguonDi.VI_TRI)
+    }
+
+    private var muonViTri = false
+
+    /** Chip "Vị trí của tôi" ở ô Đi từ đâu: dùng ngay vị trí đang biết (nếu có), vị trí mới lấy về sẽ thay vào. */
+    fun chonViTriCuaToi() {
+        muonViTri = true
+        viTri?.takeIf { trongVung(it) }?.let { datDiemDi(it, null, NguonDi.VI_TRI) }
     }
 
     // ── Dẫn đường (màn 03) + đổi tuyến (màn 04) ──
@@ -332,6 +348,7 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
     var hetDuLieu by mutableStateOf(false); private set
     var soLanDoi by mutableIntStateOf(0); private set
     var theoXe by mutableStateOf(true)
+    var xem3d by mutableStateOf(false)                                // nút 3D ở trang chủ; dẫn đường thì luôn 3D
     var loiDanDuong by mutableStateOf<String?>(null); private set
     private var gioBatDau: LocalDateTime = LocalDateTime.now()
     private var tAo = 0.0
@@ -428,6 +445,7 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
             // Giữ mưa / triều lúc xuất phát cho cả chuyến (chưa cập nhật mưa theo từng lần chụp).
             val kq = api.tinhLai(c.dd.canh[c.i - 1], c.dd.canh.copyOfRange(c.i, c.soCanh), diemDen ?: return, luc.format(DOC),
                 muaTuyen, trieuCuong)
+            loiDanDuong = null                  // lần trước lỗi mạng thì giờ đã qua
             if (kq.hetDuLieu) { hetDuLieu = true; return }
             c.capNhatBiet(kq.duKien, kq.rBiet)
             kq.canhBao?.let { c.dd.capNhatCanhBao(c.i, it, kq.lanChup) }          // phần còn lại bắt đầu ở cạnh i
@@ -513,6 +531,7 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
             val dd = c.dd
             val kq = api.tinhLai(c.dd.canh[c.i], c.dd.canh.copyOfRange(c.i + 1, c.soCanh), diemDen ?: return, luc.take(19),
                 muaTuyen, trieuCuong)
+            loiDanDuong = null
             if (kq.hetDuLieu) return
             val du = kq.duKien; val rb = kq.rBiet
             if (du != null && du.size == c.soCanh - c.i - 1) du.copyInto(c.dd.duKien, c.i + 1)
@@ -552,7 +571,7 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
     }
 
     // ── Kẹt xe "bây giờ" tự nạp lại (13/12) ──
-    // Trước đây chỉ nạp một lần lúc mở app. Giờ: app đang hiện thì 5 phút hỏi /api/thong-tin một lần, mở lại app (ON_RESUME)
+    // Trước đây chỉ nạp một lần lúc mở app. Giờ: app đang hiện thì mỗi phút hỏi /api/thong-tin một lần, mở lại app (ON_RESUME)
     // cũng hỏi; máy chủ có lần chụp mới hơn lớp đang vẽ thì mới tải lớp mới và bỏ các lớp dự báo cũ (dự báo tính từ lần chụp).
     var dangMo = true
     var hoiLuc by mutableLongStateOf(0L); private set              // lần hỏi gần nhất (đọc để chữ "cũ bao lâu" vẽ lại)
@@ -561,7 +580,7 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
     fun lamMoiNeuCan(ep: Boolean = false) {
         if (trangThai !is TrangThai.SanSang || viecLamMoi?.isActive == true) return
         val bay = System.currentTimeMillis()
-        if (!ep && bay - hoiLuc < 60_000) return                      // vừa hỏi chưa tới 1 phút thì thôi
+        if (!ep && bay - hoiLuc < 20_000) return                      // vừa hỏi chưa tới 20 giây thì thôi
         hoiLuc = bay
         viecLamMoi = viewModelScope.launch {
             val tt = runCatching { api.thongTin() }.getOrNull() ?: return@launch
@@ -659,7 +678,12 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
         ketThucDi()
         diemDen = null; tenDiemDen = null; tuyen = null; loiTuyen = null; dangTimTuyen = false; thongBao = null
         giuLauLa = OTim.DEN; goiYGiuLau = null
+        if (viTri?.let { trongVung(it) } == true) nhinViTri++          // về trang chủ thì nhìn lại chỗ mình đứng, không để bản đồ thu nhỏ theo tuyến
     }
+
+    /** Giờ đến của một phương án. Đi "mới nhất" thì tính từ BÂY GIỜ (lần chụp kẹt xe thường cũ 5–10 phút), chạy lại lúc khác thì từ lúc đó. */
+    fun gioDenKhoang(lanChup: String, phut: Double): String =
+        (if (gioDi == null) LocalDateTime.now(GIO_VN) else thoiDiem(lanChup)).plusSeconds((phut * 60).toLong()).format(GIO)
 
     companion object {
         const val LECH_M = 40.0          // GPS cách tuyến quá chừng này (2 lần liền) thì tìm đường mới
@@ -682,7 +706,7 @@ class MoHinhManHinh(app: Application) : AndroidViewModel(app) {
         private val NGAY = DateTimeFormatter.ofPattern("dd/MM")
 
         fun thoiDiem(s: String): LocalDateTime = LocalDateTime.parse(s.take(19), DOC)
-        const val LAM_MOI_MS = 5 * 60_000L
+        const val LAM_MOI_MS = 60_000L         // /api/thong-tin chỉ vài trăm byte; lớp kẹt chỉ tải lại khi có lần chụp mới
         const val TUA_MAC_DINH = 10
         val GIO_VN: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
         fun gio(s: String): String = thoiDiem(s).format(GIO)

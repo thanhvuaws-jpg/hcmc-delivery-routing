@@ -13,3 +13,7 @@ torch>=2.6
 fastapi>=0.141
 # Trợ lý luật gọi Claude qua Bedrock (QĐ-064, QĐ-065, từ 12/12/2026)
 anthropic[bedrock]>=2.20
+# Từ 23/12/2026: A* biên dịch của bộ tìm đường (QĐ-074; thiếu thì tự chạy bản Python chậm hơn), dự báo trực tiếp 5 phút (QĐ-073)
+numba>=0.68
+xgboost-cpu==3.0.5
+scipy>=1.13

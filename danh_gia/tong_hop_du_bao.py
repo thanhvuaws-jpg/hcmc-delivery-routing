@@ -39,7 +39,9 @@ def ci_theo_cap(kq, ham, rng):
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     ten = sys.argv[1] if len(sys.argv) > 1 else 'gbm_ls'
-    mau_ten = re.compile(r'cham_tuyen_(\d{4}-\d\d-\d\d)_zenodo_dubao-' + re.escape(ten) + r'\.csv$')
+    # 'song' = dự báo trực tiếp (QĐ-075): gộp các ngày chấm bằng mô hình học tới 26/11 (song_A) và tới 02/12 (song_B).
+    mau_ten = re.compile(r'cham_tuyen_(\d{4}-\d\d-\d\d)_zenodo(?:_hosobongay)?_dubao-' +
+                         ('song-song_[AB]' if ten == 'song' else re.escape(ten)) + r'\.csv$')
     bang = []
     for t in sorted(glob.glob(os.path.join(RA, 'cham_tuyen_*.csv'))):
         m = mau_ten.search(os.path.basename(t))

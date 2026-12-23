@@ -9,8 +9,11 @@ cho lần chụp tầng bạc chưa có. Lần chụp đã vào tầng bạc th�
 Thời tiết (mưa lúc đi cho định tuyến, QĐ-043): kéo dự báo theo giờ của hôm nay (dong/thoi_tiet_du_bao); có tệp giờ mới
 thì chạy lại xu_ly/bac_thoi_tiet.py (~25 s, mỗi giờ một lần) — cùng bước đó của quy trình đầy đủ, tái lập từ tầng đồng.
 
-Khác tầng bạc: chưa có cờ L4 (Hampel cần ±30 phút xung quanh) — API không dùng cờ. Dự báo và "thực tế đã xảy ra"
-cho lần chụp chỉ có ở tầng nóng thì chưa có, chờ quy trình đầy đủ.
+Dự báo trực tiếp (QĐ-073, he_thong/du_bao_song.py): ghép xong lần chụp mới là tính ngay dự báo 15 / 30 / 60 phút cho API. Trạng thái
+cần các lần chụp từ đầu ngày, nên mỗi lượt bù thêm tối đa BU_MOI_LUOT lần chụp cũ của hôm nay. Tắt bằng --khong-du-bao.
+
+Khác tầng bạc: chưa có cờ L4 (Hampel cần ±30 phút xung quanh) — API không dùng cờ. "Thực tế đã xảy ra" cho lần chụp chỉ có ở
+tầng nóng thì chưa có, chờ quy trình đầy đủ.
 
 Chạy (Git Bash, từ gốc đề tài):
     python he_thong/cap_nhat_nhanh.py          một lượt
@@ -33,6 +36,7 @@ import bac_tomtom as bt  # noqa: E402
 
 NONG = os.path.join(GOC, 'du_lieu', 'bac', 'tomtom_nong')
 GIU_TOI_DA = 12          # chỉ ghép tối đa chừng này lần chụp mới nhất mỗi lượt (1 giờ): "bây giờ" mới cần
+BU_MOI_LUOT = 24         # lần chụp cũ hơn của hôm nay ghép bù mỗi lượt, cho trạng thái của dự báo trực tiếp
 CHU_KY_S = 300
 COT = ['khung', 'chi_so', 'muc', 'toc_do', 'phu', 'phu_dong', 'dong_duong', 'co', 'nguon']
 
@@ -87,6 +91,26 @@ def xu_ly_lan_chup(tep, dai_canh):
     return df[COT].sort_values('chi_so', ignore_index=True)
 
 
+_song = None
+
+
+def du_bao_song(ngay):
+    """Cập nhật dự báo trực tiếp; lỗi ở đây không được làm hỏng việc cập nhật tình trạng đường."""
+    global _song
+    try:
+        from du_bao_song import MO_HINH, DuBaoSong
+        if not os.path.exists(os.path.join(MO_HINH, 'doan_f.npz')):
+            return 'chua co mo hinh truc tiep'
+        if _song is None or _song.ngay != ngay:
+            _song = DuBaoSong(ngay)
+        t0 = time.time()
+        luc = _song.cap_nhat()
+        return f'du bao luc {luc:%H:%M} ({time.time() - t0:.1f}s)' if luc is not None else 'khong co lan chup moi'
+    except Exception as e:
+        _song = None
+        return f'LOI du bao: {type(e).__name__}: {e}'[:200]
+
+
 def mot_luot(b, dai_canh):
     t0 = time.time()
     bay_gio = bay_gio_vn()
@@ -103,8 +127,9 @@ def mot_luot(b, dai_canh):
             k = pd.Timestamp(f'{ngay} {os.path.basename(t)[:2]}:{os.path.basename(t)[2:4]}')
             if k in bac:
                 os.remove(t)
-        can = [t for t in cac_zip[-GIU_TOI_DA:]
-               if pd.Timestamp(bt.khung_cua(t)) not in bac and not os.path.exists(tep_nong(ngay, bt.khung_cua(t)))]
+        chua = [t for t in cac_zip if pd.Timestamp(bt.khung_cua(t)) not in bac and not os.path.exists(tep_nong(ngay, bt.khung_cua(t)))]
+        can = [t for t in chua if t in set(cac_zip[-GIU_TOI_DA:])]
+        cu = [] if '--khong-du-bao' in sys.argv or ngay != ngay_xet[-1] else [t for t in chua if t not in can][-BU_MOI_LUOT:]
         for t in can:
             df = xu_ly_lan_chup(t, dai_canh)
             ra = tep_nong(ngay, bt.khung_cua(t))
@@ -112,6 +137,14 @@ def mot_luot(b, dai_canh):
             df.to_parquet(ra + '.tam', index=False, compression='zstd')
             os.replace(ra + '.tam', ra)                                   # API không bao giờ đọc tệp viết dở
             moi += 1
+        if can and '--khong-du-bao' not in sys.argv and ngay == ngay_xet[-1]:
+            print('  ' + du_bao_song(ngay), flush=True)                   # có số "bây giờ" trước, rồi mới bù giờ cũ
+        for t in cu:
+            ra = tep_nong(ngay, bt.khung_cua(t))
+            xu_ly_lan_chup(t, dai_canh).to_parquet(ra + '.tam', index=False, compression='zstd')
+            os.replace(ra + '.tam', ra)
+        if cu:
+            print(f'  bu {len(cu)} lan chup cu; ' + du_bao_song(ngay), flush=True)
     # Thời tiết: có giờ mới thì dựng lại tầng bạc thời tiết (mưa theo trời lúc đi)
     ngay = ngay_xet[-1]
     truoc = len(glob.glob(os.path.join(THO_THOI_TIET, ngay, '*')))

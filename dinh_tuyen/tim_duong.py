@@ -20,8 +20,11 @@ import os
 import pickle
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from do_thi import TEP_RA, khoang_cach
+
+COS0 = math.cos(math.radians(10.78))
 
 TRUC_LON = {'trunk', 'primary', 'secondary'}
 GOC_RE_TRAI = math.radians(30)      # đổi hướng sang TRÁI ≥ 30° mới tính là rẽ trái (cong nhẹ thì không)
@@ -36,6 +39,7 @@ class BanDo:
         # Chỉ "bắt" điểm vào thành phần liên thông mạnh lớn nhất (xem do_thi.py).
         self._nut = np.array(list(du_lieu['tplt']))
         self._toa_do = np.array([(self.G.nodes[n]['y'], self.G.nodes[n]['x']) for n in self._nut])
+        self._cay = None                                       # cây k-d của _toa_do, xem nut_gan_nhat
         self._v_max = max(d['toc_do'] for _, _, d in self.G.edges(data=True)) / 3.6
         # Chỉ số cạnh = thứ tự G.edges(), trùng du_lieu/do_thi/canh.parquet (cùng dựng từ pickle này)
         # — để tra mảng tốc độ / đóng đường / ngập theo cạnh.
@@ -61,10 +65,16 @@ class BanDo:
             return cls(pickle.load(f))
 
     def nut_gan_nhat(self, vi_do, kinh_do):
-        # Đổi độ sang mét gần đúng quanh vĩ độ TP.HCM — đủ để chọn nút gần nhất.
-        dy = (self._toa_do[:, 0] - vi_do) * 111_320
-        dx = (self._toa_do[:, 1] - kinh_do) * 111_320 * math.cos(math.radians(vi_do))
-        i = int(np.argmin(dx * dx + dy * dy))
+        # Đổi độ sang mét gần đúng quanh vĩ độ TP.HCM — đủ để chọn nút gần nhất. Cây k-d (dựng ở lần gọi đầu) lấy 8 nút
+        # gần nhất theo cos cố định, rồi so lại bằng đúng công thức có cos của điểm hỏi: cùng kết quả với quét hết 170 nghìn
+        # nút (kiem_thu/test_a_sao.py), 3 ms -> 0,05 ms.
+        if self._cay is None:
+            self._cay = cKDTree(self._toa_do * [1, COS0])
+        u = np.sort(self._cay.query((vi_do, kinh_do * COS0), 8)[1])
+        dy = (self._toa_do[u, 0] - vi_do) * 111_320
+        dx = (self._toa_do[u, 1] - kinh_do) * 111_320 * math.cos(math.radians(vi_do))
+        k = int(np.argmin(dx * dx + dy * dy))
+        i, dx, dy = int(u[k]), {int(u[k]): dx[k]}, {int(u[k]): dy[k]}
         return int(self._nut[i]), float(math.hypot(dx[i], dy[i]))
 
     def la_re_trai_lon(self, p, u, v):
@@ -192,6 +202,9 @@ class BanDo:
             nut.append(tt[0])
             tt = truoc[tt]
         nut.reverse()
+        return self.ket_qua_nut(nut, da_xet, lech_di, lech_den, p_dau)
+
+    def ket_qua_nut(self, nut, da_xet, lech_di, lech_den, p_dau=None):
         canh = [self.G[a][b] for a, b in zip(nut, nut[1:])]
         ten = []
         for c in canh:

@@ -148,3 +148,11 @@ Thiết bị ESP32 + màn hình (Nguồn 1) là phần cho môn IoT, dùng chung
   - Hướng thử: đặc trưng "đoạn lân cận phía trước vừa chậm lại", xu hướng 15–30 phút của đoạn, hoặc học sâu (Graph
     WaveNet) cho riêng 60 phút.
 - **Sai số rải đều, không dồn vào vài đoạn:** 10% đoạn tệ nhất chỉ gánh 17,8% sai số. Sửa từng đoạn không đáng.
+
+## Nguồn tham khảo cho bước giao diện (người dùng gợi ý 23/12/2026, làm SAU khi xong mô hình + hệ thống)
+
+- Mobbin (connector có dấu xác minh): màn hình app thật để tham khảo bố cục.
+- `github.com/android/skills` (Google, Apache 2.0): skill Compose, hiệu năng Compose.
+- Mobile Design Skills (`ivan-magda/mobile-design-skills`, có Android Material 3), Mobile Design System
+  (`rikucherry1993/mobile-design-system-skill`): loại "Community" → phải đọc hết mã trước khi cài.
+- Bỏ qua các gói chỉ cho iOS (uxkin/agent, mobileappdesign). Người dùng dặn: nhiều skill giả chứa virus, chỉ lấy nguồn uy tín.

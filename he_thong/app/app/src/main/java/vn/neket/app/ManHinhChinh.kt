@@ -39,6 +39,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.compose.foundation.background
@@ -121,6 +123,7 @@ import vn.neket.app.giao_dien.ManDanDuong
 import vn.neket.app.giao_dien.Mau
 import vn.neket.app.giao_dien.NutChinh
 import vn.neket.app.giao_dien.NutTron
+import vn.neket.app.giao_dien.NutTronBat
 import vn.neket.app.giao_dien.PhanDoanThoiGian
 import vn.neket.app.giao_dien.ThanhMuc
 import vn.neket.app.giao_dien.TheNho
@@ -231,7 +234,7 @@ fun UngDung(vm: MoHinhManHinh = viewModel(), tk: MoHinhTaiKhoan = viewModel(), c
                                 is TrangThai.Loi -> Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 110.dp)) { TheLoi(tt.loi) { vm.napLai() } }
                                 else -> when {
                                     vm.chuyen != null -> ManDanDuong(vm)
-                                    vm.dangTim != null -> ManTim(vm) { vm.dongTim(); bamViTri() }
+                                    vm.dangTim != null -> ManTim(vm) { vm.dongTim(); vm.chonViTriCuaToi(); bamViTri() }
                                     vm.diemDen == null -> TrangChu(vm, tk, bamViTri)
                                     else -> ChonTuyen(vm)
                                 }
@@ -354,11 +357,16 @@ private fun BanDo(vm: MoHinhManHinh) {
                 val n = floor(z).toInt()
                 if (n != nac) { nac = n; PhanHoi.phat(Tieng.TICH, mapView) }
             }
-            map.addOnCameraIdleListener { vm.khungNhin = map.projection.visibleRegion.latLngBounds; bangTay = false }
+            map.addOnCameraIdleListener { vm.khungNhin = map.projection.getVisibleRegion(false).latLngBounds; bangTay = false }
         }
     }
     val l = lop
     val dangDi = vm.chuyen != null
+    // Khung lại các tuyến vào phần bản đồ còn hở giữa thẻ điểm đi / đến và khay chọn tuyến (đo thật, chừa thêm chỗ cho ghim).
+    fun khungTuyen(t: vn.neket.app.du_lieu.KetQuaTuyen) = with(mat) {
+        val duoi = if (vm.mepKhay in 1..<mapView.height) mapView.height - vm.mepKhay else 470.dp.roundToPx()
+        l?.nhinTuyen(t.phuongAn.values, maxOf(vm.mepThe, 190.dp.roundToPx()) + 30.dp.roundToPx(), duoi + 18.dp.roundToPx(), 36.dp.roundToPx())
+    }
     val lopVe = if (vm.diemDen != null && vm.lopTuyen != null) vm.lopTuyen else vm.lopDangXem
     val coLopNgap = vm.hienNgapMua || vm.hienNgapTrieu
     LaunchedEffect(l, vm.doan, lopVe, vm.diemDen, dangDi, coLopNgap) {
@@ -376,7 +384,8 @@ private fun BanDo(vm: MoHinhManHinh) {
     LaunchedEffect(l, vm.tuyen, vm.chon, dangDi) { l?.datTuyen(if (dangDi) emptyList() else vm.tuyen?.phuongAn?.values.orEmpty(), vm.chon) }
     LaunchedEffect(l, vm.tuyen) {
         val t = vm.tuyen ?: return@LaunchedEffect
-        with(mat) { l?.nhinTuyen(t.phuongAn.values, 190.dp.roundToPx(), 470.dp.roundToPx(), 36.dp.roundToPx()) }
+        kotlinx.coroutines.delay(80)                                  // chờ khay ba tuyến lên hình để đo đúng mép
+        khungTuyen(t)
     }
     // Dẫn đường: vẽ lại theo từng bước xe ảo; camera bám xe, hoặc nhìn tổng quan phần còn lại.
     var daZoom by remember { mutableStateOf(false) }
@@ -387,7 +396,7 @@ private fun BanDo(vm: MoHinhManHinh) {
             // Hết chuyến: trả bản đồ thẳng hướng Bắc; còn ở màn chọn tuyến thì khung lại các tuyến.
             if (daZoom) {
                 l?.veThang()
-                vm.tuyen?.let { t -> with(mat) { l?.nhinTuyen(t.phuongAn.values, 190.dp.roundToPx(), 470.dp.roundToPx(), 36.dp.roundToPx()) } }
+                vm.tuyen?.let { t -> kotlinx.coroutines.delay(80); khungTuyen(t) }
             }
             daZoom = false; return@LaunchedEffect
         }
@@ -412,6 +421,11 @@ private fun BanDo(vm: MoHinhManHinh) {
     // Nền tối (giao diện 0.3): đổi màu lớp nền tại chỗ khi ChuDe.toi đổi.
     val toi = ChuDe.toi
     LaunchedEffect(l, toi) { l?.datNenToi(toi) }
+    val trangChu = vm.diemDen == null && !dangDi
+    LaunchedEffect(l, dangDi, vm.theoXe, vm.xem3d, trangChu) { l?.dat3d((dangDi && vm.theoXe) || (trangChu && vm.xem3d)) }
+    LaunchedEffect(l, vm.xem3d, trangChu, vm.mepKhay) {
+        if (trangChu && vm.mepKhay in 1..<mapView.height) with(mat) { l?.nhinTrangChu(140.dp.roundToPx(), mapView.height - vm.mepKhay, vm.xem3d) }
+    }
     Box(Modifier.fillMaxSize()) {
         AndroidView({ mapView }, Modifier.fillMaxSize())
         // Lớp vẽ không bắt chạm (không có pointerInput) nên mọi cử chỉ vẫn tới bản đồ bên dưới.
@@ -502,10 +516,11 @@ private fun TrangChu(vm: MoHinhManHinh, tk: MoHinhTaiKhoan, bamViTri: () -> Unit
             if (vm.dangLayViTri) ChipMoi("Đang lấy vị trí…", Mau.nhan)
         }
         Column(Modifier.align(Alignment.BottomCenter)) {
-            Box(Modifier.fillMaxWidth().padding(end = 14.dp, bottom = 12.dp).hienLen(160), contentAlignment = Alignment.CenterEnd) {
-                NutTron(R.drawable.ic_dinh_vi, Mau.nhan) { bamViTri() }
+            Column(Modifier.align(Alignment.End).padding(end = 14.dp, bottom = 12.dp).hienLen(160), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                NutTronBat("3D", if (vm.xem3d) "Đang xem bản đồ 3D" else "Xem bản đồ 3D", vm.xem3d) { vm.xem3d = !vm.xem3d }
+                NutTron(R.drawable.ic_dinh_vi, "Về vị trí của tôi", Mau.nhan) { bamViTri() }
             }
-            KhayDuoi(coThanh = false) { NoiDungKhayKet(vm) }
+            KhayDuoi(Modifier.onGloballyPositioned { vm.mepKhay = it.positionInRoot().y.toInt() }, coThanh = false) { NoiDungKhayKet(vm) }
         }
     }
 }
@@ -585,7 +600,7 @@ private fun NoiDungKhayKet(vm: MoHinhManHinh) {
     }
     Spacer(Modifier.height(10.dp))
     Text(if (vm.tam == 0) "Mức = tốc độ lúc này so với lúc đường trống: kẹt dưới 40%, đông 40–75%, thông từ 75%."
-         else "Sai số trung bình khi chấm trên dữ liệu mới (13–26/11): 6,4 điểm % ở tầm 30 phút.", style = Chu.chuThich)
+         else "Kiểm với tốc độ thật tuần 14–20/12: dự báo lệch trung bình 4,7 điểm % ở 15 phút, 5,6 điểm % ở 60 phút.", style = Chu.chuThich)
     Spacer(Modifier.height(6.dp))
     Text("Bản đồ © OpenStreetMap, OpenFreeMap · Kẹt xe: TomTom" + if (vm.hienNgapMua || vm.hienNgapTrieu) " · Ngập: PC08" else "",
         style = Chu.chuThich.copy(fontSize = 10.sp))
@@ -614,7 +629,8 @@ private fun ThanhTyLe(t: TyLe) {
 private fun ChonTuyen(vm: MoHinhManHinh) {
     val den = vm.diemDen ?: return
     Box(Modifier.fillMaxSize()) {
-        TheTrang(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth()) {
+        TheTrang(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth()
+            .onGloballyPositioned { vm.mepThe = it.positionInRoot().y.toInt() + it.size.height }) {
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(40.dp).nhanDuoc { vm.boChonTuyen() }.clip(RoundedCornerShape(13.dp)).background(Mau.nen),
@@ -649,13 +665,13 @@ private fun ChonTuyen(vm: MoHinhManHinh) {
         val vTuyen = LocalView.current
         LaunchedEffect(vm.tuyen) { if (vm.tuyen != null) PhanHoi.phat(Tieng.XONG, vTuyen) }
         LaunchedEffect(vm.loiTuyen) { if (vm.loiTuyen != null) PhanHoi.phat(Tieng.LOI, vTuyen) }
-        KhayDuoi(Modifier.align(Alignment.BottomCenter)) {
+        KhayDuoi(Modifier.align(Alignment.BottomCenter).onGloballyPositioned { vm.mepKhay = it.positionInRoot().y.toInt() }) {
             val t = vm.tuyen
             when {
                 vm.dangTimTuyen -> {
                     Text("Đang tìm 3 cách đi…", style = Chu.tieuDe, color = Mau.muc)
                     Spacer(Modifier.height(6.dp))
-                    Text("Tính theo kẹt xe mới nhất, lần đầu có thể mất vài giây.", style = Chu.phu)
+                    Text("Tính theo kẹt xe mới nhất.", style = Chu.phu)
                 }
                 vm.loiTuyen != null -> {
                     Text("Chưa tìm được tuyến", style = Chu.tieuDe, color = Mau.muc)
@@ -667,23 +683,26 @@ private fun ChonTuyen(vm: MoHinhManHinh) {
                 t != null -> {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("${t.phuongAn.size} cách đi", style = Chu.tieuDe, color = Mau.muc)
-                        Text("Theo kẹt xe lúc ${MoHinhManHinh.gio(t.lanChup)}", style = Chu.phu)
+                        Text("Kẹt xe lúc ${MoHinhManHinh.gio(t.lanChup)}" + if (t.tinhDuBao) " + dự báo 1 giờ tới" else "", style = Chu.phu)
+                    }
+                    if (t.quaDuongDong) {                    // QĐ-076: hẻm bị bít, không còn lối nào khác
+                        Spacer(Modifier.height(6.dp))
+                        Text("Lối ra duy nhất đang báo đóng đường. Tuyến này đi qua đoạn đó, hãy xem biển báo tại chỗ.",
+                            style = Chu.phu, color = Mau.chuKet)
                     }
                     Spacer(Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        t.phuongAn.values.forEach { pa -> ThePhuongAn(pa, pa.ma == vm.chon, t.lanChup, ghiChu(pa, t.phuongAn)) { vm.chon = pa.ma } }
+                        t.phuongAn.values.forEach { pa -> ThePhuongAn(pa, pa.ma == vm.chon, vm.gioDenKhoang(t.lanChup, pa.phut), ghiChu(pa, t.phuongAn)) { vm.chon = pa.ma } }
                     }
                     Spacer(Modifier.height(10.dp))
                     vm.loiDanDuong?.let { Text(it, style = Chu.phu, color = Mau.chuKet); Spacer(Modifier.height(8.dp)) }
                     when {
                         vm.coTheDanGps -> {
-                            Text("Dẫn theo GPS thật từ chỗ bạn đứng, kẹt xe lần chụp mới nhất. Lệch tuyến thì tự tìm đường mới; " +
-                                "có đường nhanh hơn thì vẫn hỏi.", style = Chu.chuThich)
+                            Text("Đi lệch thì app tự tìm đường mới, có đường nhanh hơn thì hỏi bạn trước.", style = Chu.chuThich)
                             Spacer(Modifier.height(8.dp))
                         }
                         vm.gioDi == null -> {
-                            Text("Điểm đi không phải chỗ bạn đứng nên chạy bằng xe ảo. Dữ liệu mới nhất không còn lần chụp nào sau đó, " +
-                                "nên sẽ không có lần kiểm tra lại: bấm ô giờ ở trên để chạy lại một lúc trong dữ liệu đã thu.", style = Chu.chuThich)
+                            Text("Điểm đi khác chỗ bạn đứng nên app chạy thử bằng xe ảo.", style = Chu.chuThich)
                             Spacer(Modifier.height(8.dp))
                         }
                     }
@@ -726,7 +745,7 @@ private fun ghiChu(pa: PhuongAn, tat: Map<String, PhuongAn>): String? {
 }
 
 @Composable
-private fun ThePhuongAn(pa: PhuongAn, chon: Boolean, lanChup: String, ghiChu: String?, onClick: () -> Unit) {
+private fun ThePhuongAn(pa: PhuongAn, chon: Boolean, gioDen: String, ghiChu: String?, onClick: () -> Unit) {
     val vien = if (chon) Mau.nhan else Mau.vien
     Column(
         Modifier.fillMaxWidth().nhanDuoc(onClick = onClick)
@@ -742,7 +761,7 @@ private fun ThePhuongAn(pa: PhuongAn, chon: Boolean, lanChup: String, ghiChu: St
                     if (pa.ma == "toi_uu") Text("ĐỀ XUẤT", style = Chu.nhan, color = Mau.trenNhan,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Mau.nhan).padding(horizontal = 8.dp, vertical = 3.dp))
                 }
-                Text("${soVn(pa.daiM / 1000)} km · đến khoảng ${MoHinhManHinh.gioCong(lanChup, pa.phut)}", style = Chu.phu)
+                Text("${soVn(pa.daiM / 1000)} km · đến khoảng $gioDen", style = Chu.phu)
             }
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(soVn(pa.phut), style = if (chon) Chu.soLon else Chu.soLon.copy(fontSize = 20.sp), color = if (chon) Mau.nhan else Mau.muc)
@@ -753,7 +772,8 @@ private fun ThePhuongAn(pa: PhuongAn, chon: Boolean, lanChup: String, ghiChu: St
         if (chon) {
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TheNho("${soVn(pa.kmKet)} km đang kẹt", nen = Mau.ketNhat, mauChu = Mau.chuKet, cham = Mau.ket)
+                if (pa.kmKet >= 0.05) TheNho("${soVn(pa.kmKet)} km đang kẹt", nen = Mau.ketNhat, mauChu = Mau.chuKet, cham = Mau.ket)
+                else TheNho("Không có đoạn kẹt", cham = Mau.thong)
                 TheNho("${pa.soReTraiLon} lần rẽ trái lớn")
                 TheNho("${pa.soHem} hẻm", icon = R.drawable.ic_hem)
             }
@@ -788,9 +808,9 @@ private fun chuMua(vm: MoHinhManHinh): String = when (vm.cheDoMua) {
 private fun ghiChuMua(vm: MoHinhManHinh): String? {
     val cau = mutableListOf<String>()
     val tt = vm.thoiTiet
-    if (vm.cheDoMua == CheDoMua.THEO_TROI && tt != null)
+    if (vm.cheDoMua == CheDoMua.THEO_TROI && tt != null && tt.muaMm.let { it == null || it >= 0.05 })     // không mưa: chip đã nói rồi
         cau += if (tt.muaMm == null) "Chưa có số mưa lúc ${MoHinhManHinh.gio(tt.gio)}, tạm tính không mưa."
-        else "Mưa lúc ${MoHinhManHinh.gio(tt.gio)}: ${soVn(tt.muaMm)} mm/h (${tt.nguon ?: "Open-Meteo"}, lấy điểm mưa nhiều nhất)."
+        else "Mưa lúc ${MoHinhManHinh.gio(tt.gio)}: ${soVn(tt.muaMm)} mm/h, tính theo nơi mưa nhiều nhất (nguồn Open-Meteo)."
     when {
         vm.muaTuyen >= 5 -> cau += "Mưa từ 5 mm/h: tuyến Tối ưu tránh hẳn các đoạn dễ ngập do mưa."
         vm.muaTuyen >= 1 -> cau += "Mưa 1–5 mm/h: tuyến Tối ưu tránh bớt các đoạn dễ ngập do mưa."

@@ -19,6 +19,7 @@ Bộ định tuyến chỉ biết những gì có tới lúc t:
                      (ngoài 4 ngày chấm): sai thời gian qua cạnh 15,7% so với 19,9–23,0% của giữ nguyên.
                      --cach-du-bao=cong: bản đầu, r lúc đi + (dự báo − r đoạn ở khung vừa xong) — chấm 09/11 kém C.
   G  toi_uu_du_bao   như D, theo dự báo như F
+  I  tinh_lai_du_bao như E nhưng xuất phát bằng G và mỗi lần tính lại dùng dự báo của lượt chụp mới (QĐ-078; chỉ với song:<mô hình>)
   H  toi_uu_biet_truoc như D nhưng biết r THẬT từng khe (dùng dữ liệu tương lai — KHÔNG làm được ngoài đời): trần
                      của mọi bộ dự báo; G nằm giữa D (không dự báo) và H cho biết dự báo lấy được bao nhiêu phần
 Chấm: cho xe chạy lại trên tuyến: tới cạnh lúc τ thì tốc độ = v_trống × r ĐO THẬT ở lần chụp ứng với τ
@@ -42,6 +43,7 @@ Chạy:  python cham_tuyen_that.py [2026-10-30] [--diem=zenodo] [--khat-khe] [--
        đã có sẵn số này ở cột phut_kk_* trong mọi lần chạy; cờ này chỉ cần khi muốn E.
        --nguong=N: ngưỡng đổi tuyến của E (giây), mặc định NGUONG_DOI_S.
        --phat-re-trai=N: phạt rẽ trái qua trục lớn của D/E (giây), mặc định ba_phuong_an.PHAT_RE_TRAI_S.
+       --that=giua: chấm bằng TB của hai lượt chụp kề nhau thay vì đúng lượt đang biết (đo độ nhạy, QĐ-079).
        --du-bao=TEN: thêm F, G, H. TEN = gbm_ls (mo_hinh/so_sanh_du_bao.py) hoặc tên mô hình học sâu đã xuất dự báo
        (hoc_sau_hcm.py --chi-du-bao), vd gwn_ho_so_them_che. --cach-du-bao=muc|cong (mặc định muc, xem F).
 Ra:    danh_gia/ket_qua/cham_tuyen_<ngày>.csv + tóm tắt in ra màn hình
@@ -147,7 +149,13 @@ def main():
     dau_cuoi = list(d.bd.G.edges())                           # chỉ số cạnh -> (nút đầu, nút cuối)
     print(f'{ngay}: {len(khung)} lan chup ({khung[0]:%H:%M} -> {khung[-1]:%H:%M}), nap {time.time() - t_bat_dau:.0f}s')
     ten_du_bao = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--du-bao=')), None)
-    if ten_du_bao:
+    song = None
+    if ten_du_bao and ten_du_bao.startswith('song:'):          # dự báo trực tiếp + đưa xuống cạnh (QĐ-073, QĐ-075)
+        from du_bao_canh import DuBaoCanh
+        with np.load(os.path.join(RA, 'du_bao_song', f'{ten_du_bao[5:]}_{ngay}.npz')) as z:
+            song = {k: z[k] for k in z.files}
+        canh_db = DuBaoCanh(ngay, os.path.join(RA, 'du_bao_song'))
+    elif ten_du_bao:
         du_bao, tep_du_bao = nap_du_bao(ten_du_bao, ngay)
         doan_cua = pd.read_parquet(os.path.join(GOC, 'du_lieu', 'bac', 'canh_doan.parquet'),
                                    columns=['chi_so', 'doan']).sort_values('chi_so')['doan'].to_numpy()
@@ -159,6 +167,10 @@ def main():
     def r_du_bao(t0, nen):
         """(4, n) r theo khe cho F/G từ dự báo của khung vừa xong (lúc đi − 15 phút); None nếu khung đó không có dự
         báo (ngoài phần kiểm tra). nen = cái C/D biết (lần chụp lúc đi, cạnh không đo lấy hồ sơ)."""
+        if song is not None:                                      # khung lăn: ba lượt chụp t0 − 10, t0 − 5, t0
+            j, k = int((t0 - pd.Timestamp(ngay)) // pd.Timedelta(minutes=5)), lan_chup(t0)
+            return canh_db.khe(t0, nen, R[k - 2:k + 1], song['doan'], song['r'][j].astype(np.float32),
+                               {h: song[f'du_{h}'][j].astype(np.float32) for h in (15, 30, 60)})
         x = du_bao[du_bao['khung'] == t0 - pd.Timedelta(minutes=15)]
         if x.empty:
             return None
@@ -181,9 +193,17 @@ def main():
             k = np.flatnonzero((khung >= a) & (khung < b))
             with np.errstate(invalid='ignore', divide='ignore'), warnings.catch_warnings():
                 warnings.simplefilter('ignore', RuntimeWarning)         # cạnh không đo trong khe: NaN
-                hm = 1 / np.nanmean(1 / R[k], axis=0) if len(k) else np.full(n, np.nan)
+                hm = 1 / np.nanmean(1 / THAT[k], axis=0) if len(k) else np.full(n, np.nan)
             ra[j] = np.where(np.isnan(hm), nen, hm)
         return ra
+
+    # --that=giua (QĐ-079): tốc độ thật giữa lượt k và k + 1 là TB hai lượt (theo giây), không trùng khít lượt chụp mà bộ tìm đường đang biết.
+    that_giua = '--that=giua' in sys.argv
+    THAT = R
+    if that_giua:
+        sau = np.vstack([R[1:], R[-1:]])
+        THAT = np.where(np.isnan(R), sau, np.where(np.isnan(sau), R, 2 / (1 / R + 1 / sau))).astype(np.float32)
+        del sau
 
     def lan_chup(t):
         k = int(np.searchsorted(khung, np.datetime64(t), side='right')) - 1
@@ -195,7 +215,7 @@ def main():
         """Xe vào cạnh i lúc t (lần chụp k): (giây thật qua cạnh, mét chấm bằng số đo thật, 1 nếu cạnh đang đóng).
         hs: hệ số nhân hồ sơ cho cạnh không có số đo. truoc_dong: cạnh liền trước cũng đang đóng (cùng một lần gặp)."""
         dong = int(DONG[k, i])
-        r = R[k, i]
+        r = THAT[k, i]
         do = dai[i] if r == r else 0.0
         if r != r:
             r = r_ho_so[t.hour, i] * hs
@@ -218,9 +238,15 @@ def main():
         """Bộ định tuyến biết tình trạng đo được ở lần chụp k; cạnh không đo dùng hồ sơ giờ `gio`."""
         d.dat_tinh_trang(np.where(np.isnan(R[k]), r_ho_so[gio], R[k]), DONG[k], PD[k])
 
-    def chay_tinh_lai(chuyen, t0, k0):
+    def biet_du_bao(k, gio):
+        """Như biet_luc nhưng thêm dự báo của lượt chụp k theo khe (phương án I)."""
+        nen = np.where(np.isnan(R[k]), r_ho_so[gio], R[k])
+        d.dat_tinh_trang(nen, DONG[k], PD[k])
+        d.dat_du_bao(r_du_bao(khung[k], nen), KHE_S)
+
+    def chay_tinh_lai(chuyen, t0, k0, biet=biet_luc):
         """
-        Phương án E cho MỌI chuyến cùng giờ xuất phát, chạy song song theo lần chụp: mỗi chuyến đi theo
+        Phương án E (I nếu biet = biet_du_bao) cho MỌI chuyến cùng giờ xuất phát, chạy song song theo lần chụp: mỗi chuyến đi theo
         tuyến hiện có tới khi xe vào cạnh thuộc lần chụp MỚI hơn lần chụp nó đang biết thì dừng ở nút đó;
         lấy lần chụp nhỏ nhất đang có chuyến chờ, nạp tình trạng một lần, tính lại cho các chuyến đó.
         """
@@ -256,7 +282,7 @@ def main():
             if not dang_cho:
                 return
             k = min(c['cho'] for c in dang_cho)
-            biet_luc(k, khung[k].hour)
+            biet(k, khung[k].hour)
             # Gom các chuyến cùng đích liền nhau: cận ALT chỉ nhớ đích gần nhất (DinhTuyen._can_duoi_luc).
             for c in sorted((c for c in dang_cho if c['cho'] == k), key=lambda c: c['den']):
                 luc = t0 + dt.timedelta(seconds=c['tau'])
@@ -308,6 +334,11 @@ def main():
                   for (a, _), (b, pb) in cap if cd[(a, b)]['toi_uu']]
         chay_tinh_lai(chuyen, t0, k0)
         e = {(c['di'], c['den']): c for c in chuyen}
+        i_db = {}
+        if song is not None and fgh:
+            chuyen = [{'di': a, 'den': b, 'pb': pb, 'canh': fgh[(a, b)]['toi_uu']['canh']} for (a, _), (b, pb) in cap if fgh[(a, b)]['toi_uu']]
+            chay_tinh_lai(chuyen, t0, k0, biet_du_bao)
+            i_db = {(c['di'], c['den']): c for c in chuyen if c['xong'] and not c['hong']}
         for (a, _), (b, _) in cap:
             tuyen = {'A': ab[(a, b)]['ngan_nhat'], 'B': ab[(a, b)]['nhanh_nhat'], 'C': cd[(a, b)]['nhanh_nhat'],
                      'D': cd[(a, b)]['toi_uu']}
@@ -346,6 +377,9 @@ def main():
             dong.update(phut_E=c['tau'] / 60, do_that_E=c['co_do'] / max(sum(dai[i] for i in c['da_di']), 1),
                         vao_dong_E=c['vao_dong'], m_E=round(sum(dai[i] for i in c['da_di'])),
                         so_tinh_E=c['so_tinh'], so_doi_E=c['so_doi'], ket_dong_E=c['ket_dong'])
+            if (a, b) in i_db:
+                c = i_db[(a, b)]
+                dong.update(phut_I=c['tau'] / 60, vao_dong_I=c['vao_dong'], m_I=round(sum(dai[x] for x in c['da_di'])), so_tinh_I=c['so_tinh'], so_doi_I=c['so_doi'])
             dong['du_doan_C'] = cd[(a, b)]['nhanh_nhat']['tg_du_kien_s'] / 60
             dong['du_doan_D'] = cd[(a, b)]['toi_uu']['tg_du_kien_s'] / 60
             dong['D_doi_sang_C'] = bool(cd[(a, b)]['toi_uu'].get('doi_sang_nhanh_nhat', False))
@@ -360,8 +394,8 @@ def main():
         (f'_retrai{d.phat_re_trai_s:.0f}' if d.phat_re_trai_s != PHAT_RE_TRAI_S else '') + \
         ('_phatcanh' if phat_kieu == 'canh' else '') + \
         ('_toiuucu' if not d.toi_uu_khong_cham_hon_ngan else '') + \
-        ('_hosobongay' if bo_ngay else '') + \
-        (f'_dubao-{ten_du_bao}' + ('' if cach_du_bao == 'muc' else f'-{cach_du_bao}') if ten_du_bao else '')
+        ('_hosobongay' if bo_ngay else '') + ('_thatgiua' if that_giua else '') + \
+        (f'_dubao-{ten_du_bao}'.replace(':', '-') + ('' if cach_du_bao == 'muc' else f'-{cach_du_bao}') if ten_du_bao else '')
     kq.to_csv(os.path.join(RA, f'cham_tuyen_{ngay}{hau_to}.csv'), index=False, encoding='utf-8-sig')
     print(f'he so canh khong co so do: {he_so}; nguong doi tuyen E: {nguong:.0f}s')
 

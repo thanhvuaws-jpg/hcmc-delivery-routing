@@ -45,6 +45,7 @@ RA = os.path.join(GOC, 'du_lieu', 'vang')
 if '--ra' in sys.argv:
     RA = os.path.abspath(sys.argv[sys.argv.index('--ra') + 1])
 K = 96                          # số khung 15 phút một ngày
+GOM = os.path.join(BAC, 'gom_ngay')
 
 
 def tb_trong_so(gt, ts):
@@ -56,6 +57,66 @@ def tb_trong_so(gt, ts):
         return np.where(mau > 0, tu / mau, np.nan)
 
 
+def gom_ngay(tep, dai_canh, doan_cua, bo_loi):
+    """
+    Một ngày tầng bạc -> ma trận 96 khung × đoạn của r, kmh, ty_le_dong (TB các lần chụp 5 phút) và n_chup. Kết quả nhớ ở
+    du_lieu/bac/gom_ngay/ theo dấu vân tay của tệp ngày + khoảng lỗi nguồn: mỗi lần dựng lại chỉ tính ngày mới / ngày đổi
+    (23/12/2026; trước đó gộp mọi dòng 5 phút của cả kỳ, cần > 5 GB RAM ở 56 ngày và lâu dần theo số ngày).
+    Mỗi ô 15 phút chỉ nhận lượt chụp của chính ngày đó, nên gom theo ngày ra đúng số như gom cả kỳ.
+    """
+    ngay = os.path.basename(tep)[:10]
+    st = os.stat(tep)
+    dau = f'v2|{st.st_size}|{st.st_mtime_ns}|{bo_loi}|{LOI_NGUON if bo_loi else ""}|{len(dai_canh)}|{int(doan_cua.sum())}'
+    nho = os.path.join(GOM, f'{ngay}.npz')
+    if os.path.exists(nho):
+        with np.load(nho) as z:
+            if str(z['dau']) == dau:
+                return {k: z[k] for k in z.files}
+    s = pd.read_parquet(tep, columns=['khung', 'chi_so', 'muc', 'toc_do', 'phu', 'phu_dong'])
+    dai = dai_canh[s['chi_so']]
+    # Tầng bạc đã tách phần ĐÓNG (TomTom ghi mức 0, không phải kẹt) khỏi phần mở: muc chỉ
+    # từ phần mở, trọng số = dài × phu (mở); phần đóng chỉ vào ty_le_dong.
+    w = dai * s['phu'].to_numpy() / 100
+    w_dong = dai * s['phu_dong'].to_numpy() / 100
+    s = pd.DataFrame({'khung': s['khung'], 'doan': doan_cua[s['chi_so']], 'w': w, 'w_tong': w + w_dong,
+                      'w_dong': w_dong,
+                      'rw': s['muc'].to_numpy() / 100 * w,
+                      'kw': s['toc_do'].astype('float64').fillna(0).to_numpy() * w,
+                      'kmask': w * s['toc_do'].notna().to_numpy()})
+    g = s.groupby(['khung', 'doan'], sort=False).agg(w=('w', 'sum'), w_tong=('w_tong', 'sum'),
+                                                    w_dong=('w_dong', 'sum'), rw=('rw', 'sum'),
+                                                    kw=('kw', 'sum'), km=('kmask', 'sum')).reset_index()
+    g = g[g['w_tong'] > 0]
+    gt = {'ty_le_dong': (g['w_dong'] / g['w_tong']).to_numpy(),
+          'r': np.where(g['w'] > 0, g['rw'] / g['w'].where(g['w'] > 0), np.nan),
+          'kmh': np.where(g['km'] > 0, g['kw'] / g['km'].where(g['km'] > 0), np.nan)}
+    so_loi = 0
+    if bo_loi:
+        loi = trong_khoang_da_biet(g['khung'].to_numpy())
+        gt['r'][loi] = np.nan
+        gt['kmh'][loi] = np.nan
+        so_loi = int(loi.sum())
+    doan, ni = np.unique(g['doan'].to_numpy(), return_inverse=True)
+    ti = ((g['khung'] - pd.Timestamp(ngay)) // pd.Timedelta(minutes=15)).to_numpy()
+    ra = {'dau': dau, 'ngay': ngay, 'doan': doan, 'so_loi': so_loi}
+    for c, v in gt.items():
+        tong, dem = np.zeros((K, len(doan))), np.zeros((K, len(doan)))
+        np.add.at(tong, (ti, ni), np.nan_to_num(v))
+        np.add.at(dem, (ti, ni), ~np.isnan(v))
+        with np.errstate(invalid='ignore'):
+            ra[c] = np.where(dem > 0, tong / np.maximum(dem, 1), np.nan).astype(np.float32)
+        if c == 'r':
+            ra['n_chup'] = dem.astype(np.uint8)
+    # r từng lượt chụp 5 phút (288 × đoạn): tầng vàng không dùng, kho.py ghép thành r5 cho đặc trưng "lượt chụp cuối".
+    r5 = np.full((3 * K, len(doan)), np.nan, np.float16)
+    r5[((g['khung'] - pd.Timestamp(ngay)) // pd.Timedelta(minutes=5)).to_numpy(), ni] = gt['r']
+    ra['r5'] = r5
+    os.makedirs(GOM, exist_ok=True)
+    np.savez(nho + '.tam.npz', **ra)
+    os.replace(nho + '.tam.npz', nho)
+    return ra
+
+
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     t0 = time.time()
@@ -65,63 +126,30 @@ def main():
     dai_canh = tinh['dai'].to_numpy()
     doan_cua = cd['doan'].to_numpy()
 
-    # ── Silver TomTom -> (khung 5 phút, đoạn): TB theo dài × phủ ──
-    phan = []
-    for tep in sorted(glob.glob(os.path.join(BAC, 'tomtom_canh', '*.parquet'))):
-        s = pd.read_parquet(tep, columns=['khung', 'chi_so', 'muc', 'toc_do', 'phu', 'phu_dong'])
-        dai = dai_canh[s['chi_so']]
-        # Tầng bạc đã tách phần ĐÓNG (TomTom ghi mức 0, không phải kẹt) khỏi phần mở: muc chỉ
-        # từ phần mở, trọng số = dài × phu (mở); phần đóng chỉ vào ty_le_dong.
-        w = dai * s['phu'].to_numpy() / 100
-        w_dong = dai * s['phu_dong'].to_numpy() / 100
-        s = pd.DataFrame({'khung': s['khung'], 'doan': doan_cua[s['chi_so']], 'w': w, 'w_tong': w + w_dong,
-                          'w_dong': w_dong,
-                          'rw': s['muc'].to_numpy() / 100 * w,
-                          'kw': s['toc_do'].astype('float64').fillna(0).to_numpy() * w,
-                          'kmask': w * s['toc_do'].notna().to_numpy()})
-        g = s.groupby(['khung', 'doan'], sort=False).agg(w=('w', 'sum'), w_tong=('w_tong', 'sum'),
-                                                        w_dong=('w_dong', 'sum'), rw=('rw', 'sum'),
-                                                        kw=('kw', 'sum'), km=('kmask', 'sum')).reset_index()
-        # Tính r / kmh / ty_le_dong NGAY trong từng ngày (cùng phép tính, cùng thứ tự dòng như khi gộp xong mới tính) và chỉ
-        # giữ 5 cột numpy: gộp 8 cột × ~45 ngày rồi pd.concat từng cần >12 GB, hết RAM ở máy 16 GB (13/12/2026, 91 triệu dòng).
-        g = g[g['w_tong'] > 0]
-        phan.append({'khung': g['khung'].to_numpy(), 'doan': g['doan'].to_numpy(),
-                     'ty_le_dong': (g['w_dong'] / g['w_tong']).to_numpy(),
-                     'r': np.where(g['w'] > 0, g['rw'] / g['w'].where(g['w'] > 0), np.nan),
-                     'kmh': np.where(g['km'] > 0, g['kw'] / g['km'].where(g['km'] > 0), np.nan)})
-        del s, g
-    g = {}
-    for c in ('khung', 'doan', 'ty_le_dong', 'r', 'kmh'):          # gộp từng cột, bỏ phần lẻ ngay cho nhẹ RAM
-        g[c] = np.concatenate([x.pop(c) for x in phan])
-    del phan
+    # ── Silver TomTom -> (khung 15 phút × đoạn), gom riêng từng ngày (gom_ngay) rồi ghép ──
     bo_loi = bat_bo_loi()
+    phan = [gom_ngay(tep, dai_canh, doan_cua, bo_loi)
+            for tep in sorted(glob.glob(os.path.join(BAC, 'tomtom_canh', '*.parquet')))]
     if bo_loi:
-        loi = trong_khoang_da_biet(g['khung'])
-        g['r'][loi] = np.nan
-        g['kmh'][loi] = np.nan
-        print(f'BO_LOI_NGUON: {loi.sum():,} dong (luot 5 phut x doan) trong {len(LOI_NGUON)} khoang loi nguon -> r, kmh = NaN')
-    co_du_lieu = np.unique(g['doan'])                               # đã sắp xếp
+        print(f'BO_LOI_NGUON: {sum(int(x["so_loi"]) for x in phan):,} dong (luot 5 phut x doan) trong {len(LOI_NGUON)} khoang loi '
+              'nguon -> r, kmh = NaN')
+    co_du_lieu = np.unique(np.concatenate([x['doan'] for x in phan]))  # đã sắp xếp
     N = len(co_du_lieu)
     vi_tri = pd.Series(np.arange(N), index=co_du_lieu)
 
-    ngay0 = pd.Timestamp(g['khung'].min()).normalize()
-    ngay1 = pd.Timestamp(g['khung'].max()).normalize()
+    ngay0 = min(pd.Timestamp(str(x['ngay'])) for x in phan)
+    ngay1 = max(pd.Timestamp(str(x['ngay'])) for x in phan)
     so_ngay = (ngay1 - ngay0).days + 1
     T = so_ngay * K
     moc = pd.date_range(ngay0, periods=T, freq='15min')
-    ti = (g.pop('khung') - ngay0.to_datetime64()) // np.timedelta64(15, 'm')
-    ni = np.searchsorted(co_du_lieu, g.pop('doan'))
-
-    # ── Ma trận (khung 15 phút × đoạn): TB các lần chụp 5 phút trong khung ──
-    def ma_tran(gt, khong_co=np.nan):
-        tong = np.zeros((T, N)); dem = np.zeros((T, N))
-        np.add.at(tong, (ti, ni), np.nan_to_num(gt))
-        np.add.at(dem, (ti, ni), ~np.isnan(gt))
-        with np.errstate(invalid='ignore'):
-            return np.where(dem > 0, tong / np.maximum(dem, 1), khong_co).astype(np.float32), dem
-    R, n_chup = ma_tran(g['r'])
-    KMH, _ = ma_tran(g['kmh'])
-    DONG, _ = ma_tran(g['ty_le_dong'])
+    R, KMH, DONG = (np.full((T, N), np.nan, np.float32) for _ in range(3))
+    n_chup = np.zeros((T, N), np.uint8)
+    for x in phan:
+        a = (pd.Timestamp(str(x['ngay'])) - ngay0).days * K
+        cot = np.searchsorted(co_du_lieu, x['doan'])
+        for M, c in ((R, 'r'), (KMH, 'kmh'), (DONG, 'ty_le_dong'), (n_chup, 'n_chup')):
+            M[a:a + K, cot] = x[c]
+    del phan
     DONG = np.nan_to_num(DONG)
 
     def lui(M, k):
@@ -235,7 +263,7 @@ def main():
         ngay = moc[a].date()
         cot_doc = {
             'khung': np.repeat(moc[sl].to_numpy(), N), 'doan': np.tile(co_du_lieu, K).astype(np.int32),
-            'r': R[sl].ravel(), 'kmh': KMH[sl].ravel(), 'n_chup': n_chup[sl].ravel().astype(np.uint8),
+            'r': R[sl].ravel(), 'kmh': KMH[sl].ravel(), 'n_chup': n_chup[sl].ravel(),
             'r_tru_1': lui(R, 1)[sl].ravel(), 'r_tru_2': lui(R, 2)[sl].ravel(), 'r_tru_4': lui(R, 4)[sl].ravel(),
             'r_tb_1h': r_tb[sl].ravel(), 'r_sd_1h': r_sd[sl].ravel(),
             'r_hom_qua': lui(R, K)[sl].ravel() if T > K else np.full((b - a) * N, np.nan, np.float32),

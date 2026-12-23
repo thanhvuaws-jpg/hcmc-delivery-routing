@@ -3187,3 +3187,243 @@ Người dùng 26/11: "tiếp tục làm đi" (sau khi đồng ý: viết sẵn 
   - Hồ sơ tốc độ API tính lại xong. API / máy ảo vẫn tắt (người dùng bảo tắt hết).
   - Ghi nhận: lượt lỗi trả 7.533 đoạn (như 01/12), ngày thường từ 08/12 ~7.265 (03 → 07/12 ~7.340). Đoạn giảm ~1% từ 08/12
     chưa rõ nguyên nhân, chưa ảnh hưởng gì; xem lại khi train cuối.
+
+## QĐ-073 — Đợt cải tiến mô hình tới ngưỡng: luật thử, luật chọn, luật dừng (ghi 23/12/2026 04:28, TRƯỚC khi chạy)
+
+- Người dùng 23/12: giao toàn quyền, làm liên tục "test rồi check rồi fix" tới khi mô hình đi ngang; dùng các thuật toán
+  mạnh nhất, tham khảo nguồn trên Internet; mỗi thay đổi, mỗi số đều ghi lại; sau đó tối ưu hệ thống và giao diện. Trợ lý
+  luật để sau. Thiếu dữ liệu thì báo, chờ đầu tháng 1.
+- **Mốc xuất phát** (cấu hình chốt QĐ-053 → 056, tuần 03/12 → 08/12): 5,273 / 5,795 / 5,897; LS 6,489 / 6,494 / 6,507;
+  thấp hơn LS 18,74 / 10,76 / 9,37%.
+- **Hai fold để thử và chọn (đều đã thấy, số chọn là lạc quan):**
+  - A: học 29/10 → 26/11 19:45, chấm 27/11 00:00 → 02/12 23:45.
+  - B: học 29/10 → 02/12 19:45, chấm 03/12 00:00 → 08/12 23:45.
+- **Luật nhận một thay đổi:** MAE trung bình hai fold giảm ≥ 0,1% ở tầm đó VÀ không fold nào tăng. Thử nhanh trên mẫu dòng
+  được, nhưng số ghi vào bảng chính phải chấm trên bộ ô chặt đầy đủ.
+- **Fold xác nhận C (chưa ai nhìn): 14/12 → 20/12, 7 ngày trọn.** Chỉ chấm MỘT lần với cấu hình cuối, có QĐ đăng ký riêng.
+  Trong lúc thử, mọi script cắt dữ liệu ở 08/12 23:45 (`Kho(cuoi=...)`), không in MAE nào sau mốc đó.
+- **Lần chấm cuối** vẫn là một tuần mới của 01/2027, như QĐ-053.
+- **Luật dừng ("đi ngang"):** ba hướng khác nhau liên tiếp, mỗi hướng giảm < 0,2% ở cả 3 tầm thì coi là tới ngưỡng của dữ
+  liệu hiện có. Kèm bằng chứng: đường cong học theo số tuần và sai số không giảm được ước từ nhiễu đo.
+- **Mốc phụ khắt khe hơn, báo kèm:** LS và hồ sơ CẬP NHẬT tới lúc dự báo (mô hình mới có thể dùng dữ liệu của những ngày
+  vừa qua, nên mốc cũng phải được dùng). Tiêu chí ≥ 10% vẫn tính so với LS đóng băng như đã đặt.
+- **Các hướng, theo thứ tự:**
+  1. LightGBM thay HistGradientBoosting trên cùng đặc trưng (nhẹ bộ nhớ, nhiều cách điều chuẩn hơn).
+  2. Hồ sơ tốt hơn: làm mượt theo giờ, trung vị, trộn theo thứ với NT/CT, cập nhật theo ngày.
+  3. Độ lệch hiện tại theo không gian (lân cận 1–3 bước, vùng, loại đường) và theo ngày (hôm nay lệch bao nhiêu).
+  4. Lượt chụp 5 phút cuối trong khung.
+  5. Mạng STID (định danh không gian – thời gian) trên GPU, rồi ghép với GBM.
+  6. Mô hình nền có sẵn (Chronos) làm mốc tham khảo ngoài.
+- **Hạ tầng mới:** `mo_hinh/kho.py` (ma trận khung × đoạn; tự kiểm khớp số ô, LS, hồ sơ của QĐ-052). LightGBM / XGBoost /
+  numba cài từ PyPI vào môi trường riêng ngoài repo, không đổi Python đang chạy API.
+- Phương án đã bỏ: chọn thẳng trên 14 → 20/12 (mất luôn tuần sạch duy nhất trước tháng 1); đổi tiêu chí sang mốc khác.
+
+## QĐ-074 — A* biên dịch bằng numba cho bộ tìm đường (23/12/2026)
+
+- Lý do: người dùng cuối cần tuyến trả về nhanh. Vòng lặp A* bằng Python là phần tốn thời gian nhất của một lượt hỏi tuyến.
+- Làm: `dinh_tuyen/a_sao.py` — cùng thuật toán, cùng thứ tự xét, cùng phép tính số thực với `tim_duong.BanDo.tim`; dữ liệu đổi
+  sang mảng CSR, luật cấm rẽ / quay đầu / rẽ trái tính sẵn cho từng cặp cạnh. `ba_phuong_an.py` dùng nó khi máy có numba, không
+  có thì tự chạy vòng lặp cũ. Kết quả trả ra ngoài không đổi định dạng.
+- Điều kiện nhận: phải ra ĐÚNG như bản Python, không phải "gần giống". `kiem_thu/test_a_sao.py` so từng cạnh, chi phí, giây, số
+  trạng thái đã xét trên đồ thị thật: 3 phương án × 3 bối cảnh (3h; 8h; 17h mưa 8 mm) × 12 cặp, dự báo theo khe + đường đóng +
+  xe đang chạy × 6 cặp, tuyến thay thế × 4 cặp. Qua cả 5 bài (23/12 04:47).
+- Tốc độ: đo riêng khi máy rảnh, ghi ở `note/CAI_TIEN_MO_HINH.md`.
+- Phương án đã bỏ: CCH / contraction hierarchies (nhanh hơn nữa nhưng phải viết lại luật cấm rẽ và chi phí theo thời điểm; để
+  dành nếu A* biên dịch chưa đủ nhanh); viết C++ (thêm bước biên dịch cho máy demo).
+
+## QĐ-075 — Dự báo trực tiếp mỗi 5 phút, đưa xuống từng cạnh cho bộ tìm đường (ghi 23/12/2026 07:48, TRƯỚC khi chấm tuyến)
+
+**Bối cảnh.** QĐ-027 (13/11): dự báo của đoạn dùng thẳng cho mọi cạnh, tuyến nhanh hơn 0,13–0,15% (CI chứa 0), giờ đến không đúng hơn. Từ đó tới nay
+sai số dự báo giảm (15 phút 5,273 → 4,82) và có cách đưa xuống cạnh giữ nét riêng của từng cạnh (`note/CAI_TIEN_MO_HINH.md` mục 19).
+
+**Làm.** `he_thong/du_bao_song.py` + `mo_hinh/truc_tiep.py`: mỗi lượt chụp 5 phút tính lại dự báo từ ba lượt gần nhất.
+`dinh_tuyen/du_bao_canh.py`: r cạnh = dự báo đoạn + S + λ × (TB 3 lượt cạnh − r đoạn − S), λ = 0,6 / 0,3 / 0,2 / 0,2 theo khe 15 phút, S từ 14 ngày trước.
+
+**Cách chấm, đăng ký trước.**
+- `danh_gia/cham_tuyen_that.py --diem=zenodo --ho-so-bo-ngay --du-bao=song:<mô hình>`: 90 cặp điểm giao hàng × 10 giờ đi mỗi ngày.
+- Ngày chấm: 27/11, 30/11, 02/12 (mô hình học tới 26/11) và 03/12, 05/12, 07/12, 08/12 (mô hình học tới 02/12). KHÔNG chấm 28/11, 01/12, 04/12, 06/12 vì λ
+  chọn trên bốn ngày đó.
+- So: F với C (nhanh nhất), G với D (tối ưu), tổng thời gian thật; sai TB của giờ đến dự kiến F với C. CI 95% bootstrap theo cặp điểm.
+- Dùng cho app nếu cận dưới CI của G so với D > 0, hoặc giờ đến đúng hơn rõ (CI không chứa 0) mà tuyến không chậm đi. Không đạt thì ghi "không giúp" và
+  app giữ cách cũ. Không dò lại λ theo kết quả tuyến.
+
+**Phương án bỏ.** Hồi quy tự do ở mức cạnh (đoán thấp quá, sai thời gian 18–23%); giữ nguyên lượt chụp cho 15 phút đầu (sai 15–19% so với 12–16%).
+
+**KẾT QUẢ (23/12/2026 08:53, 6.300 chuyến, 90 cặp điểm × 10 giờ × 7 ngày; `danh_gia/ket_qua/tong_hop_du_bao_song.json`):**
+
+| So sánh | Nhanh hơn (tổng thời gian) | CI 95% |
+| --- | --- | --- |
+| **G với D (tối ưu có / không dự báo)** | **0,475%** (~6,2 giây một chuyến) | **0,265 – 0,688** |
+| F với C (nhanh nhất có / không dự báo) | 0,409% | 0,233 – 0,585 |
+| H với D (biết trước tương lai: trần) | 2,155% | 1,863 – 2,454 |
+| E với D (tính lại dọc đường, không dự báo) | 1,398% | 1,156 – 1,648 |
+| G với A (ngắn nhất) | 11,68% | 10,04 – 13,35 |
+
+- Cả 7 ngày G đều nhanh hơn D (0,28 – 0,87%); dự báo lấy được 22% phần có thể lấy (CI 13 – 30%). Riêng giờ đi 18:00 chậm hơn 0,31%.
+- **Giờ đến KHÔNG đúng hơn:** sai TB C 0,788 → F 0,797 phút, chênh +0,010 (CI −0,035 … +0,052). Số "0,82 → 0,77" của riêng ngày 03/12 không lặp lại ở các ngày khác.
+- Nhân hệ số giờ đến đang dùng trong app (học tháng 11 cho C, QĐ-029): C 0,712, F 0,761 phút, **F kém hơn rõ** (+0,049, CI +0,017 … +0,080).
+
+**Kết luận:** ĐẠT theo điều kiện thứ nhất (cận dưới CI của G so với D > 0). CHƯA bật trong app: hệ số giờ đến cũ làm giờ báo cho người dùng kém đi → QĐ-078.
+
+## QĐ-076 — API tìm đường: hết đọc lại tệp thừa; đường đóng bít hết lối thì vẫn chỉ đường (23/12/2026)
+
+**Đo trước khi sửa** (25 cặp ngẫu nhiên trong vùng, lượt chụp mới nhất, máy đang học mô hình): 3 phương án trung vị 145–189 ms. Phần tìm đường (A*) chỉ
+24 ms; 40 ms là đọc lại cả tệp ngày hai lần mỗi yêu cầu chỉ để biết có những lượt chụp nào, 29 ms cộng `Timestamp` cho từng cạnh, 18 ms quét 170 nghìn
+nút tìm nút gần nhất, 17 ms đọc parquet "thực tế", ~20 ms lọc sự cố.
+
+**Sửa** (`he_thong/api/dich_vu.py`, `dinh_tuyen/tim_duong.py`): nhớ danh sách lượt chụp theo (tệp, giờ sửa tệp); chạy lại tuyến bằng số thực; cây k-d cho
+nút gần nhất; "thực tế" lấy từ lượt chụp đã nằm trong bộ nhớ khi có ≤ 3 lượt; chỉ xét sự cố có cạnh nằm trên tuyến.
+
+| | Trước | Sau |
+| --- | --- | --- |
+| 3 phương án, trung vị / p95 | 189 / 284 ms | **57 / 136 ms** |
+| Tuyến thay thế | 225 / 417 ms | **103 / 264 ms** |
+
+80 yêu cầu (5 thời điểm, có cả lượt mới nhất và 23:30) trả JSON **giống hệt** bản cũ; nút gần nhất giống 1.500/1.500 điểm.
+
+**Đường đóng bít hết lối.** Hẻm chỉ có một đầu ra mà đầu đó bị báo đóng thì trước đây API trả "không tìm được đường" (gặp 1 lần ở hẻm 337 Trường Chinh, 0/400
+cặp ngẫu nhiên khác). Nay chỉ trong trường hợp đó mới cho đi qua đoạn đóng, tính chậm 20 lần, kèm `qua_duong_dong: true` và cảnh báo sẵn có. Mọi cặp còn lối
+khác vẫn cấm tuyệt đối đường đóng như cũ. Bỏ: phạt thay cho cấm ở mọi trường hợp (đổi tuyến của người khác mà không có bằng chứng tốt hơn).
+
+Test: `kiem_thu/test_api_tuyen.py` (4 test, gồm cả nhánh dự báo trực tiếp của `/du_bao`). Thêm `scipy` vào `requirements.txt`.
+
+## QĐ-077 — App: khối nhà 3D khi dẫn đường, hỏi lần chụp mới mỗi phút (23/12/2026)
+
+- **Nhà 3D** (`giao_dien/LopBanDo.kt`): lớp `fill-extrusion` lấy chiều cao `render_height` có sẵn trong nền OpenFreeMap đang dùng, không thêm nguồn dữ liệu. Chỉ bật
+  lúc dẫn đường và camera bám xe (nghiêng 50°), nằm dưới mọi lớp đường nên không che tuyến. Bỏ: bật ở trang chủ (camera nhìn thẳng xuống, tốn GPU mà không thấy gì).
+- **Cập nhật** (`MoHinhManHinh.kt`): hỏi `/api/thong-tin` mỗi 60 giây thay vì 5 phút (vài trăm byte), chỉ tải lớp kẹt khi có lần chụp mới. Trước đây dữ liệu trên màn
+  hình có thể trễ thêm tới 5 phút sau khi máy chủ đã có.
+- **Dự báo** (`dich_vu.py` `/du-bao`): lượt chụp mới chưa có dự báo trực tiếp thì dùng tạm của một hai lượt trước, `khung_dich` ghi đúng giờ của nó.
+
+**Tình trạng:** đang biên dịch; chưa chạy thử trên máy ảo. Chưa đo tốn GPU / pin của lớp nhà 3D.
+
+## QĐ-078 — Trước khi bật dự báo cho tuyến: học lại hệ số giờ đến, thử tính lại dọc đường có dự báo (ghi 23/12/2026 08:54, TRƯỚC khi chạy)
+
+**Vì sao.** (1) QĐ-075 đạt về thời gian đi nhưng hệ số giờ đến cũ không hợp với tuyến có dự báo. (2) App vốn tính lại tuyến mỗi khi có lượt chụp mới (phương án E, đã
+nhanh hơn D 1,4%), nên câu hỏi đúng với app là: dự báo còn thêm gì KHI ĐÃ tính lại dọc đường? QĐ-075 chưa trả lời câu này. Điều kiện dưới đây thêm sau khi đã thấy
+kết quả QĐ-075, theo hướng CHẶT hơn, không nới.
+
+**Làm.**
+- `cham_tuyen_that.py` thêm phương án **I**: xuất phát bằng G, mỗi lượt chụp mới tính lại với dự báo của lượt đó, cùng ngưỡng 60 giây như E.
+- Chạy lại 7 ngày của QĐ-075 (cột A–H phải ra y như cũ) và thêm 4 ngày 28/11, 01/12 (`song_A`), 04/12, 06/12 (`song_B`).
+- Hệ số giờ đến theo giờ đi, cùng công thức QĐ-029, học trên **4 ngày thêm**, riêng cho C và F; chấm trên 7 ngày kia. (λ của bước đưa xuống cạnh cũng chọn trên 4 ngày này, 4 tham số.)
+
+**Luật quyết, chấm trên 7 ngày:**
+1. **Giờ đến:** sai TB của F × hệ số mới so với C × hệ số app đang dùng. Cận dưới CI của (F − C) ≤ 0 thì qua (không kém hơn rõ).
+2. **Tuyến:** I so với E. Cận trên CI < 0 (I chậm hơn rõ) thì KHÔNG bật dù QĐ-075 đạt. CI chứa 0: bật, và ghi thẳng là "không thêm gì khi đã tính lại dọc đường".
+   Cận dưới > 0: bật, ghi là có ích cả khi tính lại.
+3. Bật khi qua cả hai. Không dò lại λ, ngưỡng hay số khe theo kết quả này.
+
+
+**KẾT QUẢ (23/12/2026 10:10; `danh_gia/tong_hop_qd078.py` → `ket_qua/tong_hop_qd078.json`).** Chấm lại 7 ngày ra y như QĐ-075 (6.300/6.300 chuyến, lệch lớn nhất 4·10⁻⁶ phút).
+
+1. **Giờ đến: qua.** F × hệ số mới 0,715 phút, C × hệ số app 0,712: chênh +0,003 (CI −0,032 … +0,036). Hệ số mới học cho C lại hơi kém hệ số đang dùng (0,720), nên giữ
+   nguyên hệ số trong app.
+2. **Tuyến: KHÔNG qua.** I chậm hơn E **0,724%** (CI −0,903 … −0,545), cả 7 ngày đều chậm hơn (0,34 – 1,08%).
+
+| So với D (tối ưu, không tính lại, không dự báo) | Nhanh hơn | CI 95% |
+| --- | --- | --- |
+| G: có dự báo, không tính lại | 0,475% | 0,255 – 0,685 |
+| **E: tính lại mỗi lượt chụp, không dự báo (app đang làm)** | **1,398%** | 1,157 – 1,638 |
+| I: tính lại mỗi lượt chụp, có dự báo | 0,684% | 0,450 – 0,897 |
+
+**Quyết định: KHÔNG bật dự báo cho tuyến** (`DU_BAO_CHO_TUYEN = False`). Dự báo vẫn dùng cho lớp bản đồ 15 / 30 / 60 phút.
+
+**Vì sao I kém E** (đã kiểm mã: 6.052/6.052 chuyến I không đổi tuyến trùng khít G). I đổi tuyến ở 3,9% số chuyến, E ở 26,9%, mỗi lần đổi của E lời 52 giây. Sai thời gian qua cạnh theo
+số phút kể từ lượt chụp (2 ngày 01/12 và 04/12, không thuộc ngày chấm):
+
+| Phút | 0–5 | 5–10 | 10–15 | 15–20 | 20–25 | 25–30 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Giữ nguyên lượt chụp | **0,0%** | 15,6% | 20,8% | 23,7% | 25,6% | 27,3% |
+| Dự báo xuống cạnh | 12,9% | 16,3% | 18,0% | 19,4% | 19,7% | 20,2% |
+
+**Hạn chế của thước đo (phải nêu trong báo cáo):** "tốc độ thật" trong 5 phút sau lượt chụp k được lấy bằng CHÍNH lượt chụp k, tức đúng thứ bộ tìm đường đang biết, nên cách giữ nguyên lượt chụp
+được sai số 0 ở 5 phút đầu. C, D và nhất là E (tính lại mỗi 5 phút) được lợi từ điều này; phần lời 1,4% của E có thể lạc quan. → QĐ-079.
+
+## QĐ-079 — Đo độ nhạy: "tốc độ thật" không trùng lượt chụp đang biết (ghi 23/12/2026 10:11, TRƯỚC khi chạy)
+
+- `cham_tuyen_that.py --that=giua`: giây qua cạnh trong khoảng giữa lượt k và k + 1 lấy TB của hai lượt (cạnh chỉ có một lượt đo thì dùng lượt đó). Chạy 7 ngày của QĐ-075, giữ nguyên mọi thứ khác.
+- Báo lại E với D, G với D, I với E, D với A kèm CI, cạnh số theo thước đo cũ.
+- **Kết quả này KHÔNG dùng để lật QĐ-078**: cùng 7 ngày đã xem. Nếu I hết kém E thì chỉ được ghi là giả thuyết; muốn bật phải đăng ký riêng và chấm trên ngày mới của 01/2027.
+- Giả thuyết để dành cho lần đó: khe 0–5 phút giữ nguyên lượt chụp, từ phút 5 mới dùng dự báo.
+
+**Kết quả (23/12/2026, chấm 12:25 → 13:15; 6.300 chuyến, tuyến A, B, C, D, F, G của cả 7 ngày trùng khít lần chấm cũ nên hai cột chỉ khác nhau ở thước đo):**
+
+| So sánh (dương = cách đứng trước nhanh hơn) | Thước cũ (QĐ-078) | Thước "giữa hai lượt" | CI 95% thước mới |
+| --- | --- | --- | --- |
+| I với E: tính lại có dự báo so với không dự báo | −0,72% | **−0,29%** | −0,46 … −0,11 |
+| E với D: tính lại mỗi 5 phút | +1,40% | **+1,25%** | 1,02 … 1,48 |
+| G với D: có dự báo, không tính lại | +0,48% | +0,78% | 0,55 … 1,00 |
+| I với D | +0,68% | +0,97% | 0,74 … 1,19 |
+| H với D: biết trước tương lai (trần) | +2,16% | +2,61% | 2,29 … 2,93 |
+| D với A: tối ưu lúc đi so với ngắn nhất | (11,26%, QĐ-075) | +10,90% | 9,13 … 12,69 |
+| E với A: cách app đang dùng so với ngắn nhất | — | **+12,01%** | 10,20 … 13,88 |
+
+- Thước cũ đúng là có lợi cho E như đã ngờ: phần thua của I giảm hơn một nửa. Nhưng **I vẫn chậm hơn E, CI không chứa 0 → QĐ-078 giữ nguyên**, app tiếp tục tính lại theo lượt chụp mới, không dùng dự báo để chọn đường.
+- Báo cáo nên dùng cặp số này: phần lời của việc tính lại dọc đường là 1,25 – 1,40% tùy thước đo.
+
+
+## QĐ-080 — Chấm MỘT LẦN tuần giữ kín 14/12 → 20/12 (ghi 23/12/2026 10:37, TRƯỚC khi mở tuần này; lúc ghi fold A của "đường trống hẳn" chưa có số)
+
+**Cấu hình chốt:** XGBoost `song` (đặc trưng RAT_GON, 511 lá, 400 / 250 / 150 cây, 7 triệu dòng mỗi tầm; QĐ-073) + mô hình phân loại "đường trống hẳn" (P > 0,5 → dự báo r = 1).
+Phần phân loại chỉ được giữ nếu qua luật QĐ-073 trên fold A + B (TB giảm ≥ 0,1% VÀ không fold nào tệ hơn) ở từng tầm; tầm nào trượt thì tầm đó dùng `song` không.
+
+**Cách chấm** (`mo_hinh/cham_fold_c.py --mo_kin`, tự từ chối chạy lần hai):
+1. **Chính:** học tới 13/12 19:45, chấm đủ ô chặt 14/12 00:00 → 20/12 23:45, so với LS đóng băng cùng mốc. Tiêu chí của đề tài: thấp hơn ≥ 10% ở **cả ba** tầm.
+2. **So với cấu hình chốt 11/12 (QĐ-061):** cả hai cùng học tới 02/12 19:45, cùng ô.
+3. **Mốc khắt khe hơn:** hồ sơ theo thứ, hồ sơ ngày thường / cuối tuần và hồ sơ trung vị, đều CẬP NHẬT tới hôm trước.
+Báo hết kể cả khi xấu: MAE, từng ngày, CI 95% rút theo ngày (7 ngày nên khoảng này rộng, chỉ để tham khảo).
+
+**Trước khi mở:** tập dượt đúng mã này trên 03/12 → 08/12 (`--thu`), phải ra lại số đã báo của `song_B`, của cấu hình 11/12 và của LS (lệch < 0,0016).
+**Sau khi mở:** không chỉnh đặc trưng, tham số, ngưỡng theo tuần này. Muốn đổi gì phải có tuần mới (01/2027).
+
+
+**KẾT QUẢ (23/12/2026 11:27 → 11:33, chấm một lần; `mo_hinh/ket_qua/cai_tien/fold_c.json`).** Tập dượt khớp hết trước khi mở (11:00). Phần phân loại qua luật ở cả ba tầm (CAI_TIEN mục 25) nên có trong cấu hình.
+
+**ĐẠT tiêu chí ≥ 10% ở cả ba tầm.** 14/12 → 20/12, 4,74 / 4,73 / 4,71 triệu ô:
+
+| MAE (điểm %) | 15 phút | 30 phút | 60 phút |
+| --- | --- | --- | --- |
+| **Học tới 13/12** | | | |
+| LS đóng băng | 6,307 | 6,309 | 6,319 |
+| **Cấu hình cuối (`song_C`)** | **4,737** | **5,498** | **5,600** |
+| **Thấp hơn LS** (CI 95% theo ngày) | **24,9%** (24,3 – 25,6) | **12,8%** (12,1 – 13,7) | **11,4%** (10,5 – 12,3) |
+| Thấp hơn hồ sơ theo thứ, cập nhật | 24,8% | 12,7% | 11,3% |
+| Thấp hơn hồ sơ ngày thường / cuối tuần, cập nhật | 23,8% | 11,6% | 10,1% |
+| Thấp hơn hồ sơ trung vị, cập nhật (5,745 / 5,748 / 5,759) | 17,5% | 4,3% | 2,8% (2,1 – 3,5) |
+| **Cùng học tới 02/12 (mô hình cũ 12 – 18 ngày)** | | | |
+| LS đóng băng | 6,487 | 6,491 | 6,503 |
+| Cấu hình chốt 11/12 | 5,251 (19,1%) | 5,777 (11,0%) | 5,874 (**9,7%**) |
+| Cấu hình cuối (`song_B`) | 4,749 (26,8%) | 5,514 (15,1%) | 5,621 (13,6%) |
+| **Cấu hình cuối thấp hơn cấu hình 11/12** | **9,6%** (9,3 – 9,9) | **4,6%** (4,2 – 4,9) | **4,3%** (3,8 – 4,8) |
+
+- Cả 7 ngày đều tốt hơn LS ở cả ba tầm. Thấp hơn LS theo từng ngày T2 → CN: 15 phút 23,8 – 26,6%; 30 phút 11,5 – 14,8%; 60 phút 10,6 / 13,5 / 11,3 / 12,2 / **9,9** / 10,3 / 11,9%.
+  Tức là 60 phút đạt 10% khi gộp cả tuần nhưng thứ Sáu 18/12 hụt 0,1 điểm. Báo cáo phải nói rõ, đừng viết "ngày nào cũng đạt".
+- Hình: `danh_gia/ve_dot_cai_tien.py` → `danh_gia/ket_qua/hinh_dot_2312/`.
+- Phần "đường trống hẳn" lời thêm 0,14 / 0,12 / 0,12% trên tuần kín (dự tính 0,17 / 0,15 / 0,11%): không phải ăn may.
+- Học thêm 11 ngày (02/12 → 13/12) chỉ lời 0,25 / 0,29 / 0,36%: học lại vài tuần một lần là đủ.
+- Khoảng CI chỉ dựa trên 7 ngày, không có ngày lễ. Trước Tết phải kiểm lại.
+
+
+## QĐ-081 — Giao diện: nút 3D ở trang chủ, khay dẫn đường gọn lại (23/12/2026 11:51)
+
+- **Nút 3D** ở trang chủ, mặc định TẮT: bấm thì nghiêng 50° và phóng tới mức 16 để thấy khối nhà, bấm lại thì nhìn thẳng. Lý do: người dùng muốn "đẹp 3D", nhưng bản đồ kẹt xe nhìn
+  thẳng dễ đọc hơn và nhẹ máy hơn, nên để người dùng tự chọn. Chọn điểm đến thì tự về nhìn thẳng để thấy cả tuyến.
+- **Khay dẫn đường GPS:** bình thường chỉ còn một dòng ("Kẹt xe lúc … · tự tìm đường mới khi bạn rẽ khác"). Hộp giải thích chỉ hiện khi mất GPS hoặc đang kiểm tra lại. Người đang lái không đọc được
+  hai câu dài. Chế độ xe ảo (demo) giữ nguyên hộp giải thích.
+- **Trợ năng:** nút tròn chỉ có hình nay có tên cho trình đọc màn hình ("Về vị trí của tôi", "Xem cả tuyến", "Tài khoản"), cỡ 48 dp.
+- **Câu sai số** ở khay dự báo: "Kiểm với tốc độ thật tuần 14–20/12: dự báo lệch trung bình 4,7 điểm % ở 15 phút, 5,6 điểm % ở 60 phút" (QĐ-080), thay số cũ 13–26/11.
+
+**Bổ sung sau khi chạy thử trên máy ảo (23/12/2026 13:27 → 13:47):**
+
+- **Canh bản đồ vào phần còn hở:** app đo mép thẻ phía trên và mép khay phía dưới rồi canh tâm nhìn, khung tuyến và phần đếm "km đường trong khung nhìn" theo phần không bị che.
+  Trước đó dùng số cố định 190 / 470 dp nên có dòng mưa là điểm đến bị thẻ che, chấm vị trí ở trang chủ bị khay che nửa.
+- **Giờ đến tính từ BÂY GIỜ** khi đi "mới nhất" (trước tính từ lần chụp kẹt xe, thường cũ 5 – 10 phút nên báo đến sớm hơn thật). Chạy lại lúc khác thì vẫn tính từ lúc đó.
+- **"Vị trí của tôi" ở ô Đi từ đâu** nay đổi điểm đi thật; trước đó nếu đã tự chọn điểm đi thì bấm không ăn.
+- **Câu hỏi đổi tuyến:** luật giữ nguyên QĐ-013 (đỡ ≥ 60 giây CHI PHÍ, gồm phạt rẽ trái và ngập). Bỏ câu "Chỉ báo khi đỡ được từ 1 phút trở lên" vì sai: có lần chỉ nhanh hơn 36 giây.
+  Đường mới không nhanh hơn thì tiêu đề là "Có đường dễ đi hơn".
+- **Báo lỗi mạng** không còn in địa chỉ máy chủ hay chữ "API" ra màn hình (lên VPS thì đó là IP).
+- Chữ gọn lại: không mưa thì bỏ dòng ghi chú mưa; không kẹt thì ghi "Không có đoạn kẹt"; thoát chọn tuyến thì bản đồ về chỗ mình đứng, mức phóng 14,5.
+- Đo trên máy ảo: dẫn đường 3D 1,24% khung hình trễ (trung vị 5 ms, p99 18 ms), nhìn tổng quan 0,59%, app dùng ~225 MB RAM. Máy ảo, chưa phải điện thoại thật.
+- Có lượt chụp mới thì màn hình tự đổi trong khoảng 1 phút (13:20 → 13:25, không bấm gì).
+- Ảnh: `danh_gia/ket_qua/hinh_dot_2312/app/` (không lên git vì có số liệu TomTom).

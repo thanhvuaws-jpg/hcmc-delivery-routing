@@ -109,8 +109,11 @@ async def vong_doi(_app):
     global dv, kho_tk
     dv = DichVu()
     kho_tk = KhoTaiKhoan()
+    dung = threading.Event()
+    threading.Thread(target=dv.giu_nong, args=(dung,), daemon=True).start()
     print('San sang.', flush=True)
     yield
+    dung.set()
 
 
 _tai_lieu = {} if not MAT_KHAU else {'docs_url': None, 'redoc_url': None, 'openapi_url': None}

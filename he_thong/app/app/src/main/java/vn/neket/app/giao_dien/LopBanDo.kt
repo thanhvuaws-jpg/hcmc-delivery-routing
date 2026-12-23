@@ -2,6 +2,8 @@ package vn.neket.app.giao_dien
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.PointF
+import android.os.SystemClock
 import androidx.core.content.res.ResourcesCompat
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -19,6 +21,7 @@ import org.maplibre.android.style.expressions.Expression.step
 import org.maplibre.android.style.expressions.Expression.stop
 import org.maplibre.android.style.expressions.Expression.zoom
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillExtrusionLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.layers.PropertyFactory.circlePitchAlignment
@@ -34,6 +37,11 @@ import org.maplibre.android.style.layers.PropertyFactory.circleColor
 import org.maplibre.android.style.layers.PropertyFactory.backgroundColor
 import org.maplibre.android.style.layers.PropertyFactory.fillColor
 import org.maplibre.android.style.layers.PropertyFactory.fillOutlineColor
+import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionBase
+import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionColor
+import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionHeight
+import org.maplibre.android.style.layers.PropertyFactory.fillExtrusionOpacity
+import org.maplibre.android.style.layers.PropertyFactory.visibility
 import org.maplibre.android.style.layers.PropertyFactory.textColor
 import org.maplibre.android.style.layers.PropertyFactory.textHaloColor
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
@@ -74,8 +82,15 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style, ctx: Cont
     private var cbPhuongAn: Pair<String, String> = RONG to RONG
     private var dangDan = false
     private val lopKet: LineLayer
+    // Khối nhà 3D (QĐ-077): chỉ bật khi dẫn đường, lúc camera nghiêng. Nằm DƯỚI mọi lớp đường nên không che tuyến.
+    private val nha3d = FillExtrusionLayer("nha-3d", "omt").apply {
+        sourceLayer = "building"; minZoom = 15f
+        setProperties(fillExtrusionColor(NHA_SANG), fillExtrusionOpacity(0.72f), fillExtrusionHeight(get("render_height")),
+            fillExtrusionBase(get("render_min_height")), visibility(Property.NONE))
+    }
 
     init {
+        style.addLayerBelow(nha3d, "ten-duong")
         style.addSource(nguonKet)
         style.addSource(nguonTuyenKhac)
         style.addSource(nguonTuyenChon)
@@ -186,6 +201,38 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style, ctx: Cont
 
     private fun hienCanhBao(g: Pair<String, String>) { nguonCb.setGeoJson(g.first); nguonCbGhim.setGeoJson(g.second) }
 
+    /** Bật / tắt khối nhà 3D; tắt thì trở lại hình nhà phẳng của nền. */
+    fun dat3d(bat: Boolean) {
+        nha3d.setProperties(visibility(if (bat) Property.VISIBLE else Property.NONE))
+        style.getLayer("nha")?.setProperties(visibility(if (bat) Property.NONE else Property.VISIBLE))
+    }
+
+    private var dem = doubleArrayOf(0.0, 0.0, 0.0, 0.0)              // khoảng bản đồ bị thẻ / khay che ở trang chủ (trái, trên, phải, dưới)
+    private var dangBay: Triple<LatLng, Double, Long>? = null         // đích, mức phóng và lúc xuất phát của lần bay gần nhất
+
+    /**
+     * Camera trang chủ: tâm nhìn nằm giữa phần bản đồ còn hở (tren / duoi px bị che). Nút 3D: nghiêng và phóng tới mức thấy khối nhà
+     * (nhà chỉ có từ mức 15); tắt thì nhìn thẳng lại. Gọi lại giữa lúc đang bay thì bay tiếp tới đúng đích cũ.
+     */
+    fun nhinTrangChu(tren: Int, duoi: Int, nghieng: Boolean) {
+        val cp = map.cameraPosition
+        dem = doubleArrayOf(0.0, tren.toDouble(), 0.0, duoi.toDouble())
+        val d = dangBay?.takeIf { SystemClock.uptimeMillis() - it.third < MS_BAY }
+        val muc = d?.second ?: cp.zoom
+        val tilt = if (nghieng) NGHIENG else 0.0
+        if (d == null && cp.tilt == tilt && cp.padding?.contentEquals(dem) == true) return
+        map.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(cp).target(d?.first ?: cp.target).tilt(tilt)
+            .zoom(if (nghieng) maxOf(muc, 16.0) else muc).padding(dem).build()), MS_BAY)
+    }
+
+    /** Bỏ khoảng đệm mà hình đang thấy không nhảy: lấy điểm đang ở giữa màn hình làm tâm mới. */
+    private fun boDem() {
+        val cp = map.cameraPosition
+        if (cp.padding?.all { it == 0.0 } != false) return
+        map.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(cp)
+            .target(map.projection.fromScreenLocation(PointF(map.width / 2f, map.height / 2f))).padding(0.0, 0.0, 0.0, 0.0).build()))
+    }
+
     fun datDanDuong(c: vn.neket.app.du_lieu.ViTriTrenTuyen?) {
         if (c == null) {
             nguonDdQua.setGeoJson(RONG); nguonDdCon.setGeoJson(RONG); nguonXe.setGeoJson(RONG)
@@ -246,6 +293,7 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style, ctx: Cont
         style.getLayer("nuoc")?.setProperties(fillColor(m("#CFDCE6", "#0F2E47")))
         style.getLayer("song-rach")?.setProperties(lineColor(m("#CFDCE6", "#0F2E47")))
         style.getLayer("nha")?.setProperties(fillColor(m("#E2DDD2", "#15223A")), fillOutlineColor(m("#D8D1C3", "#0A1222")))
+        nha3d.setProperties(fillExtrusionColor(m(NHA_SANG, "#1C2C49")))
         style.getLayer("duong-nho-vien")?.setProperties(lineColor(m("#D8D1C3", "#0A1222")))
         style.getLayer("duong-nho")?.setProperties(lineColor(m("#FCFBF8", "#1A263E")))
         style.getLayer("duong-lon-vien")?.setProperties(lineColor(m("#D3CBBB", "#0A1222")))
@@ -261,8 +309,11 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style, ctx: Cont
         nguonBan.setGeoJson(p?.let { "{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Point\",\"coordinates\":[${it.second},${it.first}]}}" } ?: RONG)
     }
 
-    fun bayToi(p: Pair<Double, Double>, muc: Double = 15.0) {
-        map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.first, p.second), muc), 700)
+    fun bayToi(p: Pair<Double, Double>, muc: Double = 14.5) {
+        val dich = LatLng(p.first, p.second)
+        val z = if (map.cameraPosition.tilt > 0) maxOf(muc, 16.0) else muc
+        dangBay = Triple(dich, z, SystemClock.uptimeMillis())
+        map.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(map.cameraPosition).target(dich).zoom(z).padding(dem).build()), MS_BAY)
     }
 
     /**
@@ -280,6 +331,7 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style, ctx: Cont
 
     /** Hết dẫn đường: trả bản đồ về hướng Bắc, không nghiêng, bỏ khoảng đệm của camera dẫn đường. */
     fun veThang() {
+        boDem()
         val cp = map.cameraPosition
         if (cp.bearing == 0.0 && cp.tilt == 0.0) return
         map.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(cp).bearing(0.0).tilt(0.0)
@@ -338,6 +390,7 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style, ctx: Cont
         var co = 0
         cac.forEach { pa -> pa.viKinh.forEach { b.include(LatLng(it.first, it.second)); co++ } }
         if (co < 2) return
+        veThang()
         map.easeCamera(CameraUpdateFactory.newLatLngBounds(b.build(), ngang, tren, ngang, duoi), 700)
     }
 
@@ -349,6 +402,8 @@ class LopBanDo(private val map: MapLibreMap, private val style: Style, ctx: Cont
 
     companion object {
         const val NGHIENG = 50.0
+        private const val MS_BAY = 700
+        private const val NHA_SANG = "#DAD3C5"
         const val RONG = "{\"type\":\"FeatureCollection\",\"features\":[]}"
     }
 }

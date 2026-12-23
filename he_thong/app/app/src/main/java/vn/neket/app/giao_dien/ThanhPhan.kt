@@ -37,7 +37,15 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -94,12 +102,24 @@ fun KhayDuoi(modifier: Modifier = Modifier, coThanh: Boolean = true, noiDung: @C
     }
 }
 
+/** Nút tròn nổi trên bản đồ, chỉ có hình: [moTa] là tên cho người dùng trình đọc màn hình. */
 @Composable
-fun NutTron(@DrawableRes icon: Int, mauIcon: Color = Mau.muc, onClick: () -> Unit) {
+fun NutTron(@DrawableRes icon: Int, moTa: String, mauIcon: Color = Mau.muc, onClick: () -> Unit) {
     Box(
-        Modifier.size(46.dp).nhanDuoc(onClick = onClick).kinh(23.dp, 8.dp),
+        Modifier.size(48.dp).nhanDuoc(onClick = onClick).semantics { contentDescription = moTa; role = Role.Button }.kinh(24.dp, 8.dp),
         contentAlignment = Alignment.Center,
     ) { Icon24(icon, mauIcon) }
+}
+
+/** Nút tròn bật / tắt có chữ ngắn (vd "3D"). */
+@Composable
+fun NutTronBat(chu: String, moTa: String, bat: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(48.dp).nhanDuoc(tieng = if (bat) Tieng.TAT else Tieng.BAT, onClick = onClick)
+            .semantics { contentDescription = moTa; role = Role.Switch; toggleableState = ToggleableState(bat) }
+            .kinh(24.dp, 8.dp).then(if (bat) Modifier.background(Mau.nhan) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) { Text(chu, Modifier.clearAndSetSemantics {}, style = Chu.thanVua.copy(fontWeight = FontWeight.SemiBold), color = if (bat) Mau.trenNhan else Mau.muc) }
 }
 
 @Composable

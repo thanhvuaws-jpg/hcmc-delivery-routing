@@ -9,9 +9,13 @@ thật ở từng lần chụp sau đó — so được dự kiến với thực
 DinhTuyen giữ tình trạng bên trong (dat_tinh_trang) nên mọi yêu cầu đi qua một khóa, chạy lần lượt.
 """
 import glob
+import math
 import os
 import sys
 import threading
+from bisect import bisect_right
+from collections import OrderedDict
+from contextlib import contextmanager
 from functools import lru_cache
 
 import numpy as np
@@ -21,6 +25,7 @@ GOC = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '
 sys.path.insert(0, os.path.join(GOC, 'dinh_tuyen'))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ba_phuong_an import DinhTuyen  # noqa: E402
+from du_bao_canh import DuBaoCanh  # noqa: E402
 from chi_dan import chi_dan, ten_theo_doan  # noqa: E402
 from mo_hinh_toc_do import MoHinhTocDo, R_SAN  # noqa: E402
 import tim_dia_diem  # noqa: E402
@@ -40,6 +45,13 @@ GHEP_TOI_THIEU = 0.5        # sự cố ghép vào đồ thị dưới mức nà
 # TomTom nên không lên git; chưa có tệp thì API báo lỗi rõ ràng, các phần khác vẫn chạy.
 MAU_DU_BAO = os.path.join(GOC, 'mo_hinh', 'ket_qua', 'du_bao_gbm_ls_*.parquet')
 TAM_DU_BAO = (15, 30, 45, 60)
+# Dự báo trực tiếp mỗi lượt chụp 5 phút (he_thong/du_bao_song.py, QĐ-073): <ngày>/HHMM.npz. Có tệp của đúng lượt chụp thì dùng,
+# không thì dùng tệp ngoài mẫu ở trên.
+DU_BAO_SONG = os.path.join(BAC, 'du_bao_song')
+# QĐ-075: bộ tìm đường dùng dự báo trực tiếp, đưa xuống từng cạnh (dinh_tuyen/du_bao_canh.py), khe 15 phút kể từ lúc đi.
+# TẮT (QĐ-078): app đã tính lại tuyến mỗi lượt chụp, thêm dự báo vào thì chậm hơn 0,72% (CI −0,90 … −0,55).
+DU_BAO_CHO_TUYEN = False
+KHE_DU_BAO_S = [900, 1800, 2700]
 # Hiệu chỉnh giờ đến (QĐ-029, danh_gia/hieu_chinh_gio_den.py): bộ định tuyến luôn HỨA SỚM vì chọn đúng những cạnh đang
 # được đoán nhanh hơn thật. Giờ đi dự kiến × hệ số theo giờ xuất phát, học trên 30/10–06/11 (phương án C, chuyến không vào
 # đường đóng), chấm trên 09–12/11: sai TB 0,77 -> 0,71 phút, lệch −0,48 -> −0,02 phút. Ngoài 06:30–19:30 chưa có số để học
@@ -82,6 +94,9 @@ def mua_luc(bang, luc):
     return {'gio': str(gio), 'mua_mm': max(d['mua_mm'] for d in diem), 'diem': diem,
             'nguon': 'Open-Meteo (' + ('lưu trữ' if (x['nguon'].astype(str) == 'luu_tru').all() else 'dự báo sát giờ') + ')'}
 NGUONG_DOI_S = 60.0                             # như danh_gia/cham_tuyen_that.py, QĐ-013
+SO_TRANG_THAI = 3                               # ~80 MB mỗi trạng thái đã dựng
+DIEM_MAU = (10.7769, 106.7009), (10.8000, 106.6600)
+HE_SO_QUA_DONG = 20.0                           # QĐ-076: chỉ dùng khi đường đóng bít hết mọi lối
 NGUON_DO, NGUON_HO_SO, NGUON_HET = 0, 1, 2      # tốc độ xe ảo: đo thật / hồ sơ vì cạnh không đo / đã hết số đo
 
 
@@ -102,13 +117,19 @@ def cac_ngay_co_du_lieu(bac=None, nong=None):
     return sorted(a | b)
 
 
+@lru_cache(maxsize=64)
+def _khung_cua_tep(tep, dau_sua):
+    """Các lần chụp trong một tệp ngày của tầng bạc; dau_sua (mtime) nằm trong khóa để tệp ghi lại thì đọc lại."""
+    return frozenset(pd.Timestamp(x) for x in pd.read_parquet(tep, columns=['khung'])['khung'].unique())
+
+
 def cac_khung_ngay(ngay, bac=None, nong=None):
     """Các lần chụp (đầu khung 5 phút) của một ngày: tầng bạc cộng tầng nóng, đã sắp xếp."""
     bac, nong = bac or SILVER, nong or NONG
     k = set()
     tep = os.path.join(bac, f'{ngay}.parquet')
     if os.path.exists(tep):
-        k |= {pd.Timestamp(x) for x in pd.read_parquet(tep, columns=['khung'])['khung'].unique()}
+        k |= _khung_cua_tep(tep, os.stat(tep).st_mtime_ns)
     for t in glob.glob(os.path.join(nong, ngay, '*.parquet')):
         g = os.path.basename(t)
         k.add(pd.Timestamp(f'{ngay} {g[:2]}:{g[2:4]}'))
@@ -132,9 +153,29 @@ def doc_lan_chup(ngay, luc, bac=None, nong=None):
     return (s['chi_so'].to_numpy(), s['muc'].to_numpy(), s['phu'].to_numpy(), s['phu_dong'].to_numpy())
 
 
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=24)
 def _doc_lan_chup(ngay, luc):
     return doc_lan_chup(ngay, luc)
+
+
+@lru_cache(maxsize=8)
+def _doc_du_bao_song(tep, dau_sua):
+    """dau_sua (mtime) nằm trong khóa để tệp được tính lại thì đọc lại."""
+    with np.load(tep) as z:
+        return (z['doan'], {h: z[f'du_{h}'].astype(np.float32) for h in (15, 30, 60)}, str(z['ma']),
+                z['r'].astype(np.float32) if 'r' in z.files else None)
+
+
+def _tep_du_bao_song(kh, goc=None):
+    """(tệp dự báo của lượt chụp kh, giờ sửa); (None, None) nếu chưa có."""
+    tep = os.path.join(goc or DU_BAO_SONG, f'{kh:%Y-%m-%d}', f'{kh:%H%M}.npz')
+    return (tep, os.stat(tep).st_mtime_ns) if os.path.exists(tep) else (None, None)
+
+
+def doc_du_bao_song(kh, goc=None):
+    """(đoạn, {tầm: r dự báo ở điểm %}, mã mô hình, r TB ba lượt chụp cuối ở điểm %) của lượt chụp kh, None nếu chưa có."""
+    tep, dau = _tep_du_bao_song(kh, goc)
+    return _doc_du_bao_song(tep, dau) if tep else None
 
 
 def su_co_con(su, kh):
@@ -200,9 +241,11 @@ class DichVu:
         self.r_ho_so = np.array(self.d.mh.r_gio, dtype=np.float32)      # (24, n): dat_tinh_trang sẽ đè mh.r_gio
         self.v_trong = self.d.mh.v_trong.astype(np.float64)
         self.n = len(self.d.dai)
-        self.lan_chup_dang_biet = None
+        self.lan_chup_dang_biet = self._dau_dang_biet = self._canh_db = None
+        self._da_dung = OrderedDict()       # lần chụp -> (trạng thái bộ định tuyến, _so_do_biet): SO_TRANG_THAI cái gần nhất
         self._so_do_biet = None             # (phần đóng, có số đo phần mở, r đo được) theo mọi cạnh, ở lần chụp đang biết
         self._su_co, self._gio_tep_su_co = None, None
+        self._su_co_luc = (None, None, None, None)      # (lần chụp, sự cố còn thấy, các cạnh nối liền, thứ tự sự cố của từng cạnh)
         self._hinh_doan = None
         self._du_bao = None
         self._doan_cua = pd.read_parquet(os.path.join(BAC, 'canh_doan.parquet'))['doan'].to_numpy()
@@ -264,8 +307,15 @@ class DichVu:
         return pd.Timestamp(khung[k])
 
     def _biet_luc(self, kh):
-        """Đặt tình trạng bộ định tuyến theo lần chụp kh; bỏ qua nếu đang đúng lần chụp đó (dựng lại tốn ~1 s)."""
-        if self.lan_chup_dang_biet == kh:
+        """Đặt tình trạng bộ định tuyến theo lần chụp kh; đang đúng lần chụp đó hoặc còn trong _da_dung thì khỏi dựng lại (~1 s)."""
+        dau = _tep_du_bao_song(kh)[1] if DU_BAO_CHO_TUYEN else None     # dự báo tới sau lần chụp vài giây: có thì dựng lại
+        if self.lan_chup_dang_biet == kh and self._dau_dang_biet == dau:
+            return
+        if kh in self._da_dung and self._da_dung[kh][2] == dau:
+            self._da_dung.move_to_end(kh)
+            trang_thai, self._so_do_biet, self._dau_dang_biet = self._da_dung[kh]
+            self.d.tra_trang_thai(trang_thai)
+            self.lan_chup_dang_biet = kh
             return
         i, muc, phu, phu_dong = _doc_lan_chup(f'{kh:%Y-%m-%d}', kh.to_datetime64())
         r = self.r_ho_so[kh.hour].astype(np.float32).copy()
@@ -275,11 +325,54 @@ class DichVu:
         cam[i[~mo & (phu_dong > 0)]] = True
         phan_dong[i] = phu_dong / 100
         self.d.dat_tinh_trang(r, cam, phan_dong)
+        khe = self._r_khe(kh, r) if dau else None
+        if khe is not None:
+            self.d.dat_du_bao(khe, KHE_DU_BAO_S)
         do_mo, r_do = np.zeros(self.n, dtype=bool), np.full(self.n, np.nan, dtype=np.float32)
         do_mo[i[mo]] = True
         r_do[i[mo]] = muc[mo] / 100
         self._so_do_biet = (phan_dong, do_mo, r_do)
-        self.lan_chup_dang_biet = kh
+        self.lan_chup_dang_biet, self._dau_dang_biet = kh, dau
+        self._da_dung[kh] = self.d.lay_trang_thai(), self._so_do_biet, dau
+        self._da_dung.move_to_end(kh)
+        while len(self._da_dung) > SO_TRANG_THAI:
+            self._da_dung.popitem(last=False)
+
+    def _r_khe(self, kh, nen):
+        """(4, n) r từng cạnh ở bốn khe 15 phút sau kh theo dự báo trực tiếp (QĐ-075); None nếu thiếu tệp (khi đó dùng lượt chụp như cũ)."""
+        try:
+            doan, du, _, r_doan = doc_du_bao_song(kh)
+            if self._canh_db is None or self._canh_db.ngay != kh.normalize():
+                self._canh_db = DuBaoCanh.gan_nhat(kh, DU_BAO_SONG)
+            if self._canh_db is None or r_doan is None:
+                return None
+            ba = np.full((3, self.n), np.nan, dtype=np.float32)
+            for j in range(3):
+                try:
+                    i, muc, phu, _ = _doc_lan_chup(f'{(x := kh - pd.Timedelta(minutes=5 * j)):%Y-%m-%d}', x.to_datetime64())
+                except LoiYeuCau:                                   # hụt lượt chụp đó
+                    continue
+                ba[j, i[phu > 0]] = np.maximum(muc[phu > 0] / 100, R_SAN)
+            return self._canh_db.khe(kh, nen, ba, doan, r_doan / 100, {h: v / 100 for h, v in du.items()})
+        except (OSError, ValueError, KeyError) as e:                # tệp hỏng: vẫn chỉ đường theo lượt chụp
+            print(f'du bao cho tuyen: {type(e).__name__}: {e}', flush=True)
+            return None
+
+    def giu_nong(self, dung, moi_s=5.0):
+        """
+        Luồng nền: có lần chụp mới thì tìm thử một tuyến ngay, để bảng thời gian, cận ALT và mã biên dịch đã sẵn khi người dùng hỏi.
+        dung: threading.Event để dừng. Lỗi (đang ghi dở tệp…) thì lượt sau thử lại, không làm hỏng API.
+        """
+        da = None
+        while not dung.is_set():
+            try:
+                kh = self.khung_moi_nhat
+                if (moi := (kh, _tep_du_bao_song(kh)[1])) != da:
+                    self.tuyen(*DIEM_MAU)
+                    da = moi
+            except Exception as e:
+                print(f'giu_nong: {type(e).__name__}: {e}', flush=True)
+            dung.wait(moi_s)
 
     def _su_co_bao(self, kh):
         """Sự cố sửa / đóng đường (ghép đủ chắc) còn thấy lúc kh. Đọc lại bảng khi tầng bạc dựng lại."""
@@ -290,7 +383,12 @@ class DichVu:
             s = pd.read_parquet(TEP_SU_CO, columns=['ten_loai', 'mo_ta', 'tu', 'den', 'lan_dau', 'lan_cuoi', 'canh', 'ty_le_ghep'])
             self._su_co = s[s['ten_loai'].isin(list(LOAI_CANH_BAO)) & (s['ty_le_ghep'] >= GHEP_TOI_THIEU)].reset_index(drop=True)
             self._gio_tep_su_co = gio
-        return su_co_con(self._su_co, kh)
+            self._su_co_luc = (None, None, None, None)
+        if self._su_co_luc[0] != kh:
+            s = su_co_con(self._su_co, kh)
+            c = [np.asarray(x, dtype=np.int64) for x in s['canh']]
+            self._su_co_luc = (kh, s, np.concatenate(c) if c else np.zeros(0, np.int64), np.repeat(np.arange(len(c)), [len(x) for x in c]))
+        return self._su_co_luc[1]
 
     def _canh_bao(self, canh, kh):
         """Cảnh báo dọc tuyến ở lần chụp kh (phải gọi _biet_luc(kh) trước)."""
@@ -299,7 +397,12 @@ class DichVu:
         for i in canh:
             t = G[dc[int(i)][0]][dc[int(i)][1]].get('ten')
             ten.append(t if isinstance(t, str) else '')
-        return canh_bao_tuyen(canh, self.d.dai[np.asarray(canh, dtype=np.int64)], ten, self._su_co_bao(kh), *self._so_do_biet)
+        canh, su = np.asarray(canh, dtype=np.int64), self._su_co_bao(kh)
+        if len(su):                                       # chỉ xét sự cố có cạnh nằm trên tuyến
+            tren = np.zeros(self.n, dtype=bool)
+            tren[canh] = True
+            su = su.iloc[np.unique(self._su_co_luc[3][tren[self._su_co_luc[2]]])]
+        return canh_bao_tuyen(canh, self.d.dai[canh], ten, su, *self._so_do_biet)
 
     @staticmethod
     def _kiem_diem(ten, p):
@@ -310,6 +413,9 @@ class DichVu:
     def _bang_thuc_te(self, kh, canh_can):
         """{lần chụp: (r theo cạnh cần, đóng, phần đóng)} trong CUA_SO_THUC_TE kể từ kh (chỉ cạnh cần, để nhẹ)."""
         den = kh + CUA_SO_THUC_TE
+        cac = [pd.Timestamp(x) for n in sorted({kh.normalize(), den.normalize()}) for x in self._cac_khung(f'{n:%Y-%m-%d}') if kh <= x <= den]
+        if len(cac) <= 3:                       # đang dùng thật (sau kh chưa có mấy lượt chụp): lấy bản đã nằm trong bộ nhớ
+            return self._bang_it_luot(cac, canh_can)
         cot = ['khung', 'chi_so', 'muc', 'phu', 'phu_dong']
         loc = [('khung', '>=', kh), ('khung', '<=', den), ('chi_so', 'in', canh_can.tolist())]
         phan = [pd.read_parquet(os.path.join(SILVER, f'{n:%Y-%m-%d}.parquet'), columns=cot, filters=loc)
@@ -328,6 +434,23 @@ class DichVu:
         PD[ki, ni] = s['phu_dong'].to_numpy() / 100
         return cac_khung, R, DONG, PD, vi_tri
 
+    def _bang_it_luot(self, cac, canh_can):
+        """Như _bang_thuc_te, từ các lượt chụp `cac` đã đọc vào bộ nhớ (kể cả tầng nóng)."""
+        R = np.full((len(cac), len(canh_can)), np.nan, dtype=np.float32)
+        DONG, PD = np.zeros(R.shape, dtype=bool), np.zeros(R.shape, dtype=np.float32)
+        noi = np.full(self.n, -1, dtype=np.int32)
+        noi[canh_can] = np.arange(len(canh_can))
+        for a, x in enumerate(cac):
+            i, muc, phu, phu_dong = _doc_lan_chup(f'{x:%Y-%m-%d}', x.to_datetime64())
+            j = noi[i]
+            c = j >= 0
+            j, muc, phu, phu_dong = j[c], muc[c], phu[c], phu_dong[c]
+            mo = phu > 0
+            R[a, j[mo]] = np.maximum(muc[mo] / 100, R_SAN)
+            DONG[a, j[~mo]] = phu_dong[~mo] > 0
+            PD[a, j] = phu_dong / 100
+        return np.array(cac, dtype='datetime64[ns]'), R, DONG, PD, {int(c): j for j, c in enumerate(canh_can)}
+
     def _chay_lai(self, canh, luc, bang):
         """
         Cho xe chạy lại trên tuyến từ lúc luc theo số đo thật ở lần chụp ứng với lúc xe tới từng cạnh (công thức như
@@ -337,26 +460,30 @@ class DichVu:
         cac_khung, R, DONG, PD, vi_tri = bang
         tau, co_do, vao_dong, het, dong = 0.0, 0.0, 0, False, 0
         giay, ra_r, nguon, dong_ra = [], [], [], []
-        for i in canh:
-            i = int(i)
-            t = luc + pd.Timedelta(seconds=tau)
-            k = int(np.searchsorted(cac_khung, np.datetime64(t), side='right')) - 1
-            con_so = k >= 0 and (t - pd.Timestamp(cac_khung[k])).total_seconds() < CACH_GIO_TOI_DA_S
+        # Số thực và danh sách Python thay cho Timestamp / mảng numpy từng ô: 10 ms -> 0,3 ms mỗi tuyến.
+        luc = pd.Timestamp(luc)
+        moc = ((np.asarray(cac_khung, dtype='datetime64[ns]') - luc.to_datetime64()) / np.timedelta64(1, 's')).tolist()
+        dau_ngay = (luc - luc.normalize()).total_seconds()
+        ci = np.asarray(canh, dtype=np.int64)
+        cot = [vi_tri[int(i)] for i in ci]
+        Rj, Dj, Pj = R[:, cot].T.tolist(), DONG[:, cot].T.tolist(), PD[:, cot].T.tolist()
+        dai_c, v_c, ho_so = self.d.dai[ci].tolist(), self.v_trong[ci].tolist(), self.r_ho_so[:, ci].T.tolist()
+        for x, dai in enumerate(dai_c):
+            k = bisect_right(moc, tau) - 1
+            con_so = k >= 0 and tau - moc[k] < CACH_GIO_TOI_DA_S
             het = het or not con_so
-            j = vi_tri[i]
             truoc_dong = dong > 0
-            r, dong, phan_dong = (R[k, j], int(DONG[k, j]), PD[k, j]) if k >= 0 else (np.nan, 0, 0.0)
-            dai = self.d.dai[i]
+            r, dong, phan_dong = (Rj[x][k], int(Dj[x][k]), Pj[x][k]) if k >= 0 else (math.nan, 0, 0.0)
             do_duoc = r == r
             if do_duoc:
                 co_do += dai
             else:
-                r = self.r_ho_so[t.hour, i]
+                r = ho_so[x][int((dau_ngay + tau) // 3600) % 24]
             vao_dong += dong
-            s = dai / (max(self.v_trong[i] * r, V_SAN_KMH) / 3.6) * (1 + phan_dong) + PHAT_DONG_S * dong * (not truoc_dong)
+            s = dai / (max(v_c[x] * r, V_SAN_KMH) / 3.6) * (1 + phan_dong) + PHAT_DONG_S * dong * (not truoc_dong)
             tau += s
-            giay.append(round(float(s), 2))
-            ra_r.append(int(round(float(r) * 100)))
+            giay.append(round(s, 2))
+            ra_r.append(int(round(r * 100)))
             nguon.append(NGUON_HET if not con_so else NGUON_DO if do_duoc else NGUON_HO_SO)
             dong_ra.append(dong)
         return {'giay': giay, 'r': ra_r, 'nguon': nguon, 'dong': dong_ra, 'tong_s': tau, 'co_do_m': co_do,
@@ -389,7 +516,7 @@ class DichVu:
         he_so = he_so_gio_den(luc)                  # giây hiển thị đã hiệu chỉnh; thời gian tới cạnh sau vẫn theo tim()
         giay, t = [], 0.0
         for i in canh:
-            s = self.d._bang(int((t0 + t) // 3600) % 24, dung_ht and t < 1800)[0][int(i)]
+            s = self.d._bang(*self.d._khoa(t0, t, dung_ht))[0][int(i)]
             giay.append(round(s * he_so, 2))
             t += s
         r = np.nan_to_num(self.d.mh.r_gio[luc.hour, canh], nan=1.0)
@@ -419,6 +546,11 @@ class DichVu:
                 'ty_le_do_that': round(c['co_do_m'] / max(self.d.dai[canh].sum(), 1), 3), 'het_du_lieu': c['het_du_lieu'],
                 'canh_bao': self._canh_bao(canh, kh)}
 
+    def _km_ket(self, canh, kh):
+        """km đang kẹt (r < 40%) dọc tuyến theo đúng những gì BIẾT lúc lập tuyến — app khỏi gọi thêm /api/dan-duong cho từng tuyến."""
+        canh = np.asarray(canh, dtype=np.int64)
+        return round(float(self.d.dai[canh][np.asarray(self._biet_tung_canh(canh, kh)[1]) < 40].sum()) / 1000, 3)
+
     def dan_duong(self, canh, luc=None):
         canh = self._kiem_tuyen(canh)
         with self.khoa:
@@ -446,7 +578,7 @@ class DichVu:
             cu = self.d.chi_phi_tuyen(canh.tolist(), luc, mua_mm=mua_mm, trieu_cuong=trieu_cuong, di_tu=di_tu)
             moi = self.d.tim(None, tuple(den), luc, mua_mm=mua_mm, trieu_cuong=trieu_cuong, phuong_an=('toi_uu',),
                              di_tu=di_tu)['toi_uu']
-            doi = moi is not None and bool(moi['canh']) and (cu is None or moi['chi_phi'] < cu[0] - NGUONG_DOI_S)
+            doi = moi is not None and bool(moi['canh']) and (cu is None or bool(moi['chi_phi'] < cu[0] - NGUONG_DOI_S))
             du_kien, r_biet = self._biet_tung_canh(canh, luc)
             ra = {'het_du_lieu': False, 'lan_chup': str(kh), 'doi': doi, 'du_kien': du_kien, 'r_biet': r_biet,
                   'ly_do': None if not doi else 'duong_dong' if cu is None else 'nhanh_hon',
@@ -469,6 +601,20 @@ class DichVu:
                 'doi_sang_nhanh_nhat': bool(r.get('doi_sang_nhanh_nhat', False))}   # QĐ-031: tối ưu = nhanh nhất lúc này
 
     # ── Tuyến ──
+    @contextmanager
+    def _cho_qua_duong_dong(self):
+        """
+        Khi đường đóng bít mọi lối (hẻm chỉ có một đầu ra): cho đi qua nhưng tính chậm HE_SO_QUA_DONG lần, nên chỉ qua khi
+        không còn lối khác (QĐ-076). Ra khỏi đây thì bỏ trạng thái này.
+        """
+        d = self.d
+        phan_dong = np.where(d.mh.cam, HE_SO_QUA_DONG - 1, d.mh.phan_dong).astype(np.float32)
+        try:
+            d.dat_tinh_trang(None, np.zeros(self.n, dtype=bool), phan_dong)
+            yield
+        finally:
+            self.lan_chup_dang_biet = None
+
     def tuyen(self, di, den, luc=None, mua_mm=0.0, trieu_cuong=False):
         """3 phương án tại lần chụp gần luc, kèm thực tế đã xảy ra của từng tuyến."""
         self._kiem_diem('di', di)
@@ -477,13 +623,18 @@ class DichVu:
             kh = self.lan_chup_gan(luc)
             self._biet_luc(kh)
             kq = self.d.tim(tuple(di), tuple(den), kh, mua_mm=mua_mm, trieu_cuong=trieu_cuong)
-            ra = {'lan_chup': str(kh), 'mua_mm': mua_mm, 'trieu_cuong': trieu_cuong, 'phuong_an': {}}
+            ra = {'lan_chup': str(kh), 'tinh_du_bao': self.d.r_khe is not None, 'mua_mm': mua_mm, 'trieu_cuong': trieu_cuong, 'phuong_an': {}}
+            if not any(kq[p] for p in PHUONG_AN) and self.d.mh.cam.any():
+                with self._cho_qua_duong_dong():
+                    kq = self.d.tim(tuple(di), tuple(den), kh, mua_mm=mua_mm, trieu_cuong=trieu_cuong)
+                ra['qua_duong_dong'] = True
             co_tuyen = [kq[p] for p in PHUONG_AN if kq[p]]
             if not co_tuyen:
                 raise LoiYeuCau('Khong tim duoc duong giua hai diem nay (co the do duong dang dong).')
             bang = self._bang_thuc_te(kh, np.unique(np.concatenate([r['canh'] for r in co_tuyen])))
             for p in PHUONG_AN:
-                ra['phuong_an'][p] = None if kq[p] is None else {**self._gon(kq[p], kh), 'thuc_te': self._thuc_te(kq[p]['canh'], kh, bang),
+                ra['phuong_an'][p] = None if kq[p] is None else {**self._gon(kq[p], kh), 'km_ket': self._km_ket(kq[p]['canh'], kh),
+                                                                 'thuc_te': self._thuc_te(kq[p]['canh'], kh, bang),
                                                                  'canh_bao': self._canh_bao(kq[p]['canh'], kh)}
             return ra
 
@@ -494,10 +645,14 @@ class DichVu:
             kh = self.lan_chup_gan(luc)
             self._biet_luc(kh)
             ds = self.d.tuyen_thay_the(tuple(di), tuple(den), kh, mua_mm=mua_mm, trieu_cuong=trieu_cuong)
+            qua_dong = not ds and self.d.mh.cam.any()
+            if qua_dong:
+                with self._cho_qua_duong_dong():
+                    ds = self.d.tuyen_thay_the(tuple(di), tuple(den), kh, mua_mm=mua_mm, trieu_cuong=trieu_cuong)
             if not ds:
                 raise LoiYeuCau('Khong tim duoc duong giua hai diem nay.')
             bang = self._bang_thuc_te(kh, np.unique(np.concatenate([r['canh'] for r in ds])))
-            return {'lan_chup': str(kh), 'tuyen': [{**self._gon(r, kh), 'gian': r['gian'], 'trung': r['trung'],
+            return {'lan_chup': str(kh), **({'qua_duong_dong': True} if qua_dong else {}), 'tuyen': [{**self._gon(r, kh), 'gian': r['gian'], 'trung': r['trung'],
                                                     'thuc_te': self._thuc_te(r['canh'], kh, bang),
                                                     'canh_bao': self._canh_bao(r['canh'], kh)} for r in ds]}
 
@@ -557,6 +712,16 @@ class DichVu:
             raise LoiYeuCau(f'Tam du bao phai la mot trong {TAM_DU_BAO} phut.')
         with self.khoa:
             kh = self.lan_chup_gan(luc)
+        # Dự báo ra sau lượt chụp vài giây: trong lúc chờ, dùng tạm dự báo của một hai lượt trước (khung_dich ghi đúng giờ của nó).
+        goc = next((x for x in (kh - pd.Timedelta(minutes=5 * i) for i in range(3)) if _tep_du_bao_song(x)[0]), kh)
+        song = doc_du_bao_song(goc)
+        if song is not None:                                      # khung lăn: ba lượt chụp goc − 10, goc − 5, goc
+            doan, du, ma, _ = song
+            v = (du[30] + du[60]) / 2 if tam == 45 else du[tam]
+            co = ~np.isnan(v) & np.isin(doan, list(self.hinh_doan()))
+            f = goc - pd.Timedelta(minutes=10)
+            return {'lan_chup': str(kh), 'khung_goc': str(f), 'khung_dich': str(f + pd.Timedelta(minutes=tam)), 'tam_phut': tam,
+                    'mo_hinh': f'truc tiep {ma}', 'doan': doan[co].tolist(), 'r': v[co].round().astype(int).tolist()}
         db = self._nap_du_bao()
         f = self.khung_vua_xong(kh)
         if f not in db.index:
@@ -570,11 +735,15 @@ class DichVu:
 
     def khoang_du_bao(self):
         """Khoảng thời gian có dự báo ngoài mẫu (None nếu chưa có tệp)."""
+        song = sorted(glob.glob(os.path.join(DU_BAO_SONG, '????-??-??', '[0-9][0-9][0-9][0-9].npz')))
+        luc = [pd.Timestamp(f'{os.path.basename(os.path.dirname(t))} {os.path.basename(t)[:2]}:{os.path.basename(t)[2:4]}')
+               - pd.Timedelta(minutes=10) for t in song[:1] + song[-1:]]
         try:
             db = self._nap_du_bao()
+            luc += [db.index.min(), db.index.max()]
         except LoiYeuCau:
-            return None
-        return [str(db.index.min()), str(db.index.max())]
+            pass
+        return [str(min(luc)), str(max(luc))] if luc else None
 
     def thoi_tiet(self, luc=None):
         """Mưa lúc luc (mặc định: lần chụp mới nhất), để app đặt mưa mặc định đúng như trời lúc đó."""

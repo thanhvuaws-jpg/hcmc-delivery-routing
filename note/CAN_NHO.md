@@ -427,3 +427,41 @@
   hai câu chế tài (điểm đ khoản 18 Điều 32). Bộ tách tham chiếu phải chịu được; luôn in danh sách mục KHÔNG tách được.
 - **Khoản bổ sung một câu** (không chia a, b: "15. Ngoài việc bị phạt tiền, … quy định tại khoản 14 Điều này … tước …") có 26
   khoản — chỉ đọc dòng "a) b)" sẽ sót 5 Điều.
+
+## Đợt cải tiến mô hình (từ 23/12/2026)
+
+- **GTX 1650 nhân ma trận float16 chậm gấp ~5 lần float32** (38,7 so với 8,1 ms). Đừng bật autocast float16 khi học mạng trên máy
+  này; chỉ LƯU ma trận ở float16 cho gọn rồi đổi sang float32 lúc tính.
+- **Thước đo là MAE thì gốc dự báo phải là trung vị.** Hồ sơ trung bình thua hồ sơ trung vị ~5% trên cùng dữ liệu.
+- Dựng tầng vàng nay gom từng ngày và nhớ ở `du_lieu/bac/gom_ngay/` (khóa theo cỡ + giờ sửa tệp bạc, công tắc BO_LOI_NGUON, danh
+  sách lỗi nguồn). Muốn tính lại từ đầu thì xóa thư mục đó. Đổi cách tính trong `gom_ngay` thì phải tăng số phiên bản `v2|`.
+- `kiem_du_lieu.py` chạy song song theo ngày (`KIEM_LUONG`, mặc định 3, mỗi luồng ~1 GB RAM). Lúc máy đang học mô hình thì đặt 2.
+- `kho.py` dựng lại sẽ hỏng nếu có phép thử đang mở các tệp trong `du_lieu/kho/` (Windows khóa tệp mmap): đợi thử xong mới dựng.
+- `python -c` / heredoc có in tiếng Việt: đặt `PYTHONIOENCODING=utf-8`, không thì lỗi cp1252 giữa chừng và phần ghi tệp phía sau
+  không chạy.
+- **Việc nặng nào cần bao nhiêu RAM (máy 15,3 GB, lúc rảnh trống ~9–10 GB):** học `mo_hinh/dong_goi.py` 4,5–5 GB; mỗi tiến trình `danh_gia/cham_tuyen_that.py`
+  1–2 GB, lúc nạp ngày mới còn tăng thêm; `./gradlew assembleDebug` ~2 GB; máy ảo + API ~4–5 GB. **Không chạy `dong_goi.py` cùng lúc với chấm tuyến:** hai lần ngày 23/12
+  đều bị ngắt (trống còn 0,67 và 0,62 GB). Trước khi bật, đo RAM đang trống lúc các việc khác ở ĐỈNH, không phải lúc chúng vừa xong một ngày.
+- **Mã thoát 0 của chuỗi lệnh không có nghĩa là việc xong.** Vòng `for … || break` và `lệnh; grep | head` đều trả mã của lệnh cuối. 23/12: việc học bị bộ canh RAM ngắt mà
+  vẫn báo "completed (exit code 0)". Luôn in riêng mã của lệnh chính và kiểm có tệp kết quả hay không.
+- GPU GTX 1650 chỉ 4 GB: hai mẻ học chạy chồng thì cả hai đứng im, không báo lỗi. Bản XGBoost trên máy là 3.0.5 dựng cho CUDA 12 (`venv_thuctap_ml/xgb_cuda12`); API chạy
+  bằng `xgboost-cpu` 3.0.5 ở Python thường. Hai bên phải cùng phiên bản để đọc được tệp `.json`.
+- Thử API bằng điểm ngẫu nhiên: điểm ngoài `VUNG` bị từ chối là đúng, đừng tính là "không tìm được đường".
+- Tính năng chờ kết quả chấm thì cờ mặc định phải TẮT (`DU_BAO_CHO_TUYEN`), test tự bật cờ.
+
+- **Kho 56 ngày thì `dong_goi.py` đỉnh ~7,5 GB** (không còn 4,5–5 GB như kho cũ). Có chương trình khác chiếm ~2 GB là thiếu: 23/12 11:50 bị ngắt ở phần cuối. Trước khi học, xem
+  có chương trình nặng nào đang chạy không; để `hoc_not.sh` kiểu "chờ máy rảnh" thay vì chạy ngay. Không tự tắt chương trình của người dùng.
+  **13:20 cùng ngày đã sửa `mo_hinh/dac_trung_kho.py`:** `do_rung` và `tb_sd_1h` tính theo khúc 384 khung (bản cũ dựng cả khối float64 tạm, thêm ~2,5 GB), cất float16 ngay khi dựng xong.
+  52 bảng giống bản cũ từng bit; 24 ngày: đỉnh 3,80 → 2,82 GB. 56 ngày: từ RAM trống 8,0 GB, bản cũ tụt dưới 0,5 GB, bản mới thấp nhất 2,2 GB.
+- Numpy: `np.diff(a, prepend=np.nan)` với `a` float16 trả **float64** (vì nan là float64) → tốn RAM gấp 4 mà không báo gì.
+- Bộ đo RAM lấy mẫu 2 giây một lần có thể bỏ sót đỉnh ngắn: cùng một lệnh lần thì qua, lần thì bị ngắt. Thấy vậy là do đỉnh sát trần, đừng thử lại cho may.
+- `ls thư_mục/*_trong.json` đếm luôn cả `mo_ta_trong.json` → ra 4/3 và báo hỏng oan. Đếm tệp mô hình bằng `{15,30,60}{,_trong}.json`.
+- Tuần 14 → 20/12 ĐÃ MỞ (QĐ-080). Không dùng để chọn gì nữa.
+
+- **Tăng tốc bằng numpy / numba xong phải thử xuất JSON mọi đường API.** 23/12: sau khi biên dịch A* (QĐ-074), `chi_phi` thành số numpy nên `doi` thành `numpy.bool` →
+  `/api/tinh-lai` trả lỗi 500 ở 24/24 lần, tức app đang dẫn đường không đổi tuyến được. Bản đã commit không bị. 165 kiểm thử vẫn xanh vì không bài nào gọi `tinh_lai`.
+  Nay có `test_moi_ket_qua_xuat_duoc_json`. Số chấm tuyến không ảnh hưởng (gọi thẳng `dinh_tuyen`, không qua API).
+- **App: bắt lỗi mạng phải gồm cả lúc ĐỌC thân trả lời** (`body.string()`), không chỉ lúc `execute()`. Mạng đứt giữa chừng từng làm app văng. Trang đăng nhập wifi (HTML, mã 200)
+  cũng phải thành lỗi có câu dễ hiểu. Có `MangYeuTest`.
+- Thử app xong luôn đọc `adb logcat -b crash -d`: app tự mở lại nên nhìn ảnh chụp không thấy là đã văng.
+- `adb shell cmd uimode night yes` không đổi nền Né Kẹt: app tự quản lý nền ở Tài khoản → Nền tối.

@@ -29,6 +29,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from a_sao import CO_NUMBA, AStar  # noqa: E402
 from mo_hinh_toc_do import MoHinhTocDo  # noqa: E402
 from tim_duong import BanDo  # noqa: E402
 
@@ -65,6 +66,7 @@ class DinhTuyen:
         self.phat_re_trai_s = PHAT_RE_TRAI_S
         self.toi_uu_khong_cham_hon_ngan = TOI_UU_KHONG_CHAM_HON_NGAN
         self.r_khe = self.moc_khe = None              # dự báo theo khe thời gian (dat_du_bao)
+        self.nhanh = AStar(bd) if CO_NUMBA else None  # A* biên dịch (QĐ-074); None -> vòng lặp Python như cũ
         self._dung_alt()
 
     def _dung_alt(self, so_moc=8):
@@ -117,7 +119,8 @@ class DinhTuyen:
             for ten, w in (('nhanh_nhat', tg), ('toi_uu', tg * he_so)):
                 A = csr_matrix((w, self._uv), shape=(self._n_nut, self._n_nut))
                 bang[ten] = (dijkstra(A, indices=self._moc), dijkstra(A.T.tocsr(), indices=self._moc), {})
-            self._alt_bang = {(h0, dung_ht): bang}
+            self._alt_bang.clear()                         # tại chỗ: lay_trang_thai giữ đúng bảng này
+            self._alt_bang[(h0, dung_ht)] = bang
         return self._alt_bang[(h0, dung_ht)]
 
     def _can_duoi_luc(self, h0, dung_ht, phuong_an):
@@ -178,7 +181,8 @@ class DinhTuyen:
             khong_do = ~getattr(self.mh, 'co_so_do', np.ones(len(self.dai), dtype=bool))
             he_so = (1 + RUI_RO * np.maximum(0.0, 0.75 - r_phat) / 0.75
                      + RUI_RO_KHONG_DO * khong_do)
-            self._cache[k] = (tg.tolist(), he_so.tolist(), (r_phat < 0.4).tolist())
+            ket = r_phat < 0.4
+            self._cache[k] = (tg, he_so, ket) if self.nhanh else (tg.tolist(), he_so.tolist(), ket.tolist())
         return self._cache[k]
 
     def _khoa(self, t0, t, dung_ht):
@@ -207,6 +211,15 @@ class DinhTuyen:
         self._cache = {}
         self._alt_bang = {}
 
+    def lay_trang_thai(self):
+        """Mọi thứ bộ định tuyến đang biết kèm bảng đã dựng; đưa lại bằng tra_trang_thai thì khỏi dựng lại (~1 giây)."""
+        m = self.mh
+        return m.r_gio, m.cam, m.phan_dong, m.r_hien_tai, self._cam_list, self.r_khe, self.moc_khe, self._cache, self._alt_bang
+
+    def tra_trang_thai(self, t):
+        m = self.mh
+        m.r_gio, m.cam, m.phan_dong, m.r_hien_tai, self._cam_list, self.r_khe, self.moc_khe, self._cache, self._alt_bang = t
+
     def dat_du_bao(self, r_khe, moc_s):
         """
         Dự báo theo THỜI GIAN KỂ TỪ LÚC XUẤT PHÁT (QĐ-027). r_khe (K, n): r mọi cạnh ở khe j; moc_s: K − 1 mốc giây,
@@ -220,6 +233,60 @@ class DinhTuyen:
         self.mh.r_hien_tai = None
         self._cache = {}
         self._alt_bang = {}
+
+    def _chong_bang(self, khoa):
+        """(TG, HS) xếp chồng theo danh sách khóa của _bang — đầu vào của A* biên dịch; nhớ tới khi đổi tình trạng."""
+        k = ('chong', *khoa)
+        if k not in self._cache:
+            b = [self._bang(*x) for x in khoa]
+            self._cache[k] = np.stack([x[0] for x in b]), np.stack([x[1] for x in b])
+        return self._cache[k]
+
+    def _tim_mot(self, ten, diem_di, diem_den, t0, dung_ht, phat, ham, h0, v_max, di_tu=None, dung_alt=True, nhan=None,
+                 phat_trai=0.0):
+        """Một lượt A* cho phương án `ten`. nhan: mảng hệ số ≥ 1 theo cạnh (phạt lặp). Bản biên dịch và bản Python ra cùng
+        tuyến (kiem_thu/test_a_sao.py)."""
+        co_alt = dung_alt and ten != 'ngan_nhat'
+        if self.nhanh is None:
+            cp = ham[ten]
+            if nhan is not None:
+                goc = cp
+
+                def cp(i, t):               # phạt lặp chỉ NHÂN thêm (≥ 1) -> cận ALT / khoảng cách vẫn hợp lệ
+                    x = goc(i, t)
+                    return None if x is None else (x[0] * nhan[i], x[1])
+            return self.bd.tim(diem_di, diem_den, chi_phi=cp, v_max_kmh=v_max, di_tu=di_tu, phat_re_trai_s=phat_trai,
+                               uoc_luong_them=self._can_duoi_luc(h0, dung_ht, ten) if co_alt else None)
+        bd, stt = self.bd, self.bd._thu_tu_nut
+        if di_tu is None:
+            (nguon, lech_di), p_dau, vao = bd.nut_gan_nhat(*diem_di), None, -1
+        else:
+            (p_dau, nguon), lech_di = di_tu, 0.0
+            vao = bd.G[p_dau][nguon]['i']
+        dich, lech_den = bd.nut_gan_nhat(*diem_den)
+        gio = [(h0 + j) % 24 for j in range(3)]
+        while True:
+            if self.r_khe is not None:
+                khoa, moc, hang = [(0, False, j) for j in range(len(self.r_khe))], self.moc_khe, None
+            else:
+                khoa, moc, hang = [], (), np.full((24, 2), -1, np.int64)
+                for g in gio:
+                    for d in ((0, 1) if dung_ht else (0,)):
+                        hang[g, d] = len(khoa)
+                        khoa.append((g, bool(d), -1))
+            TG, HS = self._chong_bang(khoa)
+            ma, canh, cp, giay, xet = self.nhanh.tim(
+                stt[nguon], stt[dich], {'ngan_nhat': 0, 'nhanh_nhat': 1, 'toi_uu': 2}[ten], TG, HS, phat, self.mh.cam, moc, hang,
+                t0, dung_ht, v_max, self._alt_cho(h0, dung_ht)[ten][:2] if co_alt else None, nhan, phat_trai, vao)
+            if ma != 2:
+                break
+            gio.append(canh)                # chuyến dài hơn 3 giờ: thêm bảng của giờ đó rồi tìm lại
+        if ma:
+            return None
+        nut = [nguon] + [self._dau_cuoi[i][1] for i in canh]
+        kq = bd.ket_qua_nut(nut, xet, lech_di, lech_den, p_dau)
+        kq['chi_phi'], kq['tg_du_kien_s'] = round(cp, 1), round(giay)
+        return kq
 
     def _boi_canh(self, luc, mua_mm, trieu_cuong):
         """Giây trong ngày lúc xuất phát, có dùng số đo hiện tại không, mảng phạt ngập theo cạnh."""
@@ -238,7 +305,7 @@ class DinhTuyen:
     def _ham_chi_phi(self, t0, dung_ht, phat):
         """Hàm chi phí (chỉ số cạnh, giây đã đi) -> (chi phí, giây qua cạnh) | None của 3 phương án."""
         cam = self._cam_list
-        phat_l = phat.tolist()
+        phat_l = phat if self.nhanh else phat.tolist()
         dai_l = self._dai_list
         bang, nho = self._bang, self._cache
 
@@ -294,7 +361,7 @@ class DinhTuyen:
         if phuong_an == 'toi_uu' and canh:
             nut = [self._dau_cuoi[canh[0]][0]] + [self._dau_cuoi[i][1] for i in canh]
             c += self.phat_re_trai_s * self.bd.dem_re_trai_lon(nut, di_tu[0] if di_tu else None)
-        return c, t
+        return float(c), float(t)                # số Python: số numpy lọt ra ngoài thì API không xuất JSON được
 
     def _v_max(self, t0, dung_ht):
         """Giờ xuất phát, tốc độ lớn nhất (km/h) TRONG 3 GIỜ kể từ lúc xuất phát (chuyến nội đô < 3 giờ) — cho
@@ -326,32 +393,24 @@ class DinhTuyen:
             if tuyen_dau is None:
                 return []
         t0, dung_ht, phat = self._boi_canh(luc, mua_mm, trieu_cuong)
-        cp = self._ham_chi_phi(t0, dung_ht, phat)[phuong_an]
+        ham = self._ham_chi_phi(t0, dung_ht, phat)
         h0, v_max = self._v_max(t0, dung_ht)
-        alt = self._can_duoi_luc(h0, dung_ht, phuong_an) if phuong_an != 'ngan_nhat' else None
         if phuong_an == 'ngan_nhat':
             v_max = 3.6
-        nhan = {}
-
-        def cp_phat(i, t):                  # phạt lặp chỉ NHÂN thêm (≥ 1) -> cận ALT / khoảng cách vẫn hợp lệ
-            x = cp(i, t)
-            if x is None:
-                return None
-            m = nhan.get(i)
-            return x if m is None else (x[0] * m, x[1])
+        nhan = np.ones(len(self.dai))       # phạt lặp theo cạnh
 
         nhan_tuyen, tot_nhat = [], None
         for lan in range(2 * k):
             if lan == 0 and tuyen_dau is not None:
                 r = dict(tuyen_dau)
             else:
-                r = self.bd.tim(diem_di, diem_den, chi_phi=cp_phat, v_max_kmh=v_max, uoc_luong_them=alt,
-                                phat_re_trai_s=self.phat_re_trai_s if phuong_an == 'toi_uu' else 0.0)
+                r = self._tim_mot(phuong_an, diem_di, diem_den, t0, dung_ht, phat, ham, h0, v_max, nhan=nhan,
+                                  phat_trai=self.phat_re_trai_s if phuong_an == 'toi_uu' else 0.0)
                 if r is None:
                     break
                 self._cham(r, t0, dung_ht, phat)
             for i in r['canh']:
-                nhan[i] = nhan.get(i, 1.0) * PHAT_LAP
+                nhan[i] *= PHAT_LAP
             that = self.chi_phi_tuyen(r['canh'], luc, phuong_an, mua_mm, trieu_cuong)[0]
             if tot_nhat is None:
                 tot_nhat = that
@@ -386,9 +445,8 @@ class DinhTuyen:
         for ten, v_max in (('ngan_nhat', 3.6), ('nhanh_nhat', v_max), ('toi_uu', v_max)):
             if ten not in can:
                 continue
-            alt = self._can_duoi_luc(h0, dung_ht, ten) if dung_alt and ten != 'ngan_nhat' else None
-            r = self.bd.tim(diem_di, diem_den, chi_phi=ham[ten], v_max_kmh=v_max, uoc_luong_them=alt,
-                            di_tu=di_tu, phat_re_trai_s=self.phat_re_trai_s if ten == 'toi_uu' else 0.0)
+            r = self._tim_mot(ten, diem_di, diem_den, t0, dung_ht, phat, ham, h0, v_max, di_tu, dung_alt,
+                              phat_trai=self.phat_re_trai_s if ten == 'toi_uu' else 0.0)
             if r is not None:
                 self._cham(r, t0, dung_ht, phat)
             kq[ten] = r
@@ -431,11 +489,12 @@ class DinhTuyen:
         t, so_ket, so_ngap, so_cam, m_ngap = 0.0, 0, 0, 0, 0.0
         for i in idx:
             tg, _, ket = self._bang(*self._khoa(t0, t, dung_ht))
-            so_ket += ket[i]
+            so_ket += int(ket[i])
             so_ngap += int(phat[i] > 0)
             m_ngap += float(self.dai[i]) if phat[i] > 0 else 0.0
             so_cam += int(self.mh.cam[i])
             t += tg[i]
+        t = float(t)
         r.update({'phut': round(t / 60, 1), 'canh': idx, 'so_canh_ket': so_ket, 'so_canh_ngap': so_ngap,
                   'm_ngap': round(m_ngap), 'so_canh_dong': so_cam})
 

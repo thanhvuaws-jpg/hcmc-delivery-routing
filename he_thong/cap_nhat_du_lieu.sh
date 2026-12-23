@@ -17,5 +17,6 @@ for s in bac_tomtom bac_su_co bac_thoi_tiet vang; do echo "== $s $(date +%T)"; p
 echo "== kiem_du_lieu $(date +%T)"; python kiem_thu/kiem_du_lieu.py | grep -vE '^\s+\[DAT\]' || true
 echo "== pytest $(date +%T)"; python -m pytest -q kiem_thu 2>&1 | tail -1
 echo "== du bao ngoai mau $(date +%T)"; (cd mo_hinh && python du_bao_moi.py)
+echo "== kho ma tran + trang thai du bao truc tiep (QD-073) $(date +%T)"; (cd mo_hinh && python kho.py) && python he_thong/du_bao_song.py --ngay="$(date +%F)" || echo "LOI du bao truc tiep: API van chay, chi thieu lop du bao"
 echo "== ho so API $(date +%T)"; python he_thong/api/may_chu.py --dung-ho-so
 echo "== xong $(date +%T)"

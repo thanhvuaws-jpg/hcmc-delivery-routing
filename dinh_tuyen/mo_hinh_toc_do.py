@@ -31,6 +31,34 @@ HIEU_LUC_PHUT = 30
 NHOM_HEM = ('residential', 'service', 'living_street', 'unclassified', 'road')
 
 
+def _gop_ngay(tep, bo_loi):
+    """
+    (cạnh có số đo, số lượt chụp (24, k), Σ 1/r (24, k)) của một ngày tầng bạc. Nhớ ở BAC/ho_so_ngay theo (tệp, giờ sửa, có bỏ
+    lượt lỗi nguồn không): dựng hồ sơ chỉ phải đọc ngày mới, 5 phút -> vài giây (QĐ-076).
+    """
+    from loi_nguon import trong_khoang_da_biet
+    ngay = os.path.splitext(os.path.basename(tep))[0]
+    nho = os.path.join(BAC, 'ho_so_ngay', f'{ngay}{"_boloi" if bo_loi else ""}.npz')
+    dau = os.stat(tep).st_mtime_ns
+    if os.path.exists(nho):
+        with np.load(nho) as z:
+            if int(z['dau']) == dau:
+                return z['co'], z['dem'].astype(np.float32), z['nghich'].astype(np.float64)
+    s = pd.read_parquet(tep, columns=['khung', 'chi_so', 'muc', 'phu'])
+    s = s[s['phu'] > 0]
+    if bo_loi:
+        s = s[~trong_khoang_da_biet(s['khung'])]
+    co, j = np.unique(s['chi_so'].to_numpy(), return_inverse=True)
+    r = np.maximum(s['muc'].to_numpy() / 100, R_SAN)
+    k = s['khung'].dt.hour.to_numpy() * len(co) + j
+    dem = np.bincount(k, minlength=24 * len(co)).reshape(24, -1)
+    nghich = np.bincount(k, 1 / r, 24 * len(co)).reshape(24, -1)
+    os.makedirs(os.path.dirname(nho), exist_ok=True)
+    np.savez_compressed(f'{nho}.{os.getpid()}.npz', co=co.astype(np.int32), dem=dem.astype(np.uint8), nghich=nghich.astype(np.float32), dau=dau)
+    os.replace(f'{nho}.{os.getpid()}.npz', nho)
+    return co, dem.astype(np.float32), nghich.astype(np.float32).astype(np.float64)
+
+
 class MoHinhTocDo:
     def __init__(self, v_trong, r_gio, r_hien_tai=None, luc_hien_tai=None, cam=None, phan_dong=None):
         self.v_trong = v_trong              # (n,) km/h
@@ -72,21 +100,16 @@ class MoHinhTocDo:
         for tep in sorted(glob.glob(os.path.join(BAC, 'tomtom_canh', '*.parquet'))):
             if bo_ngay is not None and os.path.splitext(os.path.basename(tep))[0] == bo_ngay:
                 continue
-            s = pd.read_parquet(tep, columns=['khung', 'chi_so', 'muc', 'phu'])
-            s = s[s['phu'] > 0]
-            if bo_loi:
-                s = s[~trong_khoang_da_biet(s['khung'])]
-            r = np.maximum(s['muc'].to_numpy() / 100, R_SAN)
-            gi, ci = s['khung'].dt.hour.to_numpy(), s['chi_so'].to_numpy()
-            np.add.at(dem_c, (gi, ci), 1)
-            np.add.at(nghich_c, (gi, ci), 1 / r)
-            d = dai[s['chi_so'].to_numpy()]
-            g = pd.DataFrame({'loai': loai[s['chi_so'].to_numpy()], 'gio': s['khung'].dt.hour.to_numpy(),
-                              'd': d, 'dr': d / r}).groupby(['loai', 'gio'])[['d', 'dr']].sum()
-            for k, (a, b) in g.iterrows():
-                o = tong_t.setdefault(k, [0.0, 0.0])
-                o[0] += a
-                o[1] += b
+            co, dem, nghich = _gop_ngay(tep, bo_loi)
+            dem_c[:, co] += dem
+            nghich_c[:, co] += nghich
+            ten, ma = np.unique(loai[co], return_inverse=True)      # Σ dài, Σ dài / r theo loại × giờ
+            for g in range(24):
+                a, b = np.bincount(ma, dai[co] * dem[g], len(ten)), np.bincount(ma, dai[co] * nghich[g], len(ten))
+                for j in np.flatnonzero(np.bincount(ma, dem[g], len(ten)) > 0):
+                    o = tong_t.setdefault((ten[j], g), [0.0, 0.0])
+                    o[0] += a[j]
+                    o[1] += b[j]
         bang = pd.Series({k: a / b for k, (a, b) in tong_t.items()})
         gio_co = sorted({g for _, g in tong_t})
         chung = pd.Series({h: sum(a for (l, g), (a, b) in tong_t.items() if g == h) /

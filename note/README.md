@@ -12,6 +12,7 @@ Nơi ghi lại mọi thay đổi, quyết định và điều cần nhớ, để
 | `KE_HOACH_DU_LIEU.md` | Kho dữ liệu, chuẩn hóa, làm sạch, bù thiếu, khai phá, đặc trưng, chia dữ liệu | Khi thêm nguồn hay đổi cách xử lý |
 | `KE_HOACH.md` | Kế hoạch 13 tuần, nguồn dữ liệu, rủi ro, việc người dùng phải tự làm | Khi đổi kế hoạch; đánh dấu tuần đã xong |
 | `DON_DEP_AWS.md` | Danh sách dịch vụ AWS đang dùng + thứ tự tắt / xóa khi xong thực tập (tránh mất tiền) | Khi tạo hay xóa tài nguyên AWS |
+| `CAI_TIEN_MO_HINH.md` | Bảng mọi phép thử cải tiến mô hình từ 23/12/2026: thử gì, số trước / sau, nhận hay bỏ | Sau mỗi phép thử |
 
 Quy ước:
 

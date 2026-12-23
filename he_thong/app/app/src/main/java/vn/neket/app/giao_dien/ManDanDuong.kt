@@ -87,7 +87,7 @@ fun ManDanDuong(vm: MoHinhManHinh) {
                     }
                     Spacer(Modifier.width(10.dp))
                 }
-                NutTron(R.drawable.ic_tong_quan, if (vm.theoXe) Mau.muc else Mau.nhan) { vm.theoXe = !vm.theoXe }
+                NutTron(R.drawable.ic_tong_quan, if (vm.theoXe) "Xem cả tuyến" else "Theo xe", if (vm.theoXe) Mau.muc else Mau.nhan) { vm.theoXe = !vm.theoXe }
             }
             val hoi = vm.hoiDoi
             when {
@@ -213,7 +213,11 @@ private fun KhayDanDuong(vm: MoHinhManHinh, c: ViTriTrenTuyen, nhip: Int) {
         }
         Spacer(Modifier.height(10.dp))
         val gps = vm.cheDoDan == CheDoDan.GPS
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Mau.nen).padding(horizontal = 12.dp, vertical = 10.dp),
+        // Đang chạy xe thật và không có gì bất thường: một dòng ngắn là đủ, nhường chỗ cho bản đồ.
+        if (gps && !vm.matGps && !vm.dangKiem)
+            Text("Tự tìm đường mới khi bạn rẽ khác" +
+                if (vm.soLanTimLai > 0) " · đã tìm lại ${vm.soLanTimLai} lần" else "", style = Chu.chuThich)
+        else Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Mau.nen).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon24(when { !gps -> R.drawable.ic_thu_lai; vm.matGps -> R.drawable.ic_canh_bao; else -> R.drawable.ic_dinh_vi },
                 if (gps && vm.matGps) Mau.muc else Mau.nhan, 18.dp)
@@ -221,7 +225,6 @@ private fun KhayDanDuong(vm: MoHinhManHinh, c: ViTriTrenTuyen, nhip: Int) {
                 Text(when {
                     vm.dangKiem -> "Đang kiểm tra lại đường phía trước…"
                     gps && vm.matGps -> "Không có GPS quá 10 giây: lệnh rẽ mờ đi, giữ vị trí cuối, không tự đổi tuyến."
-                    gps -> "Lệch tuyến quá ${MoHinhManHinh.LECH_M.toInt()} m thì tự tìm đường mới. Có đường nhanh hơn thì vẫn hỏi trước."
                     vm.hetDuLieu -> "Hết dữ liệu đã thu sau lúc này: không kiểm tra lại được nữa"
                     else -> "Mỗi lần chụp mới (5 phút) sẽ kiểm tra lại đường phía trước"
                 }, style = Chu.phu)
@@ -238,6 +241,8 @@ private fun KhayDanDuong(vm: MoHinhManHinh, c: ViTriTrenTuyen, nhip: Int) {
 private fun KhayDoiTuyen(vm: MoHinhManHinh) {
     val kq = vm.hoiDoi ?: return
     val dongDuong = kq.lyDo == "duong_dong"
+    // Luật đổi (QĐ-013) so chi phí = thời gian + phạt rẽ trái qua đường lớn + phạt chỗ dễ ngập, nên đường mới có khi chỉ dễ đi hơn chứ không nhanh hơn.
+    val nhanhHon = kq.phutMoi != null && kq.phutCu != null && kq.phutCu > kq.phutMoi
     KhayDuoi {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (dongDuong) Mau.nen else Mau.nhanNhat),
@@ -245,7 +250,7 @@ private fun KhayDoiTuyen(vm: MoHinhManHinh) {
                 Icon24(if (dongDuong) R.drawable.ic_dong_duong else R.drawable.ic_thu_lai, if (dongDuong) Mau.dongDuong else Mau.nhan, 24.dp)
             }
             Column {
-                Text(if (dongDuong) "Đường phía trước vừa đóng" else "Có đường nhanh hơn", style = Chu.tieuDe, color = Mau.muc)
+                Text(if (dongDuong) "Đường phía trước vừa đóng" else if (nhanhHon) "Có đường nhanh hơn" else "Có đường dễ đi hơn", style = Chu.tieuDe, color = Mau.muc)
                 Text("Theo lần chụp ${kq.lanChup?.let { MoHinhManHinh.gio(it) } ?: ""} · sau khi đi ${khoangCach(vm.hoiDoiDaDiM)}", style = Chu.phu)
             }
         }
@@ -284,7 +289,7 @@ private fun KhayDoiTuyen(vm: MoHinhManHinh) {
             NutChinh("Đổi đường", Modifier.weight(1.4f)) { vm.dongYDoi() }
         }
         Spacer(Modifier.height(10.dp))
-        Text("Bạn chọn thì mới đổi. Chỉ báo khi đỡ được từ 1 phút trở lên.", style = Chu.chuThich,
+        Text(if (nhanhHon || dongDuong) "Bạn chọn thì mới đổi." else "Ít rẽ trái qua đường lớn hoặc ít chỗ dễ ngập hơn. Bạn chọn thì mới đổi.", style = Chu.chuThich,
             modifier = Modifier.fillMaxWidth())
     }
 }

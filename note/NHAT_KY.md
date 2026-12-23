@@ -4,6 +4,64 @@ Mục mới nhất ở trên cùng.
 
 > 30/10/2026 11:53: các mục trong ngày từng ghi giờ ước chừng (13:00, 14:30…) — SAI, đồng hồ thật khi đó chưa tới 12:00. Đã sửa: chỉ ghi giờ có bằng chứng (giờ tệp, lệnh `date`, giờ trên AWS).
 
+## 23/12/2026 04:28 → (đang chạy) — Mô hình tới ngưỡng, đạt tuần giữ kín (QĐ-073, QĐ-080); A* biên dịch (QĐ-074); app 3D (QĐ-077, QĐ-081)
+
+- Người dùng giao toàn quyền: chạy liên tục, thử → kiểm → sửa tới khi mô hình đi ngang thì báo; sau đó tối ưu hệ thống, rồi giao diện;
+  trợ lý luật để sau; việc gì cũng ghi note. Skill / plugin trên mạng chỉ lấy nguồn uy tín và phải soát mã trước.
+- **Dữ liệu:** kéo và dựng lại bạc + vàng tới 23/12 (56 ngày, 7.534 đoạn). Vàng nay gom theo từng ngày có bộ nhớ đệm
+  (`xu_ly/vang.py`, `du_lieu/bac/gom_ngay/`): gom 59 s + dựng 109 s. Quét lỗi nguồn 12 → 23/12: 0 lượt chụp đáng ngờ.
+  `kiem_du_lieu.py` chạy song song theo ngày: 1.083 / 1.083 ĐẠT.
+- **Mô hình** (số đầy đủ ở `note/CAI_TIEN_MO_HINH.md`): gốc trung vị + phân vị nhân quả + ba lượt chụp 5 phút, LightGBM q1.
+  Fold B đủ ô 4,822 / 5,617 / 5,740 (cấu hình chốt 11/12: 5,273 / 5,795 / 5,897); fold A 4,819 / 5,622 / 5,742.
+- **Tìm đường:** A* biên dịch bằng numba, tuyến ra giống hệt bản Python; 3 phương án 313 → 49 ms, tuyến thay thế 1.649 → 144 ms
+  (trung vị, `dinh_tuyen/do_toc_do.py`).
+- **Kiểm thử:** a_sao 5 (môi trường ML), loi_nguon + bac_tomtom + moc_so_sanh + bang_gon + tang_nong 38, chi_dan + canh_bao +
+  ghep_tomtom + hinh_doan_etag + lich_va_ngap + tim_dia_diem + chia_luat 76, may_chu_mat_khau 9, tai_khoan 15, tro_ly_luat 10,
+  fit_tiet_kiem 3: đều qua.
+- Lỗi của chính đợt này, đã sửa: `cham()` của STID đặt gốc 0 cho ô chưa có hồ sơ; hai mẻ STID chạy chồng nhau làm đầy GPU, cả hai đứng im.
+- **Mô hình chốt của đợt (`song`, XGBoost, `mo_hinh/dong_goi.py`):** fold A 4,799 / 5,617 / 5,745, fold B 4,799 / 5,609 / 5,736 (CAI_TIEN mục 20). Trộn ba mô hình
+  chỉ giảm thêm 0,15–0,27%, để làm trần tham chiếu.
+- **Dự báo mỗi 5 phút** (`he_thong/du_bao_song.py`): 0,2 giây một lượt cho cả mạng, đã nối vào `cap_nhat_nhanh.py` và API. Đưa xuống từng cạnh: `dinh_tuyen/du_bao_canh.py`.
+- **API tìm đường** (QĐ-076): 3 phương án 189 → 57 ms, tuyến thay thế 225 → 103 ms (trung vị), 80/80 yêu cầu trả kết quả giống bản cũ. Giữ sẵn 3 trạng thái, luồng nền
+  chuẩn bị ngay khi có lượt chụp mới.
+- **App** (QĐ-077): nhà 3D khi dẫn đường, hỏi lần chụp mới mỗi phút, báo rõ khi buộc phải qua đường đóng, một yêu cầu thay vì bốn mỗi lần tìm. Biên dịch qua
+  (08:36), CHƯA chạy thử trên máy ảo.
+- **Kiểm thử lại sau các thay đổi trên:** cả bộ 165 test qua (114 + 49 + 2).
+- **09:00 → 11:50, kết luận:**
+  - Tuyến: QĐ-075 đạt nhưng QĐ-078 trượt → KHÔNG đưa dự báo vào tìm đường (chậm hơn 0,72% so với cách app đang làm). Cờ `DU_BAO_CHO_TUYEN = False`.
+  - Mô hình: thêm phân loại "đường trống hẳn" (−0,17 / −0,15 / −0,11%); trung bình hai mô hình, sửa trực tuyến, trọng số theo độ mới đều bỏ → **đi ngang, dừng tìm mô hình**
+    (CAI_TIEN mục 25).
+  - **Tuần giữ kín 14 → 20/12 (QĐ-080, chấm một lần): 4,737 / 5,498 / 5,600, thấp hơn LS 24,9 / 12,8 / 11,4% → ĐẠT cả ba tầm.**
+  - Kho 56 ngày dựng lại, tự kiểm khớp. Mô hình 11/12 dự báo lại tới 23/12, trùng 11,26 triệu ô với hai tệp cũ.
+  - Mô hình cho app (`mo_hinh_song`, học tới 22/12 19:45): xong 5/6 tệp, `60_trong.json` bị ngắt 11:50 vì hết RAM (máy đang chạy chương trình khác). `hoc_not.sh` chờ máy rảnh rồi học nốt;
+    thiếu tệp đó thì `Tui` vẫn chạy, tầm 60 chỉ mất phần lời 0,11%.
+- **App (QĐ-081):** nút 3D ở trang chủ, tên cho nút chỉ có hình, khay dẫn đường GPS còn một dòng, câu sai số mới. Đang biên dịch.
+- **Plugin thiết kế mobile (người dùng dặn xem):** đọc mã `ivan-magda/mobile-design-skills` trên GitHub (MIT, chỉ có chữ, không script / hook). Chỉ lấy ý, KHÔNG cài.
+- **11:51 → 12:27 (máy đang bận nên chỉ chạy việc nhẹ, ưu tiên thấp):**
+  - App biên dịch qua cùng unit test (thiếu một dòng import `NutTronBat`, đã thêm).
+  - Hình báo cáo: `danh_gia/ve_dot_cai_tien.py` → `danh_gia/ket_qua/hinh_dot_2312/` (3 hình, đã gửi người dùng). Lộ ra: tầm 60 phút thứ Sáu 18/12 chỉ thấp hơn LS 9,9%.
+  - Chạy thật 3 vòng `cap_nhat_nhanh.py` với `mo_hinh_song`: có dự báo trong 1 – 1,7 giây sau khi ghép xong lượt chụp; đối chiếu thực tế ở CAI_TIEN mục 28.
+  - Dựng lại hồ sơ API (2 phút 7 giây), `test_api_tuyen` + `test_truc_tiep` 10 bài qua.
+  - 12:25: bắt đầu QĐ-079, một tiến trình; mỗi ngày tự so tuyến A, B, C, D, F, G với lần chấm cũ, lệch là dừng.
+- **12:53 → 13:15:** đóng chương trình chiếm RAM theo yêu cầu của người dùng.
+  - QĐ-079 xong: đo khắt khe hơn thì có dự báo vẫn chậm hơn 0,29% (CI −0,46 … −0,11) → QĐ-078 giữ nguyên.
+  - Học nốt `60_trong` lần hai bị ngắt 12:57 ở 0,6 GB RAM. Nguyên nhân: `DacTrung.X` đọc cả 9 tệp mưa / sự cố / km/h rồi mới bỏ cột, mỗi tệp 162 MB nằm lại trong RAM. Đã sửa để
+    bỏ qua từ đầu; bảng ra giống hệt bản cũ ở cả ba bộ cột (thử trên dữ liệu giả).
+- **13:21:** `60_trong` học xong (193 giây, RAM trống thấp nhất 2,17 GB) sau khi sửa cách dựng bảng → `mo_hinh_song` đủ 6/6 tệp.
+- **13:27 → 13:47, chạy app trên máy ảo (chi tiết ở QĐ-081, phần bổ sung):** nút 3D, chọn tuyến, dẫn đường xe ảo, dẫn đường GPS (vị trí giả), nền tối, tự cập nhật đều chạy.
+  Tìm ra và đã sửa:
+  - **`/api/tinh-lai` lỗi 500 ở 24/24 lần** (tìm lại đường khi đang đi) — do chính việc tăng tốc sáng nay, chưa lên git. Đã so với bản commit: bản đó không bị.
+  - App văng khi mạng đứt giữa lúc nhận dữ liệu (13:33).
+  - Bản đồ bị thẻ / khay che, giờ đến tính từ lần chụp cũ, "Vị trí của tôi" không ăn, câu hỏi đổi tuyến ghi sai ngưỡng, báo lỗi lộ địa chỉ máy chủ, dòng báo lỗi không tự mất.
+  - Thử lại: 11 đường API (chưa gồm tìm địa điểm, hỏi luật, tài khoản), 24 chuyến ngẫu nhiên, không còn lỗi 500; giờ cao điểm app hỏi đổi tuyến (câu "dễ đi hơn" chưa gặp trên màn hình); cắt mạng giữa đường không văng, có mạng lại thì tự kiểm tiếp.
+- **Kiểm thử cuối đợt (13:47):** 167 bài Python qua (24 + 14 + 129, chạy song song 80 giây), 22 bài Kotlin qua (thêm `MangYeuTest`).
+- Còn dở: thử trên điện thoại thật (độ mượt, phóng bằng hai ngón); học lại lần cuối ~01/2027 trên tuần mới.
+- **14:05:** người dùng bảo commit và đẩy lên nhánh `train-chinh-12-11`. Trước khi đẩy đã so 9 giá trị bí mật thật (kèm dạng base64 / URL) với phần thêm mới, cả cây tệp và
+  toàn bộ lịch sử: không lọt; dò thêm mẫu khóa AWS, GitHub, Google, Telegram, JWT, IP công khai, email, số điện thoại: chỉ còn giá trị giả trong bài kiểm thử.
+- Tệp đổi: `xu_ly/vang.py`, `kiem_thu/kiem_du_lieu.py`, `kiem_thu/test_a_sao.py`, `dinh_tuyen/{a_sao,ba_phuong_an,tim_duong,do_toc_do}.py`,
+  `mo_hinh/{kho,thu_ho_so,dac_trung_kho,thu_lgb,do_lgb,stid,ghep,san_nhieu}.py`, `he_thong/api/dich_vu.py`, `kiem_thu/test_api_tuyen.py`,
+  `he_thong/app/…/{ManHinhChinh,MoHinhManHinh}.kt`, `giao_dien/{LopBanDo,ThanhPhan,ManDanDuong}.kt`, `du_lieu/ApiNeKet.kt`, `MangYeuTest.kt`, note.
+
 ## 13/12/2026 05:20 — Bỏ lỗi nguồn sáng 10/12 (QĐ-072), dựng lại vàng + dự báo + hồ sơ API
 
 - Người dùng: "ok làm đi m". Ghi QĐ-072 trước, rồi thêm `('2026-12-10 04:50', '2026-12-10 09:05', …)` vào
@@ -16,7 +74,7 @@ Mục mới nhất ở trên cùng.
   còn lần train cuối ~01/2027, tiêu chí ≥ 10% đang hụt ở 30 / 60 phút (9,86 / 8,53% trên tuần 03 → 08/12), ngày lễ
   01/01/2027, mưa to chưa có, chốt tầm 60 phút.
 - Tệp đổi: `xu_ly/loi_nguon.py`, `note/QUYET_DINH.md` (QĐ-072), `note/CAN_NHO.md`, `note/KE_HOACH.md`, nhật ký này.
-  Chưa commit.
+  Commit `bd93008`, đã push lên `train-chinh-12-11` (soát bí mật: không khóa, bucket, IP, giá trị vps.json).
 
 ## 13/12/2026 05:05 — Tắt API / đường nhanh / máy ảo; kiểm sức khỏe mô hình chốt; xác nhận lỗi nguồn sáng 10/12
 

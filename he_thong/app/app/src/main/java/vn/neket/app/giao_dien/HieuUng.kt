@@ -81,6 +81,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -208,7 +210,7 @@ fun DaiDien(pro: Boolean, co: Dp = 40.dp, onClick: (() -> Unit)? = null) {
     val giam = giamChuyenDong()
     val t = rememberInfiniteTransition(label = "vong")
     val goc by t.animateFloat(0f, 360f, infiniteRepeatable(tween(5000, easing = LinearEasing)), label = "goc")
-    Box(Modifier.size(co + 6.dp).then(if (onClick != null) Modifier.nhanDuoc(onClick = onClick) else Modifier),
+    Box(Modifier.size(co + 6.dp).then(if (onClick != null) Modifier.nhanDuoc(onClick = onClick).semantics { contentDescription = "Tài khoản" } else Modifier),
         contentAlignment = Alignment.Center) {
         if (pro) {
             Box(Modifier.size(co + 6.dp).graphicsLayer { rotationZ = if (giam) 0f else goc }.clip(CircleShape)

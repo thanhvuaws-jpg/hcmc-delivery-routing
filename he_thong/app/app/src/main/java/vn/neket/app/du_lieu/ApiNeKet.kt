@@ -60,7 +60,10 @@ data class PhuongAn(
     val soHem: Int get() = tenDuong.filter { it.startsWith("Hẻm") }.toSet().size
 }
 
-data class KetQuaTuyen(val lanChup: String, val phuongAn: Map<String, PhuongAn>)
+/** quaDuongDong: đường đóng bít mọi lối nên tuyến buộc phải qua đoạn đóng (QĐ-076) — phải nói rõ cho người dùng.
+ *  tinhDuBao: chọn đường và giờ đến có tính kẹt xe dự báo cho từng khe 15 phút sau lúc đi (QĐ-075). */
+data class KetQuaTuyen(val lanChup: String, val phuongAn: Map<String, PhuongAn>, val quaDuongDong: Boolean = false,
+                       val tinhDuBao: Boolean = false)
 
 /** Mưa giờ đó (/api/thoi-tiet): số lớn nhất trong 5 điểm thời tiết; null = chưa có số đo giờ đó. luc: giờ đã hỏi. */
 data class ThoiTiet(val luc: String?, val gio: String, val muaMm: Double?, val nguon: String?)
@@ -177,10 +180,15 @@ class ApiNeKet(private val goc: String, private val matKhau: String, thuMucTam: 
         val tl = try {
             http.newCall(b.build()).execute()
         } catch (e: java.io.IOException) {
-            throw LoiApi(LoiApi.Loai.KHONG_KET_NOI, "Không kết nối được API ở $goc")
+            throw LoiApi(LoiApi.Loai.KHONG_KET_NOI, "Không có mạng hoặc máy chủ đang tắt")
         }
         tl.use {
-            val chu = it.body?.string().orEmpty()
+            // Mạng đứt giữa lúc đang nhận (đi xe qua chỗ sóng yếu) cũng là không kết nối được, không để app văng.
+            val chu = try {
+                it.body?.string().orEmpty()
+            } catch (e: java.io.IOException) {
+                throw LoiApi(LoiApi.Loai.KHONG_KET_NOI, "Mạng yếu, dữ liệu tải về bị đứt giữa chừng")
+            }
             if (!it.isSuccessful) {
                 val j = runCatching { JSONObject(chu) }.getOrNull()
                 val loi = j?.optString("loi").orEmpty()
@@ -188,13 +196,16 @@ class ApiNeKet(private val goc: String, private val matKhau: String, thuMucTam: 
                     it.code == 401 && j?.optBoolean("het_phien") == true ->
                         throw LoiApi(LoiApi.Loai.HET_PHIEN, loi.ifEmpty { "Phiên đăng nhập đã hết, đăng nhập lại" })
                     it.code == 401 && loi.isNotEmpty() && j?.optBoolean("can_mat_khau") != true -> throw LoiApi(LoiApi.Loai.TAI_KHOAN, loi)
-                    it.code == 401 -> throw LoiApi(LoiApi.Loai.CAN_MAT_KHAU, "API cần mật khẩu")
+                    it.code == 401 -> throw LoiApi(LoiApi.Loai.CAN_MAT_KHAU, "Máy chủ cần mật khẩu")
                     it.code == 400 -> throw LoiApi(LoiApi.Loai.YEU_CAU_SAI, loi.ifEmpty { "Yêu cầu không hợp lệ" })
                     it.code in 402..499 && loi.isNotEmpty() ->
                         throw LoiApi(LoiApi.Loai.TAI_KHOAN, loi, j?.optInt("cho_giay")?.takeIf { g -> g > 0 })
-                    else -> throw LoiApi(LoiApi.Loai.MAY_CHU, "API trả mã ${it.code}")
+                    else -> throw LoiApi(LoiApi.Loai.MAY_CHU, "Máy chủ đang lỗi, thử lại sau ít phút (mã ${it.code})")
                 }
             }
+            // Wifi công cộng hay chèn trang đăng nhập HTML với mã 200: không phải dữ liệu của mình.
+            if (chu.trimStart().firstOrNull().let { c -> c != '{' && c != '[' })
+                throw LoiApi(LoiApi.Loai.MAY_CHU, "Mạng đang chặn: thử mở trình duyệt đăng nhập wifi hoặc dùng 4G")
             chu
         }
     }
@@ -347,7 +358,7 @@ class ApiNeKet(private val goc: String, private val matKhau: String, thuMucTam: 
         }
     }
 
-    /** 3 phương án (/api/tuyen) + km đang kẹt của từng phương án (/api/dan-duong, gọi song song). */
+    /** 3 phương án (/api/tuyen). km_ket có sẵn trong đó (QĐ-076); API cũ chưa có thì hỏi /api/dan-duong từng tuyến như trước. */
     suspend fun tuyen(di: Pair<Double, Double>, den: Pair<Double, Double>, luc: String? = null,
                       muaMm: Double = 0.0, trieuCuong: Boolean = false): KetQuaTuyen = coroutineScope {
         val yc = JSONObject().put("di", JSONArray(listOf(di.first, di.second)))
@@ -360,6 +371,7 @@ class ApiNeKet(private val goc: String, private val matKhau: String, thuMucTam: 
         }
         val kmKet = tho.map { (_, x) ->
             async {
+                if (x.has("km_ket")) return@async x.getDouble("km_ket")
                 val canh = x.getJSONArray("canh")
                 val dd = JSONObject(goi("/api/dan-duong", JSONObject().put("canh", canh).also { if (luc != null) it.put("luc", luc) }))
                 val dai = dd.getJSONArray("dai"); val r = dd.getJSONArray("r")
@@ -383,6 +395,6 @@ class ApiNeKet(private val goc: String, private val matKhau: String, thuMucTam: 
                 canhBao = CanhBao.docDs(x.optJSONArray("canh_bao")),
             )
         }
-        KetQuaTuyen(j.getString("lan_chup"), ra)
+        KetQuaTuyen(j.getString("lan_chup"), ra, j.optBoolean("qua_duong_dong"), j.optBoolean("tinh_du_bao"))
     }
 }

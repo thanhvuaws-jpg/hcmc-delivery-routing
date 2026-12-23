@@ -8,6 +8,7 @@ import glob
 import json
 import os
 import sys
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pandas as pd
@@ -18,6 +19,8 @@ VANG = os.path.join(GOC, 'du_lieu', 'vang')
 sys.path.insert(0, os.path.join(GOC, 'dinh_tuyen'))
 sys.path.insert(0, os.path.join(GOC, 'xu_ly'))
 
+# Số ngày kiểm cùng lúc (23/12/2026: 56 ngày chạy lần lượt mất ~13 phút). Mỗi tiến trình cần ~1 GB RAM.
+LUONG = int(os.environ.get('KIEM_LUONG', 3))
 ket_qua = []
 
 
@@ -26,10 +29,77 @@ def kiem(ten, dat, chi_tiet=''):
     print(f'  [{"DAT" if dat else "KHONG DAT"}] {ten}' + (f' — {chi_tiet}' if chi_tiet else ''))
 
 
+def in_lai(muc):
+    """Ghi nhận các mục một tiến trình con đã kiểm (con không in được theo thứ tự ngày)."""
+    for ten, dat, chi_tiet in muc:
+        kiem(ten, dat, chi_tiet)
+
+
+def bac_mot_ngay(viec):
+    """Mọi phép kiểm tầng bạc của một ngày -> [(tên, đạt, chi tiết)]."""
+    from loi_nguon import NGUONG_DUONG_TRONG, luot_nghi_loi, trong_khoang_da_biet
+    tep, n_canh = viec
+    muc = []
+
+    def kiem(ten, dat, chi_tiet=''):
+        muc.append((ten, bool(dat), chi_tiet))
+    s = pd.read_parquet(tep)
+    ngay = os.path.basename(tep)[:10]
+    kiem(f'{ngay}: khoa (khung, chi_so) khong trung', not s.duplicated(['khung', 'chi_so']).any(), f'{len(s):,} dong')
+    kiem(f'{ngay}: muc, phu trong 0..100', s['muc'].between(0, 100).all() and s['phu'].between(0, 100).all())
+    kiem(f'{ngay}: khung tron 5 phut, dung ngay', (s['khung'].dt.minute % 5 == 0).all()
+         and (s['khung'].dt.second == 0).all() and (s['khung'].dt.normalize() == pd.Timestamp(ngay)).all())
+    kiem(f'{ngay}: chi_so hop le', s['chi_so'].between(0, n_canh - 1).all())
+    kd = s['toc_do'].dropna()
+    kiem(f'{ngay}: toc_do (km/h) trong 0..130', kd.between(0, 130).all(),
+         f'{len(kd):,} gia tri, max {kd.max() if len(kd) else "-"}')
+    kiem(f'{ngay}: dong_duong = (phu_dong > 0)', (s['dong_duong'] == (s['phu_dong'] > 0)).all(),
+         f'{int(s["dong_duong"].sum()):,} dong co phan dong, {int((s["phu"] == 0).sum()):,} dong dong het')
+    kiem(f'{ngay}: moi dong co phan mo hoac phan dong', ((s['phu'] > 0) | (s['phu_dong'] > 0)).all())
+    kiem(f'{ngay}: canh dong het thi muc = 0 (khong co phan mo de tinh)',
+         (s.loc[s['phu'] == 0, 'muc'] == 0).all())
+    # Nguồn trả "đường trống" cả thành phố (31/10, xu_ly/loi_nguon.py): đủ lượt mà nội dung sai, mục nào khác cũng qua.
+    nghi = luot_nghi_loi(s)
+    moi = nghi.index[~trong_khoang_da_biet(nghi.index)]
+    kiem(f'{ngay}: khong co luot ban ngay "duong trong" ca thanh pho ngoai khoang loi da biet', len(moi) == 0,
+         f'{len(nghi)} luot >= {NGUONG_DUONG_TRONG:.0%} o duong trong'
+         + (f', {len(moi)} luot MOI tu {moi.min():%H:%M} toi {moi.max():%H:%M} -> them vao loi_nguon.LOI_NGUON '
+            f'neu dung la loi nguon' if len(moi) else ''))
+    return muc
+
+
+def vang_mot_ngay(tep):
+    """Mọi phép kiểm tầng vàng của một ngày -> ([(tên, đạt, chi tiết)], các khung có dòng)."""
+    from loi_nguon import bat_bo_loi, khung_15_nam_tron
+    bo_loi = bat_bo_loi()
+    muc = []
+
+    def kiem(ten, dat, chi_tiet=''):
+        muc.append((ten, bool(dat), chi_tiet))
+    v = pd.read_parquet(tep)
+    ngay = os.path.basename(tep)[:10]
+    kiem(f'{ngay}: khoa (khung, doan) khong trung', not v.duplicated(['khung', 'doan']).any(), f'{len(v):,} dong')
+    kiem(f'{ngay}: khung tron 15 phut', (v['khung'].dt.minute % 15 == 0).all())
+    for c in ('r', 'y_15', 'y_30', 'y_60', 'r_tru_1', 'ty_le_dong'):
+        kiem(f'{ngay}: {c} trong 0..1', v[c].dropna().between(0, 1).all())
+    kiem(f'{ngay}: khong con r = 0 do dong duong', not ((v['r'] == 0) & (v['ty_le_dong'] > 0)).any())
+    k = v.set_index(['doan', 'khung'])['r']
+    a = k.reindex(pd.MultiIndex.from_arrays([v['doan'], v['khung'] + pd.Timedelta('15min')])).to_numpy()
+    b = v['y_15'].to_numpy()
+    m = ~np.isnan(a) & ~np.isnan(b)
+    kiem(f'{ngay}: y_15 = r(t+15) (trong ngay)', np.allclose(a[m], b[m]), f'{m.sum():,} cap')
+    if bo_loi:
+        tron = khung_15_nam_tron(v['khung'])
+        if tron.any():
+            kiem(f'{ngay}: BO_LOI_NGUON — khung nam tron trong khoang loi khong con r',
+                 v.loc[tron, 'r'].isna().all(), f'{v.loc[tron, "khung"].nunique()} khung')
+    return muc, list(v['khung'].unique())
+
+
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     from ghep_tomtom import BoGhep, TEP_CANH
-    from loi_nguon import NGUONG_DUONG_TRONG, bat_bo_loi, khung_15_nam_tron, luot_nghi_loi, trong_khoang_da_biet
+    from loi_nguon import bat_bo_loi
     bo_loi = bat_bo_loi()
     bo = BoGhep.nap()
     canh = pd.read_parquet(TEP_CANH)
@@ -43,29 +113,10 @@ def main():
     tt = json.load(open(os.path.join(BAC, 'tomtom_canh', '_trang_thai.json'), encoding='utf-8'))
     kiem('moi ngay da ghep theo do thi hien tai', all(v['ma_do_thi'] == bo.ma_do_thi for v in tt.values()),
          f'{len(tt)} ngay')
-    for tep in sorted(glob.glob(os.path.join(BAC, 'tomtom_canh', '*.parquet'))):
-        s = pd.read_parquet(tep)
-        ngay = os.path.basename(tep)[:10]
-        kiem(f'{ngay}: khoa (khung, chi_so) khong trung', not s.duplicated(['khung', 'chi_so']).any(), f'{len(s):,} dong')
-        kiem(f'{ngay}: muc, phu trong 0..100', s['muc'].between(0, 100).all() and s['phu'].between(0, 100).all())
-        kiem(f'{ngay}: khung tron 5 phut, dung ngay', (s['khung'].dt.minute % 5 == 0).all()
-             and (s['khung'].dt.second == 0).all() and (s['khung'].dt.strftime('%Y-%m-%d') == ngay).all())
-        kiem(f'{ngay}: chi_so hop le', s['chi_so'].between(0, n_canh - 1).all())
-        kd = s['toc_do'].dropna()
-        kiem(f'{ngay}: toc_do (km/h) trong 0..130', kd.between(0, 130).all(),
-             f'{len(kd):,} gia tri, max {kd.max() if len(kd) else "-"}')
-        kiem(f'{ngay}: dong_duong = (phu_dong > 0)', (s['dong_duong'] == (s['phu_dong'] > 0)).all(),
-             f'{int(s["dong_duong"].sum()):,} dong co phan dong, {int((s["phu"] == 0).sum()):,} dong dong het')
-        kiem(f'{ngay}: moi dong co phan mo hoac phan dong', ((s['phu'] > 0) | (s['phu_dong'] > 0)).all())
-        kiem(f'{ngay}: canh dong het thi muc = 0 (khong co phan mo de tinh)',
-             (s.loc[s['phu'] == 0, 'muc'] == 0).all())
-        # Nguồn trả "đường trống" cả thành phố (31/10, xu_ly/loi_nguon.py): đủ lượt mà nội dung sai, mục nào khác cũng qua.
-        nghi = luot_nghi_loi(s)
-        moi = nghi.index[~trong_khoang_da_biet(nghi.index)]
-        kiem(f'{ngay}: khong co luot ban ngay "duong trong" ca thanh pho ngoai khoang loi da biet', len(moi) == 0,
-             f'{len(nghi)} luot >= {NGUONG_DUONG_TRONG:.0%} o duong trong'
-             + (f', {len(moi)} luot MOI tu {moi.min():%H:%M} toi {moi.max():%H:%M} -> them vao loi_nguon.LOI_NGUON '
-                f'neu dung la loi nguon' if len(moi) else ''))
+    with ProcessPoolExecutor(LUONG) as bo_luong:
+        for muc in bo_luong.map(bac_mot_ngay, [(tep, n_canh) for tep in
+                                               sorted(glob.glob(os.path.join(BAC, 'tomtom_canh', '*.parquet')))]):
+            in_lai(muc)
 
     print('Su co')
     sc = pd.read_parquet(os.path.join(BAC, 'su_co.parquet'))
@@ -89,25 +140,10 @@ def main():
 
     print('Tang vang')
     cac_khung = set()
-    for tep in sorted(glob.glob(os.path.join(VANG, '*.parquet'))):
-        v = pd.read_parquet(tep)
-        ngay = os.path.basename(tep)[:10]
-        cac_khung.update(v['khung'].unique())
-        kiem(f'{ngay}: khoa (khung, doan) khong trung', not v.duplicated(['khung', 'doan']).any(), f'{len(v):,} dong')
-        kiem(f'{ngay}: khung tron 15 phut', (v['khung'].dt.minute % 15 == 0).all())
-        for c in ('r', 'y_15', 'y_30', 'y_60', 'r_tru_1', 'ty_le_dong'):
-            kiem(f'{ngay}: {c} trong 0..1', v[c].dropna().between(0, 1).all())
-        kiem(f'{ngay}: khong con r = 0 do dong duong', not ((v['r'] == 0) & (v['ty_le_dong'] > 0)).any())
-        k = v.set_index(['doan', 'khung'])['r']
-        a = k.reindex(pd.MultiIndex.from_arrays([v['doan'], v['khung'] + pd.Timedelta('15min')])).to_numpy()
-        b = v['y_15'].to_numpy()
-        m = ~np.isnan(a) & ~np.isnan(b)
-        kiem(f'{ngay}: y_15 = r(t+15) (trong ngay)', np.allclose(a[m], b[m]), f'{m.sum():,} cap')
-        if bo_loi:
-            tron = khung_15_nam_tron(v['khung'])
-            if tron.any():
-                kiem(f'{ngay}: BO_LOI_NGUON — khung nam tron trong khoang loi khong con r',
-                     v.loc[tron, 'r'].isna().all(), f'{v.loc[tron, "khung"].nunique()} khung')
+    with ProcessPoolExecutor(LUONG) as bo_luong:
+        for muc, khung in bo_luong.map(vang_mot_ngay, sorted(glob.glob(os.path.join(VANG, '*.parquet')))):
+            in_lai(muc)
+            cac_khung.update(khung)
     # BangHoc / hoc_sau_hcm đánh chỉ số khung theo các khung có dòng: mất khung = giờ đích lệch (28/11: BO_LOI_NGUON
     # từng xóa trọn 65 khung 31/10, phép kiểm "khung nằm trọn không còn r" ở trên khi đó đạt suông vì không còn dòng nào).
     k = pd.DatetimeIndex(sorted(cac_khung))
