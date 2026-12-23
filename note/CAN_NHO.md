@@ -41,14 +41,14 @@
     - Dùng cho bảng theo dõi `he_thong/bang_theo_doi/`.
     - Bước bấm "Create policy" bị trình phân quyền của Claude CHẶN ("Permission Grant"). Người dùng tự bấm 30/10 ~12:10, đã chạy.
     - Thao tác CẤP QUYỀN trên AWS (tạo/sửa policy) để người dùng bấm, Claude chỉ điền sẵn.
-- 30/10/2026 ~11:00: người dùng đã tự xóa user cũ `user_thanhvu` (Admin, khóa chưa từng dùng). IAM giờ chỉ còn `thuctap-doc-s3`. Nhóm `admin_thanhvu` còn lại nhưng rỗng. Root ĐÃ có MFA (IAM Dashboard: "Root user has MFA").
+- 30/10/2026 ~11:00: người dùng đã tự xóa user quản trị cũ (khóa chưa từng dùng). IAM giờ chỉ còn `thuctap-doc-s3`. Nhóm quản trị cũ còn lại nhưng rỗng. Root ĐÃ có MFA (IAM Dashboard: "Root user has MFA").
 - TOMTOM_KEY nằm trong biến môi trường Lambda — người dùng tự dán. Claude không nhập khóa vào web.
 - Giao diện Lambda (10/2026) là "Create Event Function". Menu Runtime dễ chọn nhầm (đã từng ra Python 3.15 Preview) → gõ tìm "Python 3.13" rồi chọn, chụp lại kiểm.
-- Tín dụng AWS trong tài khoản (158 USD còn lại) đã **HẾT HẠN 20/10/2026** (ảnh chụp trang Credits ngày 29/10: cả 4 khoản ghi Expired). Mọi tài nguyên bật lên đều tính tiền thật. Phải có AWS Budgets trước khi tạo bất cứ thứ gì.
+- Tín dụng AWS trong tài khoản đã **HẾT HẠN 20/10/2026** (ảnh chụp trang Credits ngày 29/10: cả 4 khoản ghi Expired). Mọi tài nguyên bật lên đều tính tiền thật. Phải có AWS Budgets trước khi tạo bất cứ thứ gì.
 - 30/10/2026: đã xóa bản sao lưu RDS cũ `testdtb-snapshot` (us-east-1). Đây là nguồn duy nhất của phí 0,05 USD/tháng; sau khi xóa, tài khoản không còn bản sao lưu RDS nào. Thấy phí lạ thì xem Bills → theo dịch vụ + vùng trước, đừng đoán.
 - Xóa dữ liệu vĩnh viễn trên AWS (snapshot, bucket, object…) do người dùng tự bấm; Claude chỉ tìm, giải thích và kiểm lại sau khi xóa.
 - Thư xác minh email của AWS Budgets hay rơi vào Spam Gmail (link bị khóa) → bấm "Not spam" trước rồi mới Verify.
-- Người dùng đang đăng nhập bằng root: nên làm việc bằng user IAM có MFA.
+- Làm việc hằng ngày trên AWS nên dùng user IAM có MFA, không dùng tài khoản gốc.
 - Tránh: NAT Gateway, RDS/OpenSearch bật suốt, GPU thuê. Huấn luyện ở máy nhà.
 
 ## Dữ liệu camera (cổng giaothong.hochiminhcity.gov.vn)

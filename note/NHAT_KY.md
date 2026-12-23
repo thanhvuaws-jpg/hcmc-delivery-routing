@@ -58,6 +58,8 @@ Mục mới nhất ở trên cùng.
 - Còn dở: thử trên điện thoại thật (độ mượt, phóng bằng hai ngón); học lại lần cuối ~01/2027 trên tuần mới.
 - **14:05:** người dùng bảo commit và đẩy lên nhánh `train-chinh-12-11`. Trước khi đẩy đã so 9 giá trị bí mật thật (kèm dạng base64 / URL) với phần thêm mới, cả cây tệp và
   toàn bộ lịch sử: không lọt; dò thêm mẫu khóa AWS, GitHub, Google, Telegram, JWT, IP công khai, email, số điện thoại: chỉ còn giá trị giả trong bài kiểm thử.
+- **14:25:** người dùng bảo gộp `train-chinh-12-11` vào `main`. Soát riêng các note: không có email, số điện thoại, tên miền, IP, tên người. Viết lại cho chung chung vài dòng về
+  tài khoản AWS (tên user / nhóm quản trị cũ, số tín dụng, cách đăng nhập); bản cũ của các dòng này vẫn còn trong lịch sử commit.
 - Tệp đổi: `xu_ly/vang.py`, `kiem_thu/kiem_du_lieu.py`, `kiem_thu/test_a_sao.py`, `dinh_tuyen/{a_sao,ba_phuong_an,tim_duong,do_toc_do}.py`,
   `mo_hinh/{kho,thu_ho_so,dac_trung_kho,thu_lgb,do_lgb,stid,ghep,san_nhieu}.py`, `he_thong/api/dich_vu.py`, `kiem_thu/test_api_tuyen.py`,
   `he_thong/app/…/{ManHinhChinh,MoHinhManHinh}.kt`, `giao_dien/{LopBanDo,ThanhPhan,ManDanDuong}.kt`, `du_lieu/ApiNeKet.kt`, `MangYeuTest.kt`, note.
@@ -566,7 +568,7 @@ Mục mới nhất ở trên cùng.
 ## 12/12/2026 08:44 — Cài Bedrock (QĐ-064): đã tạo chính sách + người dùng IAM; gọi thử Haiku 5.5 BỊ TỪ CHỐI 2 lần
 
 - Người dùng đồng ý ("ok làm đi"): gọi thử Playground, tạo chính sách IAM, tạo người dùng IAM. Làm bằng trình duyệt của
-  người dùng (Claude in Chrome, tài khoản root đã đăng nhập sẵn).
+  người dùng (Claude in Chrome, đã đăng nhập sẵn).
 - Gọi thử Playground (Haiku 5.5, hồ sơ Global, câu "Trả lời ngắn trong 1 câu: đi xe máy ở Việt Nam có bắt buộc đội mũ bảo
   hiểm không?"):
   - lần 1 (~08:37): `AccessDeniedException` "Your account is currently being verified. Verification normally takes less
@@ -588,7 +590,7 @@ Mục mới nhất ở trên cùng.
   - người dùng `thuctap-bedrock`: không mật khẩu console, không nhóm, chỉ gắn chính sách trên; CHƯA có khóa truy cập.
 - Bẫy gặp khi làm (ghi CAN_NHO): trình soạn JSON chính sách IAM là Ace; gọi `ace.edit(phần_tử)` từ JS sẽ tạo trình soạn
   MỚI đè lên, form không nhận nội dung ("No actions specified"). Cách được: tải lại trang, chọn hết + xóa bằng phím, rồi dán.
-- Thấy thêm khi làm (chưa đụng): tài khoản còn người dùng `thuctap-doc-s3` (khóa đang Active) và nhóm `admin_thanhvu`
+- Thấy thêm khi làm (chưa đụng): tài khoản còn người dùng `thuctap-doc-s3` (khóa đang Active) và nhóm quản trị cũ
   (AdministratorAccess, 0 người).
 - Còn dở: (1) gửi form use case — chờ người dùng duyệt nội dung; (2) chờ xác minh tài khoản rồi gọi thử lại; (3) người dùng
   tự tạo khóa cho `thuctap-bedrock`; (4) code chuyển sang Bedrock — cần xin cài `anthropic[bedrock]`.
@@ -1798,7 +1800,7 @@ Mục mới nhất ở trên cùng.
 - Giờ cao điểm sáng thứ Sáu 30/10:
   - 7–10h: tỉ lệ TB 66–67%, 11–12% cạnh kẹt (< 40%), TB 21 km/h;
   - đêm: 97–99%, ~30 km/h.
-- Người dùng tự xóa user cũ `user_thanhvu` (Admin, khóa chưa từng dùng). Claude kiểm lại: "Users deleted", IAM còn 1 user `thuctap-doc-s3`, profile vẫn chạy. Root đã có MFA.
+- Người dùng tự xóa user quản trị cũ (khóa chưa từng dùng). Claude kiểm lại: "Users deleted", IAM còn 1 user `thuctap-doc-s3`, profile vẫn chạy. Root đã có MFA.
 
 ## 30/10/2026 (01:00–04:20) — tăng tốc ghép, tầng bạc, thêm nguồn
 
@@ -1882,7 +1884,7 @@ Mục mới nhất ở trên cùng.
 
 ## 29/10/2026 (23:30) — tạo tài nguyên AWS (người dùng duyệt "làm đi")
 
-Thao tác bằng Claude in Chrome, tài khoản đang đăng nhập bằng root. Vùng ap-southeast-1 (Singapore).
+Thao tác bằng Claude in Chrome. Vùng ap-southeast-1 (Singapore).
 
 - S3 `<S3_BUCKET>`: chặn công khai, ACL tắt, SSE-S3, không versioning.
 - Lambda `thu-du-lieu-giao-thong`:

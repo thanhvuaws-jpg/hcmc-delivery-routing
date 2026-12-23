@@ -17,7 +17,7 @@ Tên bucket, mã tài khoản, khóa: KHÔNG ghi ở đây (tên bucket nằm tr
 | 7 | IAM user | `thuctap-bedrock` + policy `thuctap-bedrock-goi-haiku` + 1 khóa (để Inactive khi không dùng) | 0 | gọi Claude Haiku 4.5 cho trợ lý luật |
 | 8 | Bedrock | Claude Haiku 4.5 (hồ sơ global), trả theo lượt gọi | chỉ khi gọi | không có gì chạy nền; yêu cầu tăng hạn mức Haiku 5.5 (`L-F26CA8D1`) không tốn tiền |
 | 9 | AWS Budgets | `thuctap-ngan-sach-thang` (2 USD/tháng, báo email) + 2 budget cũ (75 và 25 USD) | 0 | **giữ tới khi hóa đơn tháng sau = 0** rồi mới xóa |
-| 10 | IAM group | `admin_thanhvu` (rỗng) | 0 | xóa cho gọn |
+| 10 | IAM group | nhóm quản trị cũ (rỗng, là nhóm duy nhất còn lại) | 0 | xóa cho gọn |
 
 Đã định nhưng CHƯA dựng (không có gì để xóa): web trên S3 + CloudFront, Athena, EC2 (API chạy trên VPS thay EC2, QĐ-017).
 
@@ -30,7 +30,7 @@ Tên bucket, mã tài khoản, khóa: KHÔNG ghi ở đây (tên bucket nằm tr
 4. **CloudWatch → Log groups** → `/aws/lambda/thu-du-lieu-giao-thong` → Delete.
 5. **S3** → bucket → Empty (gõ xác nhận) → Delete bucket. Không làm lại được: chỉ làm sau bước 1.
 6. **IAM → Users** → `thuctap-doc-s3`, `thuctap-bedrock`: Deactivate rồi Delete khóa truy cập, rồi Delete user.
-   **IAM → Policies** → xóa `thuctap-bedrock-goi-haiku`. **User groups** → xóa `admin_thanhvu`.
+   **IAM → Policies** → xóa `thuctap-bedrock-goi-haiku`. **User groups** → xóa nhóm quản trị cũ (nhóm duy nhất còn lại).
    Trên máy: xóa hai hồ sơ `thuctap-doc`, `thuctap-bedrock` trong `~/.aws/credentials` và `~/.aws/config`.
 7. **Bedrock:** không cần xóa gì (không gọi là không tính tiền). Muốn chắc: Model access → tắt Anthropic.
 8. **Kiểm hóa đơn:** Billing → Bills (tháng hiện tại và tháng sau) + Cost Explorer theo dịch vụ, mọi dòng phải về 0.
