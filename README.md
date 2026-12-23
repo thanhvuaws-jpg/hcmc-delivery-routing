@@ -58,7 +58,7 @@ So với mốc khó nhất thì phần lời ở tầm 30 và 60 phút còn nh�
 
 ### Tìm đường
 
-| | |
+| Kết quả | Cách đo |
 |---|---|
 | **Nhanh hơn 12,0%** | so với tuyến ngắn nhất, khi đi theo tuyến tối ưu và để app tự tính lại dọc đường (khoảng tin cậy 95%: 10,2 – 13,9%) |
 | **6.300 chuyến** | 90 cặp điểm giao hàng × 10 giờ đi × 7 ngày, từ 27/11 đến 08/12/2026 |
@@ -82,24 +82,12 @@ App Android còn có bản đồ kẹt xe, dẫn đường 3D theo GPS, nhắc �
 
 ## Hệ thống chạy thế nào
 
-```mermaid
-flowchart LR
-  subgraph THU["Thu dữ liệu, AWS chạy 24/7"]
-    A["TomTom<br/>Open-Meteo"] -->|"5 phút một lần"| B["Lambda"] --> C[("S3")]
-  end
-  subgraph HOC["Xử lý và học"]
-    D["Làm sạch<br/>ghép vào đường"] --> E["Mô hình<br/>dự báo kẹt xe"]
-  end
-  subgraph CHAY["Phục vụ"]
-    G["API<br/>FastAPI"] --> H["App Android<br/>Né Kẹt"]
-    G --> I["Web<br/>thử nghiệm"]
-  end
-  C --> D
-  D --> G
-  E --> G
-  F["OpenStreetMap<br/>đồ thị xe máy có luật"] --> G
-  L["36 văn bản<br/>luật giao thông"] --> G
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="tai_lieu/hinh/he_thong_toi.png">
+  <img src="tai_lieu/hinh/he_thong_sang.png" alt="Sơ đồ: TomTom và Open-Meteo qua AWS Lambda, S3 tới mô hình dự báo; OpenStreetMap thành đồ thị xe máy để tìm đường; 36 văn bản luật thành trợ lý luật; tất cả qua API tới app Android và web" width="100%">
+</picture>
+
+Tìm đường dùng thẳng số đo kẹt xe mới nhất; dự báo dùng để hiện bản đồ kẹt xe sắp tới.
 
 | Phần | Công nghệ |
 |---|---|

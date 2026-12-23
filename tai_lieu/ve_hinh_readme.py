@@ -1,8 +1,8 @@
 """
-Vẽ các hình trong README: banner, ảnh app, biểu đồ sai số (nền sáng + nền tối).
+Vẽ các hình trong README: banner, ảnh app, biểu đồ sai số và sơ đồ hệ thống (nền sáng + nền tối).
 
     python tai_lieu/ve_hinh_readme.py            # vẽ hết
-    python tai_lieu/ve_hinh_readme.py bieu_do    # chỉ một loại: banner | app | bieu_do
+    python tai_lieu/ve_hinh_readme.py bieu_do    # chỉ một loại: banner | app | bieu_do | so_do
 
 KHÔNG dùng số liệu TomTom (gói Evaluation không cho phát tán lại): banner chỉ có mạng đường OpenStreetMap và tuyến tính theo
 chiều dài / tốc độ mặc định; ảnh app là các màn không có bản đồ kẹt xe; biểu đồ là sai số tổng hợp tự đo (QĐ-080).
@@ -164,7 +164,45 @@ def bieu_do():
         chup(khung('', ''.join(s) + '</svg>'), os.path.join(RA, f'sai_so_{ten}.png'), w, h, 2)
 
 
+# ───────────────────────── Sơ đồ hệ thống ─────────────────────────
+
+def so_do():
+    w, h, cao = 1200, 470, 106
+    cot, hang = (0, 262, 524), (44, 194, 344)
+    o = [[('Kẹt xe, thời tiết', 'TomTom, Open-Meteo'), ('AWS Lambda, S3', 'thu 5 phút một lần, 24/7'), ('Dự báo kẹt xe', '15 · 30 · 60 phút tới')],
+         [('Mạng đường', 'OpenStreetMap'), ('Đồ thị xe máy', '350.839 cạnh, có luật'), ('Tìm đường', 'ba cách đi, tính lại')],
+         [('36 văn bản luật', 'vbpl.vn, Công báo'), ('Kho điều khoản', 'tách theo điều, khoản'), ('Trợ lý luật', 'trả lời kèm căn cứ')]]
+    for ten, chu, phu, nen, vien, mui, xanh in (('sang', '#14213D', '#5B6478', '#F4F6FA', '#D5DBE6', '#8A95A8', '#1846C8'),
+                                                ('toi', '#E6EDF3', '#9AA7BD', '#161D2A', '#2E3A50', '#6B7A94', '#2F5FE0')):
+        s = [f'<svg width="{w}" height="{h}" font-family="Lexend"><defs><marker id="m" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">'
+             f'<path d="M1 1L9 5L1 9" fill="none" stroke="{mui}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>']
+
+        def hop(x, y, rong, c, tua, dong, dam=False):
+            a, b = ('#FFFFFF', '#D6E1FF') if dam else (chu, phu)
+            s.append(f'<rect x="{x + 1}" y="{y + 1}" width="{rong - 2}" height="{c - 2}" rx="16" fill="{xanh if dam else nen}" stroke="{xanh if dam else vien}" stroke-width="2"/>'
+                     f'<text x="{x + rong / 2}" y="{y + c / 2 - 5}" text-anchor="middle" font-size="21" font-weight="700" fill="{a}">{tua}</text>'
+                     f'<text x="{x + rong / 2}" y="{y + c / 2 + 23}" text-anchor="middle" font-size="16.5" fill="{b}">{dong}</text>')
+
+        def noi(x1, y1, x2, y2):
+            s.append(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{mui}" stroke-width="2.4" marker-end="url(#m)"/>')
+        for x, t in ((112, 'Nguồn'), (374, 'Thu và sắp xếp'), (636, 'Xử lý'), (850, 'Phục vụ'), (1076, 'Người dùng')):
+            s.append(f'<text x="{x}" y="20" text-anchor="middle" font-size="17" font-weight="500" fill="{phu}">{t}</text>')
+        for y, dong in zip(hang, o):
+            for x, (tua, mo_ta) in zip(cot, dong):
+                hop(x, y, 224, cao, tua, mo_ta)
+            noi(228, y + cao / 2, 257, y + cao / 2)
+            noi(490, y + cao / 2, 519, y + cao / 2)
+            noi(752, y + cao / 2, 781, y + cao / 2)
+        noi(486, hang[0] + cao - 4, 534, hang[1] + 2)             # số đo kẹt xe đi thẳng vào bộ tìm đường (chưa dùng dự báo, QĐ-078)
+        hop(786, hang[0], 128, hang[2] + cao - hang[0], 'API', 'FastAPI')
+        hop(952, hang[0], 248, 256, 'App Né Kẹt', 'Android', dam=True)
+        hop(952, hang[2], 248, cao, 'Web', 'để chạy thử')
+        noi(918, hang[0] + 128, 947, hang[0] + 128)
+        noi(918, hang[2] + cao / 2, 947, hang[2] + cao / 2)
+        chup(khung('', ''.join(s) + '</svg>'), os.path.join(RA, f'he_thong_{ten}.png'), w, h, 2)
+
+
 if __name__ == '__main__':
     os.makedirs(RA, exist_ok=True)
-    for viec in sys.argv[1:] or ('banner', 'app', 'bieu_do'):
-        {'banner': banner, 'app': app, 'bieu_do': bieu_do}[viec]()
+    for viec in sys.argv[1:] or ('banner', 'app', 'bieu_do', 'so_do'):
+        {'banner': banner, 'app': app, 'bieu_do': bieu_do, 'so_do': so_do}[viec]()

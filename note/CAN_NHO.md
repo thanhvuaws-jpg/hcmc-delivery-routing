@@ -472,3 +472,4 @@
 - Máy ảo mở lại từ bản lưu cũ nên app bên trong là bản cũ: luôn `adb install -r` trước khi thử.
 - Trong `object` Kotlin, giá trị khởi tạo theo thứ tự viết: hàm dùng `DAU` mà gọi trước dòng khai báo `DAU` thì gặp null.
 - Thử đăng ký tài khoản: chép `du_lieu/tai_khoan/tai_khoan.sqlite3` ra trước, tắt API rồi chép lại.
+- **README trên GitHub:** sơ đồ mermaid có lúc báo "Unable to render rich display" (23/12, chưa rõ do cú pháp hay do trang tải chậm) → vẽ thành hình bằng `tai_lieu/ve_hinh_readme.py so_do`. Đẩy lên xong luôn mở trang thật xem lại.
